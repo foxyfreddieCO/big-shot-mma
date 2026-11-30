@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<title>BIG SHOT MMA</title>
+	<meta name="robots" content="noindex,nofollow" />
+	<meta id="viewport" name="viewport"
+		content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+	<meta name="apple-mobile-web-app-capable" content="yes">
+
+	<link rel="shortcut icon" type="image/png" href="./favicon.png">
+
+	<!-- Direct file:// Offline Asset Bundle (only loaded when opened locally via file://; skipped on Vercel/web!) -->
+	<script>
+		if (window.location && window.location.protocol === "file:") {
+			document.write('<script type="text/javascript" src="./assets/offline-bundle.js?v=9"><\/script>');
+		}
+	</script>
+	<script type="text/javascript" src="./poki-sdk.js?v=9"></script>
+	<script type="text/javascript" src="./assets/game-fonts.js?v=9"></script>
+	<script type="text/javascript" src="./BoxingPoki_customPreloader.js?v=9"></script>
+	<script type="text/javascript" src="./streetbeefs-mod.js?v=9"></script>
+
+	<script>
+		window.addEventListener("touchmove", function (event) { event.preventDefault(); }, { capture: false, passive: false });
+		if (typeof window.devicePixelRatio != 'undefined' && window.devicePixelRatio > 2) {
+			var meta = document.getElementById("viewport");
+			meta.setAttribute('noncontent', 'width=device-width, initial-scale=' + (2 / window.devicePixelRatio) + ', user-scalable=no');
+		}
+	</script>
+
+	<style>
+		* {
+			box-sizing: border-box;
+		}
+
+		html, body {
+			margin: 0;
+			padding: 0;
+			width: 100%;
+			height: 100%;
+			overflow: hidden;
+			background: #000000;
+			user-select: none;
+		}
+
+		#stage-wrap {
+			position: absolute;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+			background: #000000;
+			overflow: hidden;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+
+		#noncontent {
+			background: #000000;
+			width: 100%;
+			height: 100%;
+		}
+
+		#noncontent canvas,
+		.px-img,
+		.px-text-canvas {
+			image-rendering: -webkit-optimize-contrast;
+			image-rendering: crisp-edges;
+			image-rendering: pixelated;
+		}
+
+		/* ==================== NATIVE BIG SHOT ARCADE FIGHT NOW MENU ==================== */
+		#mma-fight-menu,
+		#champ-venue-modal {
+			position: absolute;
+			inset: 0;
+			z-index: 999;
+			display: none;
+			align-items: center;
+			justify-content: center;
+			background: rgba(0, 0, 0, 0.88);
+		}
+
+		/* Exact 16:9 arcade stage matching the game's 600x337 pixel aesthetic */
+		.bsb-screen {
+			position: relative;
+			width: min(100vw, calc(100vh * 600 / 337));
+			height: min(100vh, calc(100vw * 337 / 600));
+			background:
+				linear-gradient(rgba(10, 20, 42, 0.72), rgba(10, 20, 42, 0.80)),
+				url("./assets/menu_bg.png?v=9") center/cover no-repeat;
+			image-rendering: pixelated;
+			display: flex;
+			flex-direction: column;
+			padding: 2.6% 3%;
+			gap: 2.2%;
+			overflow: hidden;
+		}
+
+		/* Header bar */
+		.bsb-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			flex-shrink: 0;
+			height: 11%;
+		}
+
+		.bsb-title-wrap {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+		}
+
+		/* Exact twin of sprite-53-3.png (CAREER / HALL OF FAME crimson arcade button) */
+		.bsb-btn {
+			background: #ff0c37;
+			border: 2px solid #000000;
+			box-shadow: inset 0 -3px 0 #8a0820, 0 3px 0 #000000;
+			border-radius: 3px;
+			cursor: pointer;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			padding: 4px 14px;
+			transition: transform 0.06s linear, background-color 0.06s linear;
+			outline: none;
+		}
+
+		.bsb-btn:hover {
+			transform: scale(1.07);
+			background: #ff2b50;
+		}
+
+		.bsb-btn:active {
+			transform: scale(0.98) translateY(2px);
+			box-shadow: inset 0 -1px 0 #8a0820, 0 1px 0 #000000;
+		}
+
+		.bsb-btn.blue-btn {
+			background: #1d4c8f;
+			box-shadow: inset 0 -3px 0 #0f2b54, 0 3px 0 #000000;
+		}
+
+		.bsb-btn.blue-btn:hover {
+			background: #2963b5;
+		}
+
+		.bsb-btn.gold-btn,
+		.bsb-btn.active {
+			background: #ffc92b;
+			box-shadow: inset 0 -3px 0 #a87b08, 0 3px 0 #000000;
+		}
+
+		.bsb-btn.gold-btn:hover,
+		.bsb-btn.active:hover {
+			background: #ffd659;
+		}
+
+		.bsb-btn.big-fight {
+			padding: 7px 26px;
+			border-width: 3px;
+		}
+
+		/* Main 3-column pixel layout */
+		.bsb-grid {
+			flex: 1;
+			min-height: 0;
+			display: grid;
+			grid-template-columns: 1fr 33% 1fr;
+			gap: 2.2%;
+			align-items: stretch;
+		}
+
+		/* Arcade Blue Panel matching the game's table & character select cards */
+		.bsb-panel {
+			background: rgba(20, 56, 108, 0.90);
+			border: 3px solid #000000;
+			box-shadow: inset 0 0 0 2px #3c78c8, 0 4px 0 rgba(0, 0, 0, 0.65);
+			border-radius: 3px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: space-between;
+			padding: 3% 4%;
+			gap: 2.5%;
+			min-height: 0;
+			overflow: hidden;
+		}
+
+		.bsb-panel-top {
+			width: 100%;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			background: #0d254a;
+			border: 2px solid #000000;
+			padding: 3px 7px;
+			flex-shrink: 0;
+		}
+
+		/* Portrait + Native Game Pixel Arrow Row */
+		.bsb-hero-row {
+			width: 100%;
+			flex: 1;
+			min-height: 0;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 4%;
+		}
+
+		.bsb-arrow-btn {
+			background: transparent;
+			border: none;
+			padding: 0;
+			cursor: pointer;
+			width: 17%;
+			max-width: 38px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			transition: transform 0.06s linear;
+			flex-shrink: 0;
+		}
+
+		.bsb-arrow-btn.sm-arrow {
+			width: 24px;
+			max-width: 24px;
+		}
+
+		.bsb-arrow-btn img {
+			width: 100%;
+			height: auto;
+			display: block;
+		}
+
+		.bsb-arrow-btn.right img {
+			transform: scaleX(-1);
+		}
+
+		.bsb-arrow-btn:hover {
+			transform: scale(1.14);
+		}
+
+		.bsb-arrow-btn:active {
+			transform: scale(0.95);
+		}
+
+		/* Portrait Box matching CharacterSelect blue starburst frame */
+		.bsb-portrait-box {
+			position: relative;
+			height: 94%;
+			max-height: 122px;
+			aspect-ratio: 88 / 86;
+			background: #1a4b8c;
+			border: 3px solid #000000;
+			box-shadow: 0 0 0 2px #ffffff;
+			overflow: hidden;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+
+		.bsb-portrait-box.p2-box {
+			aspect-ratio: 46 / 62;
+			background: #235599;
+		}
+
+		.bsb-portrait-box img {
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			display: block;
+		}
+
+		/* Nameplate box */
+		.bsb-nameplate {
+			width: 100%;
+			background: #0d254a;
+			border: 2px solid #000000;
+			padding: 4px 6px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			min-height: 24px;
+		}
+
+		/* Scrollable Original Portrait Strip (blue-BG icons!) */
+		.bsb-strip {
+			width: 100%;
+			display: flex;
+			gap: 4px;
+			overflow-x: auto;
+			padding: 2px 1px;
+			flex-shrink: 0;
+			scrollbar-width: thin;
+			scrollbar-color: #ffc92b #0d254a;
+		}
+
+		.bsb-thumb {
+			width: 28px;
+			height: 28px;
+			background: #1a4b8c;
+			border: 2px solid #000000;
+			padding: 0;
+			cursor: pointer;
+			flex-shrink: 0;
+			opacity: 0.65;
+			overflow: hidden;
+		}
+
+		.bsb-thumb img {
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			display: block;
+		}
+
+		.bsb-thumb:hover {
+			opacity: 1;
+			border-color: #ffffff;
+		}
+
+		.bsb-thumb.active {
+			opacity: 1;
+			border-color: #ffc92b;
+			box-shadow: 0 0 0 1px #000000;
+		}
+
+		/* Center Column: VS + 5-Venue Carousel + Difficulty */
+		.bsb-center {
+			background: rgba(13, 37, 74, 0.92);
+			border: 3px solid #000000;
+			box-shadow: inset 0 0 0 2px #3c78c8, 0 4px 0 rgba(0, 0, 0, 0.65);
+			border-radius: 3px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: space-between;
+			padding: 3% 4%;
+			gap: 2.5%;
+			min-height: 0;
+		}
+
+		.bsb-venues {
+			width: 100%;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 5px;
+			flex: 1;
+			justify-content: center;
+			min-height: 0;
+		}
+
+		.bsb-venue-picker-row {
+			width: 100%;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 5px;
+		}
+
+		.bsb-venue-stage {
+			position: relative;
+			flex: 1;
+			aspect-ratio: 300 / 168;
+			max-height: 108px;
+			border: 3px solid #ffc92b;
+			box-shadow: 0 0 0 2px #000000;
+			background: #000000;
+			overflow: hidden;
+			cursor: pointer;
+		}
+
+		.bsb-venue-stage img {
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			display: block;
+		}
+
+		.bsb-venue-bar {
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			background: rgba(0, 0, 0, 0.82);
+			padding: 3px 4px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.bsb-venue-dots {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 5px;
+		}
+
+		.bsb-venue-dot {
+			width: 16px;
+			height: 7px;
+			background: #1d4c8f;
+			border: 2px solid #000000;
+			padding: 0;
+			cursor: pointer;
+		}
+
+		.bsb-venue-dot:hover {
+			background: #3c78c8;
+		}
+
+		.bsb-venue-dot.active {
+			background: #ffc92b;
+		}
+
+		.bsb-diff-wrap {
+			width: 100%;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 4px;
+			flex-shrink: 0;
+		}
+
+		.bsb-diff-row {
+			width: 100%;
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 4px;
+		}
+
+		.bsb-diff-btn {
+			padding: 4px 2px;
+		}
+
+		.bsb-mode-row {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.bsb-mode-btn {
+			padding: 4px 10px;
+		}
+
+		.bsb-2p-keys {
+			width: 100%;
+			background: #0a1d3d;
+			border: 2px solid #000000;
+			padding: 4px 5px;
+			display: none;
+			flex-direction: column;
+			align-items: center;
+			gap: 2px;
+			flex-shrink: 0;
+		}
+
+		/* Footer */
+		.bsb-footer {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 14px;
+			flex-shrink: 0;
+			height: 13%;
+		}
+
+		/* ==================== CAREER CHAMPION VENUE HUD & PICKER MODAL ==================== */
+		#champ-venue-hud {
+			position: absolute;
+			z-index: 850;
+			display: none;
+			pointer-events: none;
+			width: min(100vw, calc(100vh * 600 / 337));
+			height: min(100vh, calc(100vw * 337 / 600));
+		}
+
+		#champ-venue-btn {
+			position: absolute;
+			top: 2.2%;
+			right: 2%;
+			pointer-events: auto;
+			padding: 4px 10px;
+			gap: 6px;
+			border-width: 2px;
+		}
+
+		.champ-venue-grid {
+			flex: 1;
+			min-height: 0;
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 2.5%;
+			align-content: center;
+			padding: 1% 2%;
+		}
+
+		.champ-venue-card {
+			position: relative;
+			width: 100%;
+			aspect-ratio: 300 / 168;
+			border: 3px solid #000000;
+			box-shadow: 0 4px 0 rgba(0, 0, 0, 0.7);
+			background: #0d254a;
+			padding: 0;
+			cursor: pointer;
+			overflow: hidden;
+			transition: transform 0.06s linear;
+		}
+
+		.champ-venue-card img {
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			display: block;
+			filter: brightness(0.76);
+		}
+
+		.champ-venue-card:hover {
+			transform: scale(1.04);
+		}
+
+		.champ-venue-card:hover img {
+			filter: brightness(1.0);
+		}
+
+		.champ-venue-card.active {
+			border-color: #ffc92b;
+			box-shadow: 0 0 0 2px #000000, 0 4px 0 rgba(0, 0, 0, 0.8);
+		}
+
+		.champ-venue-card.active img {
+			filter: brightness(1.06);
+		}
+	</style>
+</head>
+
+<body>
+	<div id="stage-wrap">
+		<div id="noncontent"></div>
+
+		<!-- Career Mode Champion Venue HUD Button (Only visible once you are Champion in Career Hub!) -->
+		<div id="champ-venue-hud">
+			<button id="champ-venue-btn" class="bsb-btn gold-btn" type="button" title="Choose your Championship Title Defense Venue">
+				<span id="champ-venue-hud-label" class="px-txt" data-font="80" data-scale="0.58" data-text="CHAMP VENUE: UFC OCTAGON"></span>
+			</button>
+		</div>
+
+		<!-- Native Big Shot Arcade Styled Career Champion Venue Picker Modal -->
+		<div id="champ-venue-modal">
+			<div class="bsb-screen">
+				<div class="bsb-header">
+					<div class="bsb-title-wrap">
+						<span class="px-txt" data-font="140" data-scale="0.30" data-text="CHAMPION VENUE"></span>
+					</div>
+					<button id="close-champ-venue-btn" class="bsb-btn blue-btn" type="button">
+						<span class="px-txt" data-font="80" data-scale="0.72" data-text="DONE"></span>
+					</button>
+				</div>
+
+				<div id="champ-venue-grid" class="champ-venue-grid"></div>
+
+				<div class="bsb-footer">
+					<span id="champ-venue-subtitle" class="px-txt" data-font="80" data-scale="0.68" data-text="SELECT YOUR TITLE DEFENSE ARENA"></span>
+				</div>
+			</div>
+		</div>
+
+		<!-- Native Big Shot Arcade Styled Fight Now Menu -->
+		<div id="mma-fight-menu">
+			<div class="bsb-screen">
+				<!-- Top Header -->
+				<div class="bsb-header">
+					<div class="bsb-title-wrap">
+						<span class="px-txt" data-font="140" data-scale="0.32" data-text="FIGHT NOW"></span>
+					</div>
+					<div class="bsb-mode-row">
+						<button id="mode-1p-btn" class="bsb-btn blue-btn bsb-mode-btn active" data-mode="1p" type="button">
+							<span class="px-txt" data-font="80" data-scale="0.60" data-text="1P VS CPU"></span>
+						</button>
+						<button id="mode-2p-btn" class="bsb-btn blue-btn bsb-mode-btn" data-mode="2p" type="button">
+							<span class="px-txt" data-font="80" data-scale="0.60" data-text="2 PLAYER"></span>
+						</button>
+					</div>
+					<button id="close-menu-btn" class="bsb-btn blue-btn" type="button">
+						<span class="px-txt" data-font="80" data-scale="0.72" data-text="BACK"></span>
+					</button>
+				</div>
+
+				<!-- Main 3-Column Selection -->
+				<div class="bsb-grid">
+					<!-- PLAYER 1 PANEL -->
+					<div class="bsb-panel">
+						<div class="bsb-panel-top">
+							<span class="px-txt" data-font="140" data-scale="0.18" data-text="PLAYER 1"></span>
+							<span id="p1-counter" class="px-txt" data-font="80" data-scale="0.62" data-text="01/22"></span>
+						</div>
+
+						<div class="bsb-hero-row">
+							<button id="p1-prev" class="bsb-arrow-btn left" type="button" title="Previous Fighter">
+								<img class="px-img" src="./assets/ui_arrow_left.png?v=7" alt="Prev" />
+							</button>
+							<div class="bsb-portrait-box">
+								<img id="p1-portrait" class="px-img" src="./assets/portraits/p1_1.png?v=7" alt="Player 1" />
+							</div>
+							<button id="p1-next" class="bsb-arrow-btn right" type="button" title="Next Fighter">
+								<img class="px-img" src="./assets/ui_arrow_left.png?v=7" alt="Next" />
+							</button>
+						</div>
+
+						<div class="bsb-nameplate">
+							<span id="p1-name" class="px-txt" data-font="80" data-scale="0.78" data-text="JESUS SANCHEZ"></span>
+						</div>
+
+						<div id="p1-strip" class="bsb-strip"></div>
+					</div>
+
+					<!-- CENTER: VS + 5-VENUE PREVIEW CAROUSEL + DIFFICULTY -->
+					<div class="bsb-center">
+						<span class="px-txt" data-font="140" data-scale="0.28" data-text="VS"></span>
+
+						<div class="bsb-venues">
+							<span id="venue-header-lbl" class="px-txt" data-font="80" data-scale="0.56" data-text="VENUE 1/5"></span>
+
+							<div class="bsb-venue-picker-row">
+								<button id="venue-prev" class="bsb-arrow-btn sm-arrow left" type="button" title="Previous Venue">
+									<img class="px-img" src="./assets/ui_arrow_left.png?v=7" alt="Prev Venue" />
+								</button>
+								<div id="venue-stage" class="bsb-venue-stage" title="Click to cycle venue">
+									<img id="venue-preview-img" class="px-img" src="./assets/venue_streetbeefs.png?v=7" alt="Venue Preview" />
+									<div class="bsb-venue-bar">
+										<span id="venue-name-lbl" class="px-txt" data-font="80" data-scale="0.54" data-text="STREETBEEFS"></span>
+									</div>
+								</div>
+								<button id="venue-next" class="bsb-arrow-btn sm-arrow right" type="button" title="Next Venue">
+									<img class="px-img" src="./assets/ui_arrow_left.png?v=7" alt="Next Venue" />
+								</button>
+							</div>
+
+							<div id="venue-dots" class="bsb-venue-dots"></div>
+						</div>
+
+						<div id="cpu-diff-wrap" class="bsb-diff-wrap">
+							<span class="px-txt" data-font="80" data-scale="0.56" data-text="CPU LEVEL"></span>
+							<div class="bsb-diff-row">
+								<button class="bsb-btn blue-btn bsb-diff-btn" data-diff="1" type="button">
+									<span class="px-txt" data-font="80" data-scale="0.52" data-text="EASY"></span>
+								</button>
+								<button class="bsb-btn blue-btn bsb-diff-btn active" data-diff="2" type="button">
+									<span class="px-txt" data-font="80" data-scale="0.52" data-text="PRO"></span>
+								</button>
+								<button class="bsb-btn blue-btn bsb-diff-btn" data-diff="3" type="button">
+									<span class="px-txt" data-font="80" data-scale="0.52" data-text="CHAMP"></span>
+								</button>
+							</div>
+						</div>
+
+						<div id="two-p-keys-wrap" class="bsb-2p-keys">
+							<span class="px-txt" data-font="80" data-scale="0.46" data-text="P1: D JAB E CRS Q UP"></span>
+							<span class="px-txt" data-font="80" data-scale="0.46" data-text="P1: A BLK W/S KICK SPC"></span>
+							<span class="px-txt" data-font="80" data-scale="0.46" data-text="P2: J JAB U CRS O UP"></span>
+							<span class="px-txt" data-font="80" data-scale="0.46" data-text="P2: L BLK I/K KICK ENT"></span>
+						</div>
+					</div>
+
+					<!-- OPPONENT (CPU / PLAYER 2) PANEL -->
+					<div class="bsb-panel">
+						<div class="bsb-panel-top">
+							<span id="p2-panel-title" class="px-txt" data-font="140" data-scale="0.18" data-text="OPPONENT"></span>
+							<span id="p2-counter" class="px-txt" data-font="80" data-scale="0.62" data-text="01/29"></span>
+						</div>
+
+						<div class="bsb-hero-row">
+							<button id="p2-prev" class="bsb-arrow-btn left" type="button" title="Previous Opponent">
+								<img class="px-img" src="./assets/ui_arrow_left.png?v=7" alt="Prev" />
+							</button>
+							<div class="bsb-portrait-box p2-box">
+								<img id="p2-portrait" class="px-img" src="./assets/portraits/p2_1.png?v=7" alt="Opponent" />
+							</div>
+							<button id="p2-next" class="bsb-arrow-btn right" type="button" title="Next Opponent">
+								<img class="px-img" src="./assets/ui_arrow_left.png?v=7" alt="Next" />
+							</button>
+						</div>
+
+						<div class="bsb-nameplate">
+							<span id="p2-name" class="px-txt" data-font="80" data-scale="0.78" data-text="PAVOL KOVAC"></span>
+						</div>
+
+						<div id="p2-strip" class="bsb-strip"></div>
+					</div>
+				</div>
+
+				<!-- Bottom Action Buttons -->
+				<div class="bsb-footer">
+					<button id="random-match-btn" class="bsb-btn blue-btn" type="button">
+						<span class="px-txt" data-font="80" data-scale="0.72" data-text="RANDOM"></span>
+					</button>
+					<button id="enter-cage-btn" class="bsb-btn big-fight" type="button">
+						<span class="px-txt" data-font="80" data-scale="0.92" data-text="FIGHT!"></span>
+					</button>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<script type="text/javascript">
+		var ASSET_VER = "7";
+
+		// ==================== NATIVE GAME BITMAP FONT RENDERER ====================
+		var FONT_IMAGES = {};
+		var fontsLoaded = 0;
+
+		function renderBitmapText(el, text, fontId, scale) {
+			if (!el || !window.GAME_FONTS) return;
+			var fid = fontId || el.getAttribute("data-font") || "80";
+			var sc = scale || parseFloat(el.getAttribute("data-scale")) || 0.75;
+			var str = (text !== undefined && text !== null) ? String(text) : (el.getAttribute("data-text") || "");
+			el.setAttribute("data-text", str);
+
+			var fdata = window.GAME_FONTS[fid];
+			var img = FONT_IMAGES[fid];
+			if (!fdata || !img || !img.complete || !img.naturalWidth) return;
+
+			var glyphs = fdata.glyphs;
+			var lh = fdata.lineHeight;
+			var totalW = 0;
+			var maxY = 0;
+			var minY = lh;
+			for (var i = 0; i < str.length; i++) {
+				var g = glyphs[str.charCodeAt(i)] || glyphs[str.toUpperCase().charCodeAt(i)] || glyphs[32];
+				if (!g) continue;
+				totalW += g[6];
+				if (g[3] > 0) {
+					if (g[5] < minY) minY = g[5];
+					if (g[5] + g[3] > maxY) maxY = g[5] + g[3];
+				}
+			}
+			if (totalW <= 0) totalW = 10;
+			if (maxY <= minY) { minY = 0; maxY = lh; }
+			var rawH = maxY - minY;
+
+			var pad = (fid === "140") ? 4 : 2;
+			var cw = Math.ceil(totalW + pad);
+			var ch = Math.ceil(rawH + pad);
+
+			var canvas = el.querySelector("canvas");
+			if (!canvas) {
+				canvas = document.createElement("canvas");
+				canvas.className = "px-text-canvas";
+				el.innerHTML = "";
+				el.appendChild(canvas);
+			}
+			canvas.width = cw;
+			canvas.height = ch;
+			canvas.style.width = Math.max(1, Math.round(cw * sc)) + "px";
+			canvas.style.height = Math.max(1, Math.round(ch * sc)) + "px";
+			canvas.style.display = "block";
+
+			var ctx = canvas.getContext("2d");
+			ctx.imageSmoothingEnabled = false;
+			ctx.clearRect(0, 0, cw, ch);
+
+			var cx = 0;
+			for (var j = 0; j < str.length; j++) {
+				var gl = glyphs[str.charCodeAt(j)] || glyphs[str.toUpperCase().charCodeAt(j)] || glyphs[32];
+				if (!gl) continue;
+				if (gl[2] > 0 && gl[3] > 0) {
+					ctx.drawImage(img, gl[0], gl[1], gl[2], gl[3], cx + gl[4], gl[5] - minY, gl[2], gl[3]);
+				}
+				cx += gl[6];
+			}
+
+			canvas.style.filter = "drop-shadow(1px 2px 0px #000000)";
+		}
+
+		function renderAllStaticPixelText() {
+			document.querySelectorAll(".px-txt").forEach(function (el) {
+				renderBitmapText(el);
+			});
+		}
+
+		["140", "80", "143"].forEach(function (fid) {
+			var im = new Image();
+			im.onload = function () {
+				fontsLoaded++;
+				renderAllStaticPixelText();
+			};
+			im.src = "./assets/font-" + fid + ".png?v=" + ASSET_VER;
+			FONT_IMAGES[fid] = im;
+		});
+
+		// ==================== 5 VENUES (FIGHT NOW & CAREER CHAMPION) ====================
+		var VENUES = [
+			{ id: "streetbeefs", name: "STREETBEEFS",     img: "./assets/venue_streetbeefs.png?v=" + ASSET_VER },
+			{ id: "ufc",         name: "UFC OCTAGON",     img: "./assets/venue_ufc.png?v=" + ASSET_VER },
+			{ id: "whitehouse",  name: "WHITE HOUSE 250", img: "./assets/venue_whitehouse.png?v=" + ASSET_VER },
+			{ id: "tokyo",       name: "TOKYO ARENA",     img: "./assets/venue_tokyo.png?v=" + ASSET_VER },
+			{ id: "vegas",       name: "VEGAS ROOFTOP",   img: "./assets/venue_vegas.png?v=" + ASSET_VER }
+		];
+
+		function getVenueById(id) {
+			for (var i = 0; i < VENUES.length; i++) {
+				if (VENUES[i].id === id) return VENUES[i];
+			}
+			return VENUES[0];
+		}
+
+		// ==================== ORIGINAL BIG SHOT BOXING ROSTERS ====================
+		var P1_ROSTER = [
+			{ id: 1,  name: "JESUS SANCHEZ" },
+			{ id: 2,  name: "FRANCOIS SANDERS" },
+			{ id: 3,  name: "CLUBBER PAYNE" },
+			{ id: 4,  name: "MARCEL LEONET" },
+			{ id: 5,  name: "JOSE RAMOS" },
+			{ id: 6,  name: "ARTHUR DOBERSTEIN" },
+			{ id: 7,  name: "CARL LEWISON" },
+			{ id: 8,  name: "MIKKEL NIELSEN" },
+			{ id: 9,  name: "JOSEPH KOTEY" },
+			{ id: 10, name: "RODDY SAVAGE" },
+			{ id: 11, name: "BENNY O'CONNOR" },
+			{ id: 12, name: "GERARD STEELE" },
+			{ id: 13, name: "RAY ROBERTS JR" },
+			{ id: 14, name: "TICH WIGHTON" },
+			{ id: 15, name: "FRANKIE HERRING" },
+			{ id: 16, name: "ZHANG QING" },
+			{ id: 17, name: "IVAN SENCHENKO" },
+			{ id: 18, name: "AKIRA HARADA" },
+			{ id: 19, name: "JERMAIN CARLO" },
+			{ id: 20, name: "ANGEL SOTTO" },
+			{ id: 21, name: "EARNIE YOUNG" },
+			{ id: 22, name: "RICKY COOPER" }
+		];
+
+		var P2_ROSTER = [
+			{ id: 1,  name: "PAVOL KOVAC" },
+			{ id: 2,  name: "RICARDO MONZON" },
+			{ id: 3,  name: "CLUBBER PAYNE" },
+			{ id: 4,  name: "MARCEL LEONET" },
+			{ id: 5,  name: "JOSE RAMOS" },
+			{ id: 6,  name: "ARTUR DOBERSTEIN" },
+			{ id: 7,  name: "TONY ARDIZZONE" },
+			{ id: 8,  name: "IGOR VALINSKY" },
+			{ id: 9,  name: "CARL LEWISON" },
+			{ id: 10, name: "BILLY WEBBER" },
+			{ id: 11, name: "FRANCOIS SANDERS" },
+			{ id: 12, name: "KIM YO-SOO" },
+			{ id: 13, name: "MIKKEL NIELSEN" },
+			{ id: 14, name: "JOSEPH KOTEY" },
+			{ id: 15, name: "RODDY SAVAGE" },
+			{ id: 16, name: "BENNY O'CONNOR" },
+			{ id: 17, name: "GERARD STEELE" },
+			{ id: 18, name: "RAY ROBERTS JR" },
+			{ id: 19, name: "JESUS SANCHEZ" },
+			{ id: 20, name: "FRANKIE HERRING" },
+			{ id: 21, name: "HUBERTO RIOS" },
+			{ id: 22, name: "DARNELL TONEY" },
+			{ id: 23, name: "TICH WIGHTON" },
+			{ id: 24, name: "IVAN SENCHENKO" },
+			{ id: 26, name: "HOWARD MASON" },
+			{ id: 27, name: "AKIRA HARADA" },
+			{ id: 28, name: "ANGEL SOTTO" },
+			{ id: 29, name: "JERMAIN CARLO" },
+			{ id: 30, name: "EARNIE YOUNG" }
+		];
+
+		var p1Idx = 0;
+		var p2Idx = 16; // Gerard Steele default opponent
+		var venueIdx = 0;
+		var curVenue = VENUES[0].id;
+		var curDiff = 2;
+		var isTwoPlayer = false;
+
+		function pad2(n) { return n < 10 ? "0" + n : String(n); }
+
+		function buildStrip(containerId, roster, prefix, onPick) {
+			var el = document.getElementById(containerId);
+			el.innerHTML = "";
+			roster.forEach(function (f, i) {
+				var btn = document.createElement("button");
+				btn.type = "button";
+				btn.className = "bsb-thumb";
+				btn.title = f.name;
+				var img = document.createElement("img");
+				img.className = "px-img";
+				img.src = "./assets/portraits/" + prefix + "_" + f.id + ".png?v=" + ASSET_VER;
+				img.alt = f.name;
+				btn.appendChild(img);
+				btn.onclick = function () { onPick(i); };
+				el.appendChild(btn);
+			});
+		}
+
+		function updateP1Card() {
+			var f = P1_ROSTER[p1Idx];
+			document.getElementById("p1-portrait").src = "./assets/portraits/p1_" + f.id + ".png?v=" + ASSET_VER;
+			var nameScale = f.name.length > 14 ? 0.64 : 0.78;
+			renderBitmapText(document.getElementById("p1-name"), f.name, "80", nameScale);
+			renderBitmapText(document.getElementById("p1-counter"), pad2(p1Idx + 1) + "/" + pad2(P1_ROSTER.length), "80", 0.60);
+
+			var thumbs = document.querySelectorAll("#p1-strip .bsb-thumb");
+			thumbs.forEach(function (t, i) {
+				t.classList.toggle("active", i === p1Idx);
+				if (i === p1Idx && t.scrollIntoView) {
+					t.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+				}
+			});
+		}
+
+		function updateP2Card() {
+			var f = P2_ROSTER[p2Idx];
+			document.getElementById("p2-portrait").src = "./assets/portraits/p2_" + f.id + ".png?v=" + ASSET_VER;
+			var nameScale = f.name.length > 14 ? 0.64 : 0.78;
+			renderBitmapText(document.getElementById("p2-name"), f.name, "80", nameScale);
+			renderBitmapText(document.getElementById("p2-counter"), pad2(p2Idx + 1) + "/" + pad2(P2_ROSTER.length), "80", 0.60);
+
+			var thumbs = document.querySelectorAll("#p2-strip .bsb-thumb");
+			thumbs.forEach(function (t, i) {
+				t.classList.toggle("active", i === p2Idx);
+				if (i === p2Idx && t.scrollIntoView) {
+					t.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+				}
+			});
+		}
+
+		// Build 5-Venue Carousel Dots + Update Function
+		function buildVenueDots() {
+			var wrap = document.getElementById("venue-dots");
+			wrap.innerHTML = "";
+			VENUES.forEach(function (v, idx) {
+				var dot = document.createElement("button");
+				dot.type = "button";
+				dot.className = "bsb-venue-dot";
+				dot.title = v.name;
+				dot.onclick = function () {
+					venueIdx = idx;
+					updateVenueCard();
+				};
+				wrap.appendChild(dot);
+			});
+		}
+
+		function updateVenueCard() {
+			var v = VENUES[venueIdx];
+			curVenue = v.id;
+			document.getElementById("venue-preview-img").src = v.img;
+			var vScale = v.name.length > 13 ? 0.48 : 0.56;
+			renderBitmapText(document.getElementById("venue-name-lbl"), v.name, "80", vScale);
+			renderBitmapText(document.getElementById("venue-header-lbl"), "VENUE " + (venueIdx + 1) + "/" + VENUES.length, "80", 0.56);
+			var dots = document.querySelectorAll("#venue-dots .bsb-venue-dot");
+			dots.forEach(function (d, i) { d.classList.toggle("active", i === venueIdx); });
+		}
+
+		buildStrip("p1-strip", P1_ROSTER, "p1", function (idx) { p1Idx = idx; updateP1Card(); });
+		buildStrip("p2-strip", P2_ROSTER, "p2", function (idx) { p2Idx = idx; updateP2Card(); });
+		buildVenueDots();
+		updateVenueCard();
+
+		document.getElementById("p1-prev").onclick = function () {
+			p1Idx = (p1Idx - 1 + P1_ROSTER.length) % P1_ROSTER.length;
+			updateP1Card();
+		};
+		document.getElementById("p1-next").onclick = function () {
+			p1Idx = (p1Idx + 1) % P1_ROSTER.length;
+			updateP1Card();
+		};
+		document.getElementById("p2-prev").onclick = function () {
+			p2Idx = (p2Idx - 1 + P2_ROSTER.length) % P2_ROSTER.length;
+			updateP2Card();
+		};
+		document.getElementById("p2-next").onclick = function () {
+			p2Idx = (p2Idx + 1) % P2_ROSTER.length;
+			updateP2Card();
+		};
+		document.getElementById("venue-prev").onclick = function () {
+			venueIdx = (venueIdx - 1 + VENUES.length) % VENUES.length;
+			updateVenueCard();
+		};
+		document.getElementById("venue-next").onclick = function () {
+			venueIdx = (venueIdx + 1) % VENUES.length;
+			updateVenueCard();
+		};
+		document.getElementById("venue-stage").onclick = function () {
+			venueIdx = (venueIdx + 1) % VENUES.length;
+			updateVenueCard();
+		};
+
+		// 1P vs CPU / 2 Player Mode Toggle
+		var modeBtns = document.querySelectorAll(".bsb-mode-btn");
+		var cpuDiffWrap = document.getElementById("cpu-diff-wrap");
+		var twoPKeysWrap = document.getElementById("two-p-keys-wrap");
+		var p2PanelTitle = document.getElementById("p2-panel-title");
+
+		function updateFightModeUI() {
+			modeBtns.forEach(function (b) {
+				var m = b.getAttribute("data-mode");
+				b.classList.toggle("active", (m === "2p") === isTwoPlayer);
+			});
+			cpuDiffWrap.style.display = isTwoPlayer ? "none" : "flex";
+			twoPKeysWrap.style.display = isTwoPlayer ? "flex" : "none";
+			renderBitmapText(p2PanelTitle, isTwoPlayer ? "PLAYER 2" : "OPPONENT", "140", 0.18);
+			if (isTwoPlayer) {
+				twoPKeysWrap.querySelectorAll(".px-txt").forEach(function (el) { renderBitmapText(el); });
+			}
+		}
+
+		modeBtns.forEach(function (btn) {
+			btn.onclick = function () {
+				isTwoPlayer = (btn.getAttribute("data-mode") === "2p");
+				updateFightModeUI();
+			};
+		});
+
+		// Difficulty Selector
+		var diffBtns = document.querySelectorAll(".bsb-diff-btn");
+		diffBtns.forEach(function (btn) {
+			btn.onclick = function () {
+				diffBtns.forEach(function (b) { b.classList.remove("active"); });
+				btn.classList.add("active");
+				curDiff = Number(btn.getAttribute("data-diff")) || 2;
+			};
+		});
+
+		// Randomize Matchup + Venue
+		document.getElementById("random-match-btn").onclick = function () {
+			p1Idx = Math.floor(Math.random() * P1_ROSTER.length);
+			p2Idx = Math.floor(Math.random() * P2_ROSTER.length);
+			venueIdx = Math.floor(Math.random() * VENUES.length);
+			updateP1Card();
+			updateP2Card();
+			updateVenueCard();
+		};
+
+		// ==================== CAREER CHAMPION VENUE PICKER ====================
+		var champHud = document.getElementById("champ-venue-hud");
+		var champBtn = document.getElementById("champ-venue-btn");
+		var champModal = document.getElementById("champ-venue-modal");
+		var champGrid = document.getElementById("champ-venue-grid");
+		var curChampVenue = "ufc";
+		window.__CHAMP_VENUE_OPEN__ = false;
+
+		function buildChampVenueCards() {
+			champGrid.innerHTML = "";
+			VENUES.forEach(function (v) {
+				var card = document.createElement("button");
+				card.type = "button";
+				card.className = "champ-venue-card" + (v.id === curChampVenue ? " active" : "");
+				card.setAttribute("data-venue", v.id);
+
+				var img = document.createElement("img");
+				img.className = "px-img";
+				img.src = v.img;
+				img.alt = v.name;
+
+				var bar = document.createElement("div");
+				bar.className = "bsb-venue-bar";
+				var lbl = document.createElement("span");
+				lbl.className = "px-txt";
+				lbl.setAttribute("data-font", "80");
+				lbl.setAttribute("data-scale", v.name.length > 13 ? "0.52" : "0.60");
+				lbl.setAttribute("data-text", v.name);
+				bar.appendChild(lbl);
+
+				card.appendChild(img);
+				card.appendChild(bar);
+				card.onclick = function () {
+					curChampVenue = v.id;
+					if (typeof window.setCareerChampVenue === "function") {
+						window.setCareerChampVenue(v.id);
+					}
+					updateChampVenueUI();
+				};
+				champGrid.appendChild(card);
+			});
+			renderAllStaticPixelText();
+		}
+
+		function updateChampVenueUI() {
+			var v = getVenueById(curChampVenue);
+			renderBitmapText(document.getElementById("champ-venue-hud-label"), "VENUE: " + v.name, "80", 0.54);
+			renderBitmapText(document.getElementById("champ-venue-subtitle"), "NEXT DEFENSE: " + v.name, "80", 0.68);
+			document.querySelectorAll("#champ-venue-grid .champ-venue-card").forEach(function (c) {
+				c.classList.toggle("active", c.getAttribute("data-venue") === curChampVenue);
+			});
+		}
+
+		window.setChampVenueHud = function (visible, venueId) {
+			if (venueId) curChampVenue = venueId;
+			if (visible) {
+				champHud.style.display = "block";
+				updateChampVenueUI();
+			} else {
+				champHud.style.display = "none";
+				if (window.__CHAMP_VENUE_OPEN__) {
+					window.__CHAMP_VENUE_OPEN__ = false;
+					champModal.style.display = "none";
+				}
+			}
+		};
+
+		champBtn.onclick = function () {
+			window.__CHAMP_VENUE_OPEN__ = true;
+			champModal.style.display = "flex";
+			buildChampVenueCards();
+			updateChampVenueUI();
+		};
+
+		document.getElementById("close-champ-venue-btn").onclick = function () {
+			window.__CHAMP_VENUE_OPEN__ = false;
+			champModal.style.display = "none";
+		};
+
+		// ==================== FIGHT NOW MODAL CONTROLS ====================
+		var menuElem = document.getElementById("mma-fight-menu");
+		var closeBtn = document.getElementById("close-menu-btn");
+		var enterBtn = document.getElementById("enter-cage-btn");
+
+		window.__FIGHT_NOW_OPEN__ = false;
+
+		window.openFightNowMenu = function () {
+			window.__FIGHT_NOW_OPEN__ = true;
+			menuElem.style.display = "flex";
+			renderAllStaticPixelText();
+			updateP1Card();
+			updateP2Card();
+			updateVenueCard();
+			updateFightModeUI();
+		};
+
+		window.closeFightNowMenu = function () {
+			window.__FIGHT_NOW_OPEN__ = false;
+			menuElem.style.display = "none";
+			if (typeof window.resetFightNowButton === "function") {
+				window.resetFightNowButton();
+			}
+		};
+
+		closeBtn.onclick = function () {
+			window.closeFightNowMenu();
+		};
+
+		enterBtn.onclick = function () {
+			var p1 = P1_ROSTER[p1Idx].id;
+			var p2 = P2_ROSTER[p2Idx].id;
+			window.closeFightNowMenu();
+			if (typeof window.startCustomFight === "function") {
+				window.startCustomFight(p1, p2, curDiff, curVenue, isTwoPlayer);
+			}
+		};
+
+		// Keyboard navigation while Fight Now or Champ Venue modal is open
+		window.addEventListener("keydown", function (e) {
+			var code = e.keyCode || e.which;
+			if (window.__CHAMP_VENUE_OPEN__) {
+				if (code === 27 || code === 13) {
+					e.preventDefault();
+					window.__CHAMP_VENUE_OPEN__ = false;
+					champModal.style.display = "none";
+				}
+				return;
+			}
+			if (!window.__FIGHT_NOW_OPEN__) return;
+			if (code === 27) { // ESC -> Back
+				e.preventDefault();
+				window.closeFightNowMenu();
+			} else if (code === 13) { // Enter -> Fight!
+				e.preventDefault();
+				enterBtn.click();
+			} else if (code === 65) { // A -> Prev P1
+				p1Idx = (p1Idx - 1 + P1_ROSTER.length) % P1_ROSTER.length;
+				updateP1Card();
+			} else if (code === 68) { // D -> Next P1
+				p1Idx = (p1Idx + 1) % P1_ROSTER.length;
+				updateP1Card();
+			} else if (code === 37) { // Left -> Prev P2
+				e.preventDefault();
+				p2Idx = (p2Idx - 1 + P2_ROSTER.length) % P2_ROSTER.length;
+				updateP2Card();
+			} else if (code === 39) { // Right -> Next P2
+				e.preventDefault();
+				p2Idx = (p2Idx + 1) % P2_ROSTER.length;
+				updateP2Card();
+			}
+		}, true);
+
+		// Boot Lime Stencyl Game
+		lime.embed("BoxingPoki_customPreloader", "noncontent", 600, 337);
+	</script>
+</body>
+
+</html>

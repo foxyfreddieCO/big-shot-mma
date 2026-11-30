@@ -1,0 +1,10 @@
+.DS_Store
+.orig/
+raw_unpacked_art/
+custom_art/
+__pycache__/
+*.pyc
+play.command
+build_*.py
+repack.py
+ASSETS_GUIDE.md
