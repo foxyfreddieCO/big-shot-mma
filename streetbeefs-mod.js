@@ -767,7 +767,7 @@
       }
 
       if (inTutorial) {
-        if (state.tutorialStep === 4 || state.tutorialStep < 5) {
+        if (state.tutorialStep === 4) {
           state.tutorialStep = 5;
         }
         Script.playSoundOnChannel(Script.getSound(106), 2);
@@ -1454,25 +1454,6 @@
       var res = origP1Init.apply(this, arguments);
       var self = this;
       this.addListener(this.actor.whenDrawing, function (g) {
-        if (Script.getCurrentSceneName() === "Tutorial") {
-          var step = state.tutorialStep || 0;
-          if (step >= 4) {
-            var title = (step === 4) ? "OBJECTIVE: THROW A LOW KICK [A / DOWN]" :
-                        (step === 5) ? "OBJECTIVE: THROW A HIGH KICK [S / UP]" :
-                                       "TUTORIAL COMPLETE! PRESS SPACE";
-            g.alpha = 0.92;
-            g.fillColor = 0x121824;
-            g.strokeColor = (step === 6) ? 0x2ecc71 : 0xd4af37;
-            g.strokeSize = 2;
-            g.fillRect(140, 12, 320, 28);
-            try {
-              var f = Script.getFont(140) || Script.getFont(80);
-              if (f) g.setFont(f);
-            } catch (e) {}
-            g.alpha = 1;
-            g.drawString(title, 150, 18);
-          }
-        }
         if (!USE_PROCEDURAL_KICK_OVERLAY || !state.p1Kick || !actorAlive(self.actor) || Engine.engine.getGameAttribute("P1out")) return;
         var p1Char = Number(Engine.engine.getGameAttribute("Player1Character") || 1);
         var shortsIdx = Number(Engine.engine.getGameAttribute("Shorts") || 0);
@@ -1828,65 +1809,69 @@
     if (SE0 && SE0.prototype && SE0.prototype.init) {
       var origSE0Init = SE0.prototype.init;
       SE0.prototype.init = function () {
-        Engine.engine.gameAttributes.h["2player"] = false;
+        // Scene 0 is Ring (Native 2-Player mode). Preserve 2player attribute!
         syncChampHud(false);
         return origSE0Init.apply(this, arguments);
       };
     }
 
-    if (SE11 && SE11.prototype) {
-      if (SE11.prototype.init) {
-        var origSE11Init = SE11.prototype.init;
-        SE11.prototype.init = function () {
-          syncChampHud(false);
-          return origSE11Init.apply(this, arguments);
-        };
-      }
-      if (SE11.prototype._event_Drawing) {
-        var origSE11Draw = SE11.prototype._event_Drawing;
-        SE11.prototype._event_Drawing = function (g) {
-          var res = origSE11Draw.apply(this, arguments);
-          var ga = Engine.engine;
-          if (ga.getGameAttribute("2player") && g) {
-            try {
-              var font80 = Script.getFont(80);
-              if (font80) g.setFont(font80);
-              var p1Out = !!ga.getGameAttribute("P1out");
-              var p2Out = !!ga.getGameAttribute("p2out");
-              if (!p1Out && !p2Out && !ga.getGameAttribute("fightOver")) {
-                // Unobtrusive native-font 2P controls tucked along the very bottom of the canvas
-                g.alpha = 0.85;
-                g.drawString("P1: D-JAB E-CRS Q-UP A-BLK W/S-KICK", 6, 322);
-                g.drawString("P2: J-JAB U-CRS O-UP L-BLK I/K-KICK", 306, 322);
-                g.alpha = 1;
-              } else if (p2Out && !p1Out && state.activeRefCount && actorAlive(state.activeRefCount.actor) && !state.activeRefCount._StoppingIt) {
-                // Draw native-style Get-Up Bar for Player 2 when knocked down in 2P mode!
-                var barVal = Math.max(0, Math.min(200, Number(state.activeRefCount._GetUpBar || 0)));
-                var bx = Script.getScreenWidth() / 2 - 100;
-                var by = Script.getScreenHeight() - 45;
-                g.alpha = 1;
-                g.fillColor = 0x121824;
-                g.fillRect(bx - 2, by - 2, 204, 20);
-                g.fillColor = 0xff0c37;
-                if (barVal > 0) g.fillRect(bx, by, barVal, 16);
-                g.strokeColor = 0xffffff;
-                g.strokeSize = 2;
-                g.drawRect(bx - 2, by - 2, 204, 20);
-                g.drawString("P2 MASH ENTER TO GET UP!", bx + 6, by - 16);
-              } else if (p1Out && !p2Out && state.activeRefCount && actorAlive(state.activeRefCount.actor) && !state.activeRefCount._StoppingIt) {
-                var bx1 = Script.getScreenWidth() / 2 - 100;
-                var by1 = Script.getScreenHeight() - 45;
-                g.alpha = 1;
-                g.drawString("P1 MASH SPACE TO GET UP!", bx1 + 6, by1 - 16);
-              }
-            } catch (e) {}
-          }
-          return res;
-        };
-      }
+    if (SE11 && SE11.prototype && SE11.prototype.init) {
+      var origSE11Init = SE11.prototype.init;
+      SE11.prototype.init = function () {
+        syncChampHud(false);
+        return origSE11Init.apply(this, arguments);
+      };
     }
 
-    // 12. Career Tutorial Objectives Progression (SceneEvents_8)
+    // Attach native-font 2P controls and P2 Get-Up bar to BOTH SceneEvents_0 (ring) and SceneEvents_11 (Exhibition)
+    function attachFightDrawingHooks(targetClass) {
+      if (!targetClass || !targetClass.prototype) return;
+      var origDraw = targetClass.prototype._event_Drawing;
+      targetClass.prototype._event_Drawing = function (g) {
+        var res = origDraw ? origDraw.apply(this, arguments) : null;
+        var ga = Engine.engine;
+        if (ga && ga.getGameAttribute("2player") && g) {
+          try {
+            var font80 = Script.getFont(80);
+            if (font80) g.setFont(font80);
+            var p1Out = !!ga.getGameAttribute("P1out");
+            var p2Out = !!ga.getGameAttribute("p2out");
+            if (!p1Out && !p2Out && !ga.getGameAttribute("fightOver")) {
+              // Unobtrusive native-font 2P controls tucked along the very bottom of the canvas
+              g.alpha = 0.85;
+              g.drawString("P1: D-JAB E-CRS Q-UP A-BLK W/S-KICK", 6, 322);
+              g.drawString("P2: J-JAB U-CRS O-UP L-BLK I/K-KICK", 306, 322);
+              g.alpha = 1;
+            } else if (p2Out && !p1Out && state.activeRefCount && actorAlive(state.activeRefCount.actor) && !state.activeRefCount._StoppingIt) {
+              // Draw native-style Get-Up Bar for Player 2 when knocked down in 2P mode!
+              var barVal = Math.max(0, Math.min(200, Number(state.activeRefCount._GetUpBar || 0)));
+              var bx = Script.getScreenWidth() / 2 - 100;
+              var by = Script.getScreenHeight() - 45;
+              g.alpha = 1;
+              g.fillColor = 0x121824;
+              g.fillRect(bx - 2, by - 2, 204, 20);
+              g.fillColor = 0xff0c37;
+              if (barVal > 0) g.fillRect(bx, by, barVal, 16);
+              g.strokeColor = 0xffffff;
+              g.strokeSize = 2;
+              g.drawRect(bx - 2, by - 2, 204, 20);
+              g.drawString("P2 MASH ENTER TO GET UP!", bx + 6, by - 16);
+            } else if (p1Out && !p2Out && state.activeRefCount && actorAlive(state.activeRefCount.actor) && !state.activeRefCount._StoppingIt) {
+              var bx1 = Script.getScreenWidth() / 2 - 100;
+              var by1 = Script.getScreenHeight() - 45;
+              g.alpha = 1;
+              g.drawString("P1 MASH SPACE TO GET UP!", bx1 + 6, by1 - 16);
+            }
+          } catch (e) {}
+        }
+        return res;
+      };
+    }
+    attachFightDrawingHooks(SE0);
+    attachFightDrawingHooks(SE11);
+
+    // 12. Career Tutorial Progression (SceneEvents_8)
+    // Cleanly introduces Low Kick and High Kick after Punch & Block steps, with NO ugly black box over characters!
     if (SE8 && SE8.prototype) {
       var origSE8Init = SE8.prototype.init;
       SE8.prototype.init = function () {
@@ -1894,6 +1879,56 @@
         syncChampHud(false);
         state.tutorialStep = 0;
         var res = origSE8Init.apply(this, arguments);
+
+        // Render clean, authentic dialogue prompt card for Kicks at top-center of screen
+        this.addListener(Engine.engine.whenDrawing, function (g) {
+          if (Script.getCurrentSceneName() !== "Tutorial") return;
+          var step = state.tutorialStep || 0;
+          if (step >= 4) {
+            try {
+              var a9 = Script.getActor(9);
+              if (a9 && a9.drawingEnabled) a9.disableActorDrawing();
+              var a13 = Script.getActor(13);
+              if (a13 && a13.drawingEnabled) a13.disableActorDrawing();
+            } catch (e) {}
+
+            var isMobile = !!Engine.engine.getGameAttribute("RunningOnMobile") ||
+                           ("ontouchstart" in window) ||
+                           (navigator.maxTouchPoints > 0) ||
+                           (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+
+            var title = (step === 4) ? "NOW THROW A LOW KICK!" :
+                        (step === 5) ? "NOW THROW A HIGH KICK!" :
+                                       "TUTORIAL COMPLETE!";
+            var sub = (step === 4) ? (isMobile ? "TAP [ LO KICK ] BUTTON" : "PRESS [ A ] OR [ DOWN ARROW ]") :
+                      (step === 5) ? (isMobile ? "TAP [ HI KICK ] BUTTON" : "PRESS [ S ] OR [ UP ARROW ]") :
+                                     (isMobile ? "TAP SCREEN TO CONTINUE" : "PRESS [ SPACE ] TO CONTINUE");
+
+            var w = 270;
+            var h = 50;
+            var x = (Script.getScreenWidth() - w) / 2;
+            var y = 14;
+
+            g.alpha = 0.94;
+            g.fillColor = 0x0c1c2e; // Deep authentic arcade navy
+            g.fillRect(x, y, w, h);
+            g.strokeColor = (step === 6) ? 0x2ecc71 : 0x00fefd; // Green complete, cyan instructions
+            g.strokeSize = 2;
+            g.drawRect(x, y, w, h);
+
+            try {
+              var font = Script.getFont(80);
+              if (font) g.setFont(font);
+            } catch (e) {}
+
+            g.alpha = 1;
+            var tw1 = (font && typeof font.getTextWidth === "function") ? font.getTextWidth(title) : 160;
+            var tw2 = (font && typeof font.getTextWidth === "function") ? font.getTextWidth(sub) : 180;
+            g.drawString(title, x + Math.max(6, (w - tw1) / 2), y + 8);
+            g.drawString(sub, x + Math.max(6, (w - tw2) / 2), y + 27);
+          }
+        });
+
         return res;
       };
 
@@ -1918,6 +1953,15 @@
         return origK4.apply(this, arguments);
       };
       SE8.prototype._event_KeyboardCopy2 = function (a, b) {
+        if (state.tutorialStep === 3) {
+          state.tutorialStep = 4;
+          try {
+            var a9 = Script.getActor(9);
+            if (a9) a9.disableActorDrawing();
+            var a13 = Script.getActor(13);
+            if (a13) a13.disableActorDrawing();
+          } catch (e) {}
+        }
         if (state.tutorialStep >= 6) {
           try { Script.createRecycledActor(Script.getActorType(42), 0, 0, 0); } catch (e) {}
         }
@@ -2107,9 +2151,12 @@
     var p2MaxHp = is2P ? 75 : ((diff === 1) ? 70 : (diff === 3 ? 90 : 80));
 
     var ga = Engine.engine;
-    ga.gameAttributes.h.Exhibition = true;
+    ga.gameAttributes.h.Exhibition = !is2P;
     ga.gameAttributes.h.Career = false;
     ga.gameAttributes.h["2player"] = is2P;
+    ga.gameAttributes.h.TableTurorialDone = true;
+    if (!ga.gameAttributes.h.RankingTable) ga.gameAttributes.h.RankingTable = [];
+    if (!ga.gameAttributes.h.RandomEvents) ga.gameAttributes.h.RandomEvents = [0, 0, 0, 0, 0];
     ga.gameAttributes.h.P1out = false;
     ga.gameAttributes.h.p2out = false;
     ga.gameAttributes.h.P1Stun = false;
@@ -2163,9 +2210,10 @@
 
     try {
       var gm = (GameModel && GameModel.get) ? GameModel.get() : null;
-      var sceneData = (gm && gm.scenes && gm.scenes.h) ? (gm.scenes.h[11] || gm.scenes.h[0]) : null;
-      if (sceneData) {
-        var sceneId = sceneData.getID();
+      var targetScene = is2P ? (gm && gm.scenes && gm.scenes.h ? (gm.scenes.h[0] || gm.scenes.h[11]) : null)
+                             : (gm && gm.scenes && gm.scenes.h ? (gm.scenes.h[11] || gm.scenes.h[0]) : null);
+      if (targetScene) {
+        var sceneId = targetScene.getID();
         var fadeOut = Script.createFadeOut(0.2, 0);
         var fadeIn  = Script.createFadeIn(0.2, 0);
         Script.switchScene(sceneId, fadeOut, fadeIn);
@@ -2174,5 +2222,44 @@
       console.error("Error switching to fight scene:", e);
     }
   };
+
+  // Expose mobile kick trigger
+  window.performMobileKick = function (kind) {
+    var Script = HX ? HX["com.stencyl.behavior.Script"] : null;
+    var Engine = HX ? HX["com.stencyl.Engine"] : null;
+    if (!Script || !Engine) return;
+    performP1Kick(kind, Script, Engine);
+  };
+
+  // Sync on-screen mobile kick buttons with fight state
+  window.syncMobileKickControls = function (force) {
+    var el = document.getElementById("mobile-kick-container");
+    if (!el) return;
+    var Script = HX ? HX["com.stencyl.behavior.Script"] : null;
+    var Engine = HX ? HX["com.stencyl.Engine"] : null;
+    var ga = Engine ? Engine.engine : null;
+
+    var isFight = !!(Script && isFightScene(Script));
+    var fightOver = !!(ga && ga.getGameAttribute("fightOver"));
+    var modalOpen = !!(window.__FIGHT_NOW_OPEN__ || window.__CHAMP_VENUE_OPEN__);
+
+    var isTouch = ("ontouchstart" in window) ||
+                  (navigator.maxTouchPoints > 0) ||
+                  (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+                  (ga && !!ga.getGameAttribute("RunningOnMobile")) ||
+                  !!window.__SHOW_MOBILE_CONTROLS__;
+
+    var show = !modalOpen && isFight && !fightOver && (force !== undefined ? !!force : isTouch);
+    el.style.display = show ? "block" : "none";
+  };
+
+  // Keep mobile kick overlay in sync every 250ms during gameplay
+  setInterval(function () {
+    try {
+      if (typeof window.syncMobileKickControls === "function") {
+        window.syncMobileKickControls();
+      }
+    } catch (e) {}
+  }, 250);
 
 })();

@@ -540,12 +540,71 @@
 		.champ-venue-card.active img {
 			filter: brightness(1.06);
 		}
+
+		/* Mobile / Touch Kick Buttons — Matched to Native Cross/Block/Uppercut Buttons (cyan #00fefd + 3px black border) */
+		#mobile-kick-container {
+			position: absolute;
+			width: min(100vw, calc(100vh * 600 / 337));
+			height: min(100vh, calc(100vw * 337 / 600));
+			pointer-events: none;
+			z-index: 50;
+			top: 50%;
+			left: 50%;
+			transform: translate(-50%, -50%);
+		}
+
+		.mobile-arcade-btn {
+			pointer-events: auto;
+			position: absolute;
+			bottom: 31%;
+			height: 14%;
+			width: 13.5%;
+			background: #00fefd;
+			border: 3px solid #000000;
+			box-shadow: inset 0 -3px 0 #009999, 0 3px 0 #000000;
+			border-radius: 3px;
+			color: #000000;
+			font-family: 'Gamer', 'Press Start 2P', monospace, sans-serif;
+			font-weight: 900;
+			font-size: clamp(11px, 2.3vw, 16px);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			cursor: pointer;
+			touch-action: manipulation;
+			user-select: none;
+			-webkit-user-select: none;
+			padding: 0;
+			letter-spacing: 0.5px;
+			transition: transform 0.05s ease, background-color 0.05s ease;
+		}
+
+		#btn-lo-kick {
+			right: 15%;
+		}
+
+		#btn-hi-kick {
+			right: 0.8%;
+		}
+
+		.mobile-arcade-btn:active,
+		.mobile-arcade-btn.pressed {
+			background: #00c8c8;
+			transform: translateY(2px);
+			box-shadow: inset 0 -1px 0 #009999, 0 1px 0 #000000;
+		}
 	</style>
 </head>
 
 <body>
 	<div id="stage-wrap">
 		<div id="noncontent"></div>
+
+		<!-- Mobile / Touch On-Screen Kick Buttons (styled identical to native Cross, Block, Uppercut buttons) -->
+		<div id="mobile-kick-container" style="display:none;">
+			<button id="btn-lo-kick" class="mobile-arcade-btn" type="button" aria-label="Low Kick">LO KICK</button>
+			<button id="btn-hi-kick" class="mobile-arcade-btn" type="button" aria-label="High Kick">HI KICK</button>
+		</div>
 
 		<!-- Career Mode Champion Venue HUD Button (Only visible once you are Champion in Career Hub!) -->
 		<div id="champ-venue-hud">
@@ -1189,6 +1248,54 @@
 				updateP2Card();
 			}
 		}, true);
+
+		// Setup Mobile Kick Touch Buttons
+		function setupMobileKickButton(id, kind) {
+			var btn = document.getElementById(id);
+			if (!btn) return;
+
+			var handlePress = function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				btn.classList.add("pressed");
+				if (typeof window.performMobileKick === "function") {
+					window.performMobileKick(kind);
+				}
+			};
+
+			var handleRelease = function (e) {
+				btn.classList.remove("pressed");
+			};
+
+			btn.addEventListener("touchstart", handlePress, { passive: false });
+			btn.addEventListener("touchend", handleRelease, { passive: false });
+			btn.addEventListener("touchcancel", handleRelease, { passive: false });
+			btn.addEventListener("mousedown", handlePress);
+			btn.addEventListener("mouseup", handleRelease);
+			btn.addEventListener("mouseleave", handleRelease);
+		}
+
+		setupMobileKickButton("btn-lo-kick", "low");
+		setupMobileKickButton("btn-hi-kick", "high");
+
+		// Mobile tap to advance tutorial when completed
+		window.addEventListener("touchend", function (e) {
+			var HX = window.__SB_HX__;
+			var Script = HX ? HX["com.stencyl.behavior.Script"] : null;
+			var Engine = HX ? HX["com.stencyl.Engine"] : null;
+			if (Script && Script.getCurrentSceneName() === "Tutorial") {
+				var curScene = Engine && Engine.engine ? Engine.engine.scene : null;
+				if (curScene && curScene.behaviors) {
+					for (var i = 0; i < curScene.behaviors.length; i++) {
+						var b = curScene.behaviors[i];
+						if (b && typeof b._event_Space === "function") {
+							b._event_Space(true, false);
+							break;
+						}
+					}
+				}
+			}
+		}, { passive: true });
 
 		// Boot Lime Stencyl Game
 		lime.embed("BoxingPoki_customPreloader", "noncontent", 600, 337);
