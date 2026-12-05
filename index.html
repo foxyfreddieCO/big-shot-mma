@@ -6,9 +6,15 @@
 	<title>BIG SHOT MMA</title>
 	<meta name="robots" content="noindex,nofollow" />
 	<meta id="viewport" name="viewport"
-		content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+		content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+	<meta name="apple-mobile-web-app-title" content="Big Shot MMA">
+	<meta name="theme-color" content="#000000">
 
+	<link rel="manifest" href="./manifest.webmanifest">
+	<link rel="apple-touch-icon" href="./assets/icon-192.png">
 	<link rel="shortcut icon" type="image/png" href="./favicon.png">
 
 	<!-- Direct file:// Offline Asset Bundle (only loaded when opened locally via file://; skipped on Vercel/web!) -->
@@ -29,7 +35,21 @@
 		window.addEventListener("touchmove", function (event) { event.preventDefault(); }, { capture: false, passive: false });
 		if (typeof window.devicePixelRatio != 'undefined' && window.devicePixelRatio > 2) {
 			var meta = document.getElementById("viewport");
-			meta.setAttribute('content', 'width=device-width, initial-scale=' + (2 / window.devicePixelRatio) + ', user-scalable=no');
+			meta.setAttribute('content', 'width=device-width, initial-scale=' + (2 / window.devicePixelRatio) + ', user-scalable=no, viewport-fit=cover');
+		}
+		// Register Auto-Updating PWA Service Worker on Vercel / HTTPS (skipped on direct file://)
+		if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
+			window.addEventListener("load", function () {
+				navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(function (reg) {
+					reg.update().catch(function () {});
+				}).catch(function () {});
+			});
+			var swReloaded = false;
+			navigator.serviceWorker.addEventListener("controllerchange", function () {
+				if (swReloaded) return;
+				swReloaded = true;
+				window.location.reload();
+			});
 		}
 	</script>
 
