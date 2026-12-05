@@ -99,6 +99,7 @@ window.PokiSDK = {
   };
 
   OfflineXHR.prototype.open = function (method, url, async) {
+    this._aborted = false;
     var key = resolveOfflineKey(url);
     if (key) {
       this._offlineKey = key;
@@ -107,6 +108,12 @@ window.PokiSDK = {
       return;
     }
     this._native = new NativeXHR();
+    var self = this;
+    Object.keys(this._listeners).forEach(function (type) {
+      self._listeners[type].forEach(function (fn) {
+        self._native.addEventListener(type, fn);
+      });
+    });
     return this._native.open.apply(this._native, arguments);
   };
 
@@ -131,24 +138,43 @@ window.PokiSDK = {
   };
 
   OfflineXHR.prototype.abort = function () {
+    this._aborted = true;
+    if (this._timer) {
+      clearTimeout(this._timer);
+      this._timer = null;
+    }
     if (this._native) return this._native.abort();
   };
 
   OfflineXHR.prototype.send = function () {
+    var self = this;
     if (this._native) {
+      var syncFromNative = function () {
+        try {
+          self.readyState = self._native.readyState;
+          self.status = self._native.status;
+          self.statusText = self._native.statusText;
+          self.responseURL = self._native.responseURL;
+          self.response = self._native.response;
+          if (!self.responseType || self.responseType === "text") {
+            self.responseText = self._native.responseText;
+          }
+        } catch (e) {}
+      };
       this._native.responseType = this.responseType;
       this._native.withCredentials = this.withCredentials;
-      this._native.onreadystatechange = this.onreadystatechange;
-      this._native.onload = this.onload;
-      this._native.onerror = this.onerror;
-      this._native.onprogress = this.onprogress;
-      this._native.onloadend = this.onloadend;
+      this._native.onreadystatechange = function (ev) { syncFromNative(); if (self.onreadystatechange) self.onreadystatechange.call(self, ev); };
+      this._native.onload = function (ev) { syncFromNative(); if (self.onload) self.onload.call(self, ev); };
+      this._native.onerror = function (ev) { syncFromNative(); if (self.onerror) self.onerror.call(self, ev); };
+      this._native.onprogress = function (ev) { syncFromNative(); if (self.onprogress) self.onprogress.call(self, ev); };
+      this._native.onloadend = function (ev) { syncFromNative(); if (self.onloadend) self.onloadend.call(self, ev); };
       return this._native.send.apply(this._native, arguments);
     }
 
-    var self = this;
     var key = this._offlineKey;
-    setTimeout(function () {
+    this._timer = setTimeout(function () {
+      self._timer = null;
+      if (self._aborted) return;
       try {
         var bytes = decodeBase64ToBytes(key);
         var buf = bytes.buffer.slice(0);
@@ -164,8 +190,12 @@ window.PokiSDK = {
           for (var i = 0; i < bytes.length; i += chunk) {
             str += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(bytes.length, i + chunk)));
           }
-          self.response = str;
-          self.responseText = str;
+          if (self.responseType === "json") {
+            try { self.response = JSON.parse(str); } catch (je) { self.response = null; }
+          } else {
+            self.response = str;
+            self.responseText = str;
+          }
         }
         var progEv = { lengthComputable: true, loaded: bytes.length, total: bytes.length, target: self };
         self._emit("progress", progEv);

@@ -17,16 +17,19 @@
 			document.write('<script type="text/javascript" src="./assets/offline-bundle.js?v=9"><\/script>');
 		}
 	</script>
-	<script type="text/javascript" src="./poki-sdk.js?v=9"></script>
-	<script type="text/javascript" src="./assets/game-fonts.js?v=9"></script>
-	<script type="text/javascript" src="./BoxingPoki_customPreloader.js?v=9"></script>
-	<script type="text/javascript" src="./streetbeefs-mod.js?v=9"></script>
+	<script type="text/javascript" src="./poki-sdk.js?v=17"></script>
+	<script type="text/javascript" src="./assets/game-fonts.js?v=17"></script>
+	<script type="text/javascript" src="./assets/custom_fighters.js?v=21"></script>
+	<script type="text/javascript" src="./assets/mod_overrides.js?v=21"></script>
+	<script type="text/javascript" src="./BoxingPoki_customPreloader.js?v=17"></script>
+	<script type="text/javascript" src="./career-mode.js?v=21"></script>
+	<script type="text/javascript" src="./streetbeefs-mod.js?v=21"></script>
 
 	<script>
 		window.addEventListener("touchmove", function (event) { event.preventDefault(); }, { capture: false, passive: false });
 		if (typeof window.devicePixelRatio != 'undefined' && window.devicePixelRatio > 2) {
 			var meta = document.getElementById("viewport");
-			meta.setAttribute('noncontent', 'width=device-width, initial-scale=' + (2 / window.devicePixelRatio) + ', user-scalable=no');
+			meta.setAttribute('content', 'width=device-width, initial-scale=' + (2 / window.devicePixelRatio) + ', user-scalable=no');
 		}
 	</script>
 
@@ -593,12 +596,353 @@
 			transform: translateY(2px);
 			box-shadow: inset 0 -1px 0 #009999, 0 1px 0 #000000;
 		}
+
+		/* ==================== REVAMPED STORY CAREER MODE UI (100% NATIVE ARCADE FONT) ==================== */
+		#story-career-modal {
+			position: absolute;
+			inset: 0;
+			z-index: 998;
+			display: none;
+			align-items: center;
+			justify-content: center;
+			background: rgba(0, 0, 0, 0.92);
+			animation: bsbFadeIn 0.16s ease-out;
+		}
+		@keyframes bsbFadeIn {
+			from { opacity: 0; transform: scale(0.985); }
+			to { opacity: 1; transform: scale(1); }
+		}
+		#story-career-modal .px-text-canvas {
+			max-width: 100%;
+			height: auto !important;
+			image-rendering: pixelated;
+		}
+		.career-screen {
+			background-size: cover !important;
+			background-position: center !important;
+			color: #eef4ff;
+		}
+		.career-new-grid {
+			flex: 1;
+			min-height: 0;
+			display: grid;
+			grid-template-columns: 1fr 1.12fr;
+			gap: 2.2%;
+		}
+		.career-new-left, .career-new-right {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: space-between;
+			padding: 2.4% 3%;
+			gap: 8px;
+		}
+		.career-portrait-pick {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 10px;
+		}
+		.career-name-input {
+			width: 94%;
+			background: #070e1c;
+			border: 3px solid #000;
+			box-shadow: inset 0 0 0 2px #2b4c7e;
+			border-radius: 4px;
+			padding: 7px 10px;
+			color: #ffea52;
+			font-family: "Courier New", Courier, monospace;
+			font-weight: 900;
+			font-size: clamp(12px, 1.8vw, 17px);
+			text-align: center;
+			letter-spacing: 1.2px;
+			text-transform: uppercase;
+			outline: none;
+		}
+		.career-name-input:focus { box-shadow: inset 0 0 0 2px #f5b82e; }
+		.career-bg-list {
+			width: 100%;
+			display: flex;
+			flex-direction: column;
+			gap: 7px;
+		}
+		.career-bg-opt {
+			width: 100%;
+			background: rgba(8, 16, 32, 0.92);
+			border: 2.5px solid #000;
+			box-shadow: inset 0 0 0 2px #22395d;
+			border-radius: 4px;
+			padding: 8px 12px;
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 4px;
+			cursor: pointer;
+			transition: transform 0.08s ease;
+		}
+		.career-bg-opt:hover { box-shadow: inset 0 0 0 2px #4f79b8; background: rgba(18, 34, 62, 0.95); }
+		.career-bg-opt.active {
+			box-shadow: inset 0 0 0 2px #f5b82e;
+			background: rgba(245, 184, 46, 0.18);
+		}
+		.career-story-blurb {
+			width: 100%;
+			display: flex;
+			justify-content: center;
+			padding: 4px 2px;
+		}
+
+		/* Hub Header */
+		.career-hud-id {
+			display: flex;
+			align-items: center;
+			gap: 9px;
+			min-width: 0;
+		}
+		.career-mini-ava {
+			width: clamp(32px, 4.8vw, 44px);
+			height: clamp(32px, 4.8vw, 44px);
+			border: 2.5px solid #f5b82e;
+			border-radius: 4px;
+			background: #10203a;
+			object-fit: cover;
+			flex-shrink: 0;
+		}
+		.career-act-pill {
+			display: inline-flex;
+			align-items: center;
+			padding: 2px 7px;
+			border-radius: 3px;
+			border: 2px solid #000;
+		}
+		.career-hud-stats {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			margin-top: 3px;
+			flex-wrap: wrap;
+		}
+		.career-tab-btn {
+			min-height: 32px;
+			padding: 5px 12px !important;
+		}
+		.career-body {
+			flex: 1;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+		}
+
+		/* Fight Card Tab */
+		.career-fight-layout {
+			flex: 1;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 2.2%;
+		}
+		.career-card-main {
+			flex: 1;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			padding: 2.2% 2.8%;
+			gap: 8px;
+		}
+		.career-act-banner {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: 8px;
+			border-bottom: 2px solid rgba(255,255,255,0.14);
+			padding-bottom: 5px;
+		}
+		.career-matchup {
+			display: grid;
+			grid-template-columns: 1fr 1.15fr 1fr;
+			align-items: center;
+			gap: 8px;
+		}
+		.career-fighter-col {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			text-align: center;
+			gap: 5px;
+		}
+		.career-vs-col {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			text-align: center;
+			gap: 6px;
+		}
+		.career-venue-row {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			background: rgba(5, 10, 22, 0.82);
+			border: 2px solid #000;
+			box-shadow: inset 0 0 0 1px rgba(255,255,255,0.15);
+			border-radius: 4px;
+			padding: 7px 10px;
+		}
+		.career-venue-thumb {
+			width: clamp(64px, 11vw, 106px);
+			height: clamp(38px, 6.2vw, 58px);
+			border-radius: 3px;
+			border: 2px solid #000;
+			object-fit: cover;
+			flex-shrink: 0;
+		}
+		.career-venue-strip { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
+		.career-v-pill {
+			background: #14233e; border: 2px solid #000; box-shadow: inset 0 0 0 1px #2c4a7a;
+			padding: 3px 8px; border-radius: 3px; cursor: pointer;
+			display: inline-flex; align-items: center;
+		}
+		.career-v-pill.active { background: #f5b82e; box-shadow: none; }
+		.career-progress-bar {
+			background: rgba(7, 13, 27, 0.90);
+			border: 2.5px solid #000;
+			border-radius: 4px;
+			padding: 6px 10px;
+		}
+		.cpb-top {
+			display: flex; justify-content: space-between; align-items: center;
+			margin-bottom: 5px;
+		}
+		.cpb-track { height: 9px; background: #060b16; border-radius: 2px; overflow: hidden; border: 2px solid #000; }
+		.cpb-fill { height: 100%; background: linear-gradient(90deg, #ff1e42, #f5b82e); transition: width 0.25s ease; }
+
+		/* Camp Tab */
+		.career-camp-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+		.career-camp-top {
+			display: flex; justify-content: space-between; align-items: center; gap: 8px;
+			background: rgba(7,13,27,0.88); padding: 7px 12px; border-radius: 4px; border: 2px solid #000;
+		}
+		.career-drills-grid {
+			flex: 1; min-height: 0;
+			display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+		}
+		.career-drill-card {
+			padding: 9px 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 7px;
+		}
+		.cdc-head { display: flex; align-items: center; gap: 8px; }
+		.cdc-badge {
+			padding: 4px 7px; border-radius: 4px; border: 2px solid #000;
+			display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+		}
+		.drill-pips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+		.drill-pip { height: 9px; border-radius: 2px; background: #14223b; border: 1.5px solid #000; }
+		.cdc-actions { display: flex; gap: 8px; }
+		.cdc-btn {
+			flex: 1; min-height: 32px; padding: 6px 8px !important;
+			display: inline-flex; align-items: center; justify-content: center;
+		}
+		.cdc-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+		.cdc-max { width: 100%; display: flex; justify-content: center; padding: 6px; }
+
+		/* Trophies Tab */
+		.career-trophy-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+		.career-trophy-grid {
+			flex: 1; min-height: 0; overflow-y: auto;
+			display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
+		}
+		.career-trophy-card {
+			display: flex; align-items: center; gap: 8px;
+			background: rgba(8,14,28,0.85); border: 2px solid #000; box-shadow: inset 0 0 0 1px #1f3354;
+			border-radius: 4px; padding: 7px 9px;
+			opacity: 0.58;
+		}
+		.career-trophy-card.unlocked {
+			opacity: 1; box-shadow: inset 0 0 0 2px #f5b82e; background: rgba(245, 184, 46, 0.16);
+		}
+		.ct-icon {
+			width: 24px; height: 24px; flex-shrink: 0;
+			display: flex; align-items: center; justify-content: center;
+			border-radius: 4px; background: #0c172b; border: 2px solid #000;
+		}
+		.career-trophy-card.unlocked .ct-icon { background: #f5b82e; }
+		.career-trophy-foot {
+			display: flex; justify-content: space-between; align-items: center; gap: 8px;
+			background: rgba(7,13,27,0.90); padding: 7px 12px; border-radius: 4px; border: 2px solid #000;
+		}
+
+		/* Story Cutscene & Post-Fight Modal */
+		.career-cutscene {
+			background-size: cover !important;
+			background-position: center !important;
+			justify-content: space-between;
+		}
+		.cs-top-tag {
+			align-self: flex-start;
+			background: rgba(8, 14, 28, 0.92);
+			border: 2.5px solid #f5b82e;
+			border-radius: 4px;
+			padding: 5px 12px;
+		}
+		.cs-spacer { flex: 1; }
+		.cs-dialogue-box {
+			display: flex;
+			align-items: stretch;
+			gap: 14px;
+			background: rgba(7, 13, 28, 0.95);
+			border: 3px solid #00fefd;
+			box-shadow: 0 8px 28px rgba(0,0,0,0.82);
+			border-radius: 6px;
+			padding: 12px 14px;
+		}
+		.cs-avatar {
+			width: clamp(62px, 10vw, 92px);
+			height: clamp(62px, 10vw, 92px);
+			border: 2.5px solid #f5b82e;
+			border-radius: 4px;
+			overflow: hidden;
+			background: #102447;
+			flex-shrink: 0;
+		}
+		.cs-avatar img { width: 100%; height: 100%; object-fit: cover; }
+		.cs-content { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 9px; }
+		.cutscene-choices { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+		.cs-choice-btn {
+			flex: 1; min-width: 180px; min-height: 36px;
+			padding: 8px 12px !important;
+			display: inline-flex; align-items: center; justify-content: center;
+		}
+
+		/* Post-Fight Ledger */
+		.pf-card {
+			margin: auto;
+			width: min(90%, 520px);
+			padding: 16px 20px;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+			background: rgba(7, 13, 28, 0.96);
+			border: 3px solid #f5b82e;
+		}
+		.pf-title-wrap, .pf-sub-wrap { display: flex; justify-content: center; }
+		.pf-trophies {
+			display: flex; justify-content: center;
+			background: rgba(245, 184, 46, 0.18);
+			border: 2px solid #f5b82e;
+			border-radius: 4px;
+			padding: 6px 10px;
+		}
+		.pf-ledger { display: flex; flex-direction: column; gap: 6px; border-top: 2px solid rgba(255,255,255,0.14); border-bottom: 2px solid rgba(255,255,255,0.14); padding: 9px 0; }
+		.pf-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+		.pf-total { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 	</style>
 </head>
 
 <body>
 	<div id="stage-wrap">
 		<div id="noncontent"></div>
+
+		<!-- Revamped Story Career Mode Modal -->
+		<div id="story-career-modal"></div>
 
 		<!-- Mobile / Touch On-Screen Kick Buttons (styled identical to native Cross, Block, Uppercut buttons) -->
 		<div id="mobile-kick-container" style="display:none;">
@@ -771,17 +1115,21 @@
 	</div>
 
 	<script type="text/javascript">
-		var ASSET_VER = "7";
+		var ASSET_VER = "21";
 
 		// ==================== NATIVE GAME BITMAP FONT RENDERER ====================
 		var FONT_IMAGES = {};
 		var fontsLoaded = 0;
 
-		function renderBitmapText(el, text, fontId, scale) {
+		function renderBitmapText(el, text, fontId, scale, opts) {
 			if (!el || !window.GAME_FONTS) return;
+			opts = opts || {};
 			var fid = fontId || el.getAttribute("data-font") || "80";
 			var sc = scale || parseFloat(el.getAttribute("data-scale")) || 0.75;
 			var str = (text !== undefined && text !== null) ? String(text) : (el.getAttribute("data-text") || "");
+			var color = opts.color || el.getAttribute("data-color") || "";
+			var maxW = opts.maxWidth || parseFloat(el.getAttribute("data-maxw")) || 0;
+			var align = opts.align || el.getAttribute("data-align") || "left";
 			el.setAttribute("data-text", str);
 
 			var fdata = window.GAME_FONTS[fid];
@@ -790,25 +1138,67 @@
 
 			var glyphs = fdata.glyphs;
 			var lh = fdata.lineHeight;
-			var totalW = 0;
-			var maxY = 0;
-			var minY = lh;
-			for (var i = 0; i < str.length; i++) {
-				var g = glyphs[str.charCodeAt(i)] || glyphs[str.toUpperCase().charCodeAt(i)] || glyphs[32];
-				if (!g) continue;
-				totalW += g[6];
-				if (g[3] > 0) {
-					if (g[5] < minY) minY = g[5];
-					if (g[5] + g[3] > maxY) maxY = g[5] + g[3];
+
+			function measureStr(s) {
+				var w = 0;
+				for (var i = 0; i < s.length; i++) {
+					var g = glyphs[s.charCodeAt(i)] || glyphs[s.toUpperCase().charCodeAt(i)] || glyphs[32];
+					if (g) w += g[6];
+				}
+				return w;
+			}
+
+			// Word-wrap into lines if maxWidth (in raw bitmap pixels) is specified or newlines exist
+			var rawParagraphs = str.split("\n");
+			var lines = [];
+			for (var p = 0; p < rawParagraphs.length; p++) {
+				var para = rawParagraphs[p];
+				if (!maxW || measureStr(para) <= maxW) {
+					lines.push(para);
+				} else {
+					var words = para.split(/\s+/);
+					var cur = "";
+					for (var wi = 0; wi < words.length; wi++) {
+						var test = cur ? (cur + " " + words[wi]) : words[wi];
+						if (cur && measureStr(test) > maxW) {
+							lines.push(cur);
+							cur = words[wi];
+						} else {
+							cur = test;
+						}
+					}
+					if (cur) lines.push(cur);
 				}
 			}
-			if (totalW <= 0) totalW = 10;
+			if (!lines.length) lines = [""];
+
+			var maxLineW = 0;
+			var lineWidths = [];
+			var minY = lh;
+			var maxY = 0;
+			for (var li = 0; li < lines.length; li++) {
+				var ln = lines[li];
+				var lw = 0;
+				for (var ci = 0; ci < ln.length; ci++) {
+					var g = glyphs[ln.charCodeAt(ci)] || glyphs[ln.toUpperCase().charCodeAt(ci)] || glyphs[32];
+					if (!g) continue;
+					lw += g[6];
+					if (g[3] > 0) {
+						if (g[5] < minY) minY = g[5];
+						if (g[5] + g[3] > maxY) maxY = g[5] + g[3];
+					}
+				}
+				lineWidths.push(lw);
+				if (lw > maxLineW) maxLineW = lw;
+			}
+			if (maxLineW <= 0) maxLineW = 10;
 			if (maxY <= minY) { minY = 0; maxY = lh; }
 			var rawH = maxY - minY;
+			var lineStep = Math.round(rawH + (fid === "140" ? 8 : 5));
 
 			var pad = (fid === "140") ? 4 : 2;
-			var cw = Math.ceil(totalW + pad);
-			var ch = Math.ceil(rawH + pad);
+			var cw = Math.ceil(maxLineW + pad);
+			var ch = Math.ceil(rawH + (lines.length - 1) * lineStep + pad);
 
 			var canvas = el.querySelector("canvas");
 			if (!canvas) {
@@ -827,23 +1217,46 @@
 			ctx.imageSmoothingEnabled = false;
 			ctx.clearRect(0, 0, cw, ch);
 
-			var cx = 0;
-			for (var j = 0; j < str.length; j++) {
-				var gl = glyphs[str.charCodeAt(j)] || glyphs[str.toUpperCase().charCodeAt(j)] || glyphs[32];
-				if (!gl) continue;
-				if (gl[2] > 0 && gl[3] > 0) {
-					ctx.drawImage(img, gl[0], gl[1], gl[2], gl[3], cx + gl[4], gl[5] - minY, gl[2], gl[3]);
+			for (var ly = 0; ly < lines.length; ly++) {
+				var lstr = lines[ly];
+				var ox = 0;
+				if (align === "center") ox = Math.floor((maxLineW - lineWidths[ly]) / 2);
+				else if (align === "right") ox = Math.floor(maxLineW - lineWidths[ly]);
+				var cx = ox;
+				var oy = ly * lineStep;
+				for (var j = 0; j < lstr.length; j++) {
+					var gl = glyphs[lstr.charCodeAt(j)] || glyphs[lstr.toUpperCase().charCodeAt(j)] || glyphs[32];
+					if (!gl) continue;
+					if (gl[2] > 0 && gl[3] > 0) {
+						ctx.drawImage(img, gl[0], gl[1], gl[2], gl[3], cx + gl[4], oy + (gl[5] - minY), gl[2], gl[3]);
+					}
+					cx += gl[6];
 				}
-				cx += gl[6];
 			}
 
-			canvas.style.filter = "drop-shadow(1px 2px 0px #000000)";
+			// Optional crisp pixel-art color tint (preserves exact bitmap font pixels!)
+			if (color) {
+				ctx.globalCompositeOperation = "source-atop";
+				ctx.fillStyle = color;
+				ctx.fillRect(0, 0, cw, ch);
+				ctx.globalCompositeOperation = "source-over";
+			}
+
+			canvas.style.filter = (color === "#000000" || color === "#090d16")
+				? "none"
+				: "drop-shadow(1px 2px 0px #000000)";
 		}
 
-		function renderAllStaticPixelText() {
-			document.querySelectorAll(".px-txt").forEach(function (el) {
+		function hydratePixelTexts(root) {
+			var scope = root || document;
+			scope.querySelectorAll(".px-txt").forEach(function (el) {
 				renderBitmapText(el);
 			});
+		}
+		window.hydratePixelTexts = hydratePixelTexts;
+
+		function renderAllStaticPixelText() {
+			hydratePixelTexts(document);
 		}
 
 		["140", "80", "143"].forEach(function (fid) {
@@ -930,6 +1343,55 @@
 			{ id: 30, name: "EARNIE YOUNG" }
 		];
 
+		// Merge edited character names & brand-new custom characters from Big Shot MMA Studio!
+		// Shared P2 -> P1 identity map so renaming a fighter on P1 (e.g. Gerard Steele -> MIKE TYSON)
+		// automatically updates their P2 counterpart everywhere (Fight Now, Story Career, Trophies, HUD)!
+		var P2_TO_P1_ID = {
+			3: 3, 4: 4, 5: 5, 6: 6, 9: 7, 11: 2, 13: 8, 14: 9, 15: 10, 16: 11,
+			17: 12, 18: 13, 19: 1, 20: 15, 23: 14, 24: 17, 27: 18, 28: 20, 29: 19, 30: 21
+		};
+		(function mergeCustomFighters() {
+			var cf = window.__CUSTOM_FIGHTERS__;
+			if (!cf) return;
+			var ov = cf.overrides || {};
+			if (ov.p1) {
+				P1_ROSTER.forEach(function (f) {
+					var o = ov.p1[String(f.id)];
+					if (o && o.name) f.name = String(o.name).toUpperCase();
+				});
+			}
+			P2_ROSTER.forEach(function (f) {
+				var o2 = ov.p2 && ov.p2[String(f.id)];
+				if (o2 && o2.name) {
+					f.name = String(o2.name).toUpperCase();
+				} else if (ov.p1 && P2_TO_P1_ID[f.id]) {
+					var o1 = ov.p1[String(P2_TO_P1_ID[f.id])];
+					if (o1 && o1.name) f.name = String(o1.name).toUpperCase();
+				}
+			});
+			if (Array.isArray(cf.custom)) {
+				cf.custom.forEach(function (c) {
+					if (!c || !c.id) return;
+					var relPortrait = (c.assets && c.assets.portrait) ? ("./" + c.assets.portrait.replace(/^\.?\//, "")) : "";
+					var offlineUri = (window.__OFFLINE_DATA_URIS__ && relPortrait && window.__OFFLINE_DATA_URIS__[relPortrait]) ? window.__OFFLINE_DATA_URIS__[relPortrait] : null;
+					var pSrc = offlineUri || (relPortrait ? (relPortrait + "?v=" + Date.now()) : "./assets/portraits/p1_1.png");
+					var entry = { id: Number(c.id), name: String(c.name || ("CUSTOM " + c.id)).toUpperCase(), portraitUrl: pSrc, isCustom: true };
+					var side = c.side || "both";
+					if (side === "p1" || side === "both") P1_ROSTER.push(entry);
+					if (side === "p2" || side === "both") P2_ROSTER.push(entry);
+				});
+			}
+		})();
+
+		function getFighterPortraitSrc(f, prefix) {
+			if (f && f.portraitUrl) return f.portraitUrl;
+			// Use unified P1 portrait (88x86) for linked P2 fighters so P1 & P2 always match identically!
+			if (prefix === "p2" && f && P2_TO_P1_ID[f.id]) {
+				return "./assets/portraits/p1_" + P2_TO_P1_ID[f.id] + ".png?v=" + ASSET_VER;
+			}
+			return "./assets/portraits/" + prefix + "_" + f.id + ".png?v=" + ASSET_VER;
+		}
+
 		var p1Idx = 0;
 		var p2Idx = 16; // Gerard Steele default opponent
 		var venueIdx = 0;
@@ -949,7 +1411,7 @@
 				btn.title = f.name;
 				var img = document.createElement("img");
 				img.className = "px-img";
-				img.src = "./assets/portraits/" + prefix + "_" + f.id + ".png?v=" + ASSET_VER;
+				img.src = getFighterPortraitSrc(f, prefix);
 				img.alt = f.name;
 				btn.appendChild(img);
 				btn.onclick = function () { onPick(i); };
@@ -959,7 +1421,7 @@
 
 		function updateP1Card() {
 			var f = P1_ROSTER[p1Idx];
-			document.getElementById("p1-portrait").src = "./assets/portraits/p1_" + f.id + ".png?v=" + ASSET_VER;
+			document.getElementById("p1-portrait").src = getFighterPortraitSrc(f, "p1");
 			var nameScale = f.name.length > 14 ? 0.64 : 0.78;
 			renderBitmapText(document.getElementById("p1-name"), f.name, "80", nameScale);
 			renderBitmapText(document.getElementById("p1-counter"), pad2(p1Idx + 1) + "/" + pad2(P1_ROSTER.length), "80", 0.60);
@@ -975,7 +1437,7 @@
 
 		function updateP2Card() {
 			var f = P2_ROSTER[p2Idx];
-			document.getElementById("p2-portrait").src = "./assets/portraits/p2_" + f.id + ".png?v=" + ASSET_VER;
+			document.getElementById("p2-portrait").src = getFighterPortraitSrc(f, "p2");
 			var nameScale = f.name.length > 14 ? 0.64 : 0.78;
 			renderBitmapText(document.getElementById("p2-name"), f.name, "80", nameScale);
 			renderBitmapText(document.getElementById("p2-counter"), pad2(p2Idx + 1) + "/" + pad2(P2_ROSTER.length), "80", 0.60);
@@ -1193,12 +1655,25 @@
 			updateFightModeUI();
 		};
 
+		function focusGameCanvas() {
+			try {
+				if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+				var cv = document.querySelector("#noncontent canvas");
+				if (cv && cv.focus) {
+					if (!cv.hasAttribute("tabindex")) cv.setAttribute("tabindex", "0");
+					cv.focus();
+				}
+			} catch (e) {}
+		}
+		window.focusGameCanvas = focusGameCanvas;
+
 		window.closeFightNowMenu = function () {
 			window.__FIGHT_NOW_OPEN__ = false;
 			menuElem.style.display = "none";
 			if (typeof window.resetFightNowButton === "function") {
 				window.resetFightNowButton();
 			}
+			focusGameCanvas();
 		};
 
 		closeBtn.onclick = function () {
@@ -1212,20 +1687,42 @@
 			if (typeof window.startCustomFight === "function") {
 				window.startCustomFight(p1, p2, curDiff, curVenue, isTwoPlayer);
 			}
+			focusGameCanvas();
 		};
 
-		// Keyboard navigation while Fight Now or Champ Venue modal is open
+		// Expose shared rosters, venues & native bitmap font renderer to career-mode.js
+		window.renderBitmapText = renderBitmapText;
+		window.__P1_ROSTER__ = P1_ROSTER;
+		window.__P2_ROSTER__ = P2_ROSTER;
+		window.__VENUES__ = VENUES;
+
+		// Keyboard navigation while Fight Now, Story Career, or Champ Venue modal is open
 		window.addEventListener("keydown", function (e) {
 			var code = e.keyCode || e.which;
+			if (window.__STORY_CAREER_OPEN__) {
+				if (document.activeElement && document.activeElement.tagName === "INPUT") {
+					e.stopImmediatePropagation();
+					return;
+				}
+				e.stopImmediatePropagation();
+				if (code === 27) {
+					e.preventDefault();
+					if (typeof window.closeCareerMode === "function") window.closeCareerMode();
+				}
+				return;
+			}
 			if (window.__CHAMP_VENUE_OPEN__) {
+				e.stopImmediatePropagation();
 				if (code === 27 || code === 13) {
 					e.preventDefault();
 					window.__CHAMP_VENUE_OPEN__ = false;
 					champModal.style.display = "none";
+					focusGameCanvas();
 				}
 				return;
 			}
 			if (!window.__FIGHT_NOW_OPEN__) return;
+			e.stopImmediatePropagation();
 			if (code === 27) { // ESC -> Back
 				e.preventDefault();
 				window.closeFightNowMenu();
@@ -1278,23 +1775,25 @@
 		setupMobileKickButton("btn-lo-kick", "low");
 		setupMobileKickButton("btn-hi-kick", "high");
 
-		// Mobile tap to advance tutorial when completed
+		// Mobile tap to advance Tutorial or Post-Fight "PRESS SPACE TO CONTINUE" (ActorType 42)
 		window.addEventListener("touchend", function (e) {
+			if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__) return;
 			var HX = window.__SB_HX__;
 			var Script = HX ? HX["com.stencyl.behavior.Script"] : null;
-			var Engine = HX ? HX["com.stencyl.Engine"] : null;
-			if (Script && Script.getCurrentSceneName() === "Tutorial") {
-				var curScene = Engine && Engine.engine ? Engine.engine.scene : null;
-				if (curScene && curScene.behaviors) {
-					for (var i = 0; i < curScene.behaviors.length; i++) {
-						var b = curScene.behaviors[i];
-						if (b && typeof b._event_Space === "function") {
-							b._event_Space(true, false);
-							break;
-						}
+			if (!Script) return;
+			try {
+				var cList = Script.getActorsOfType(Script.getActorType(42));
+				var hasContinue = false;
+				if (cList && cList.length) {
+					for (var i = 0; i < cList.length; i++) {
+						if (cList[i] && !cList[i].dead && !cList[i].recycled) { hasContinue = true; break; }
 					}
 				}
-			}
+				if (hasContinue) {
+					Script.simulateKeyPress("Space");
+					setTimeout(function () { try { Script.simulateKeyRelease("Space"); } catch (err) {} }, 80);
+				}
+			} catch (err) {}
 		}, { passive: true });
 
 		// Boot Lime Stencyl Game

@@ -13,17 +13,81 @@
   var P1_PALETTES = [[152, 86, 77, 255, 12, 55], [244, 169, 114, 163, 57, 243], [152, 86, 77, 163, 57, 243], [201, 138, 87, 51, 63, 75], [108, 58, 37, 51, 63, 75], [244, 169, 114, 51, 63, 75], [108, 58, 37, 255, 12, 55], [227, 127, 96, 255, 12, 55], [69, 51, 39, 51, 63, 75], [227, 127, 96, 229, 229, 229], [226, 144, 94, 34, 227, 128], [108, 58, 37, 51, 63, 75], [152, 86, 77, 51, 63, 75], [208, 163, 139, 229, 229, 229], [108, 58, 37, 19, 136, 205], [201, 138, 87, 255, 12, 55], [208, 163, 139, 19, 136, 205], [201, 138, 87, 51, 63, 75], [152, 86, 77, 110, 23, 34], [201, 138, 87, 255, 12, 55], [108, 58, 37, 255, 12, 55], [208, 163, 139, 91, 182, 227]];
   var P2_PALETTES = [[200, 138, 91, 31, 137, 202], [201, 138, 87, 51, 63, 75], [152, 86, 77, 163, 57, 243], [201, 138, 87, 51, 63, 75], [108, 58, 37, 51, 63, 75], [244, 169, 114, 51, 63, 75], [227, 127, 96, 229, 229, 229], [244, 169, 114, 34, 227, 128], [108, 58, 37, 255, 12, 55], [208, 163, 139, 34, 227, 128], [244, 169, 114, 163, 57, 243], [201, 138, 87, 253, 186, 49], [227, 127, 96, 255, 12, 55], [69, 51, 39, 51, 63, 75], [227, 127, 96, 229, 229, 229], [226, 144, 94, 34, 227, 128], [108, 58, 37, 51, 63, 75], [152, 86, 77, 51, 63, 75], [152, 86, 77, 255, 12, 55], [108, 58, 37, 19, 136, 205], [201, 138, 87, 229, 229, 229], [108, 58, 37, 51, 63, 75], [208, 163, 139, 229, 229, 229], [208, 163, 139, 19, 136, 205], [201, 138, 87, 255, 12, 55], [108, 58, 37, 255, 12, 55], [201, 138, 87, 51, 63, 75], [201, 138, 87, 255, 12, 55], [152, 86, 77, 110, 23, 34], [108, 58, 37, 255, 12, 55]];
 
+  // Exact sampled RGB colors for sprite-174 (ani0 = default character shorts, ani1..ani23 = custom shorts)
   var CUSTOM_SHORTS_RGB = [
-    null, [24,26,32], [26,28,34], [18,138,72], [26,28,34],
-    [250,88,182], [28,82,198], [248,206,32], [248,212,42],
-    [168,26,38], [178,22,34], [58,192,238], [26,28,34],
-    [22,92,58], [28,30,36], [236,240,246], [242,118,28],
-    [24,134,68], [26,28,34], [32,32,38], [48,178,212],
-    [22,22,28], [52,188,64], [24,25,30]
+    null,
+    [255, 12, 55],   // ani1  - Red
+    [31, 137, 202],  // ani2  - Blue
+    [51, 63, 75],    // ani3  - Dark Charcoal
+    [51, 225, 132],  // ani4  - Bright Green
+    [253, 186, 49],  // ani5  - Gold / Yellow
+    [229, 229, 229], // ani6  - White
+    [255, 12, 55],   // ani7  - Red (striped)
+    [163, 57, 243],  // ani8  - Purple
+    [253, 186, 49],  // ani9  - Gold / Yellow
+    [227, 109, 144], // ani10 - Pink
+    [69, 51, 39],    // ani11 - Brown
+    [51, 63, 75],    // ani12 - Black & Gold
+    [255, 12, 55],   // ani13 - Red & White
+    [91, 182, 227],  // ani14 - Sky Blue
+    [37, 82, 148],   // ani15 - Navy Blue
+    [229, 229, 229], // ani16 - White
+    [229, 229, 229], // ani17 - White & Blue
+    [255, 12, 55],   // ani18 - Red
+    [255, 12, 55],   // ani19 - Red & Blue
+    [19, 136, 205],  // ani20 - Royal Blue
+    [227, 109, 144], // ani21 - Pink
+    [229, 229, 229], // ani22 - White & Black
+    [51, 63, 75]     // ani23 - Charcoal
   ];
 
-  // Keep 100% original Big Shot Boxing fighter names!
+  // Dynamically populated from Big Shot MMA Studio character name edits (window.__CUSTOM_FIGHTERS__.overrides)
+  var DEFAULT_P1_NAMES = {
+    1: ["Jesus Sanchez"], 2: ["Francois Sanders"], 3: ["Clubber Payne"], 4: ["Marcel Leonet"],
+    5: ["Jose Ramos"], 6: ["Arthur Doberstein", "Artur Doberstein"], 7: ["Carl Lewison"],
+    8: ["Mikkel Nielsen"], 9: ["Joseph Kotey", "Josef Kotey"], 10: ["Roddy Savage"],
+    11: ["Benny O'Connor"], 12: ["Gerard Steele"], 13: ["Ray Roberts Jr"], 14: ["Tich Wighton"],
+    15: ["Frankie Herring"], 16: ["Zhang Qing"], 17: ["Ivan Senchenko"], 18: ["Akira Harada"],
+    19: ["Jermain Carlo"], 20: ["Angel Sotto"], 21: ["Earnie Young"], 22: ["Ricky Cooper"]
+  };
+  var DEFAULT_P2_NAMES = {
+    1: ["Pavol Kovac"], 2: ["Ricardo Monzon"], 3: ["Clubber Payne"], 4: ["Marcel Leonet"],
+    5: ["Jose Ramos"], 6: ["Artur Doberstein", "Arthur Doberstein"], 7: ["Tony Ardizzone", "Tony Adrizzone"],
+    8: ["Igor Valinsky"], 9: ["Carl Lewison"], 10: ["Billy Webber"], 11: ["Francois Sanders"],
+    12: ["Kim Yo-Soo"], 13: ["Mikkel Nielsen"], 14: ["Joseph Kotey", "Josef Kotey"],
+    15: ["Roddy Savage"], 16: ["Benny O'Connor"], 17: ["Gerard Steele"], 18: ["Ray Roberts Jr"],
+    19: ["Jesus Sanchez"], 20: ["Frankie Herring"], 21: ["Huberto Rios"], 22: ["Darnell Toney"],
+    23: ["Tich Wighton"], 24: ["Ivan Senchenko"], 25: ["Zhang Qing"], 26: ["Howard Mason"],
+    27: ["Akira Harada"], 28: ["Angel Sotto"], 29: ["Jermain Carlo"], 30: ["Earnie Young"]
+  };
   var FIGHTER_NAME_MAP = [];
+  (function initFighterNameMap() {
+    var cf = window.__CUSTOM_FIGHTERS__;
+    if (!cf || !cf.overrides) return;
+    var seen = Object.create(null);
+    function addOverrides(sideKey, defaults) {
+      var ov = cf.overrides[sideKey];
+      if (!ov) return;
+      Object.keys(ov).forEach(function (idKey) {
+        var entry = ov[idKey];
+        if (!entry || !entry.name) return;
+        var newName = String(entry.name).trim();
+        var origList = defaults[Number(idKey)];
+        if (!newName || !origList) return;
+        for (var i = 0; i < origList.length; i++) {
+          var orig = origList[i];
+          if (orig.toLowerCase() === newName.toLowerCase()) continue;
+          var key = orig.toLowerCase();
+          if (seen[key]) continue;
+          seen[key] = true;
+          FIGHTER_NAME_MAP.push([orig, newName]);
+          FIGHTER_NAME_MAP.push([orig.toUpperCase(), newName.toUpperCase()]);
+        }
+      });
+    }
+    addOverrides("p1", DEFAULT_P1_NAMES);
+    addOverrides("p2", DEFAULT_P2_NAMES);
+  })();
 
   var EXACT_LINE_MAP = {
     "Boots":                          " ",
@@ -65,21 +129,21 @@
   };
 
   var WORD_SUBS = [
-    ["BIG SHOT BOXING", "BIG SHOT MMA"],
-    ["Big Shot Boxing", "Big Shot MMA"],
-    ["BOXING",          "MMA"],
-    ["Boxing",          "MMA"],
-    ["boxing",          "MMA"],
-    ["BOXER",           "FIGHTER"],
-    ["Boxer",           "Fighter"],
-    ["boxer",           "fighter"],
-    ["RING",            "OCTAGON"],
-    ["Ring",            "Octagon"],
-    ["ring",            "octagon"],
-    ["Boots",           " "],
-    ["BOOTS",           " "],
-    ["Boot",            " "],
-    ["BOOT",            " "]
+    [/\bBIG SHOT BOXING\b/g, "BIG SHOT MMA"],
+    [/\bBig Shot Boxing\b/g, "Big Shot MMA"],
+    [/\bBOXING\b/g,          "MMA"],
+    [/\bBoxing\b/g,          "MMA"],
+    [/\bboxing\b/g,          "MMA"],
+    [/\bBOXER\b/g,           "FIGHTER"],
+    [/\bBoxer\b/g,           "Fighter"],
+    [/\bboxer\b/g,           "fighter"],
+    [/\bRING\b/g,            "OCTAGON"],
+    [/\bRing\b/g,            "Octagon"],
+    [/\bring\b/g,            "octagon"],
+    [/\bBoots\b/g,           " "],
+    [/\bBOOTS\b/g,           " "],
+    [/\bBoot\b/g,            " "],
+    [/\bBOOT\b/g,            " "]
   ];
 
   var textMapCache = Object.create(null);
@@ -98,7 +162,19 @@
       }
       for (var j = 0; j < WORD_SUBS.length; j++) {
         var w = WORD_SUBS[j];
-        if (out.indexOf(w[0]) !== -1) out = out.split(w[0]).join(w[1]);
+        out = out.replace(w[0], w[1]);
+      }
+    }
+    // Apply custom in-game text overrides created in Big Shot MMA Studio!
+    var mo = window.__MOD_OVERRIDES__;
+    if (mo && Array.isArray(mo.textSubs)) {
+      for (var k = 0; k < mo.textSubs.length; k++) {
+        var sub = mo.textSubs[k];
+        if (sub && sub.find && typeof sub.replace === "string") {
+          if (out.indexOf(sub.find) !== -1) {
+            out = out.split(sub.find).join(sub.replace);
+          }
+        }
       }
     }
     textMapCache[str] = out;
@@ -130,7 +206,6 @@
       if (rt && rt.length > 18 && rt[18] === "Player") return true;
       var td = ga.getGameAttribute("TitleDefenses");
       if (typeof td === "number" && td >= 0) return true;
-      if (ga.getGameAttribute("Protitlewon") || ga.getGameAttribute("NoviceTitleWon")) return true;
     } catch (e) {}
     return false;
   }
@@ -226,14 +301,24 @@
   }
 
   function preloadAllVenueBitmaps(BitmapData) {
-    loadPngBitmap(BitmapData, "ref:ufc",         "./assets/ufc_ref_bg.png",      600, 400);
-    loadPngBitmap(BitmapData, "ref:sb",          "./assets/sb_ref_bg.png",       600, 400);
-    loadPngBitmap(BitmapData, "bg:whitehouse",   "./assets/bg_whitehouse.png",   600, 256);
-    loadPngBitmap(BitmapData, "ring:whitehouse", "./assets/ring_whitehouse.png", 600, 194);
-    loadPngBitmap(BitmapData, "bg:tokyo",        "./assets/bg_tokyo.png",        600, 256);
-    loadPngBitmap(BitmapData, "ring:tokyo",      "./assets/ring_tokyo.png",      600, 194);
-    loadPngBitmap(BitmapData, "bg:vegas",        "./assets/bg_vegas.png",        600, 256);
-    loadPngBitmap(BitmapData, "ring:vegas",      "./assets/ring_vegas.png",      600, 194);
+    loadPngBitmap(BitmapData, "ref:ufc",          "./assets/ufc_ref_bg.png",        600, 400);
+    loadPngBitmap(BitmapData, "ref:sb",           "./assets/sb_ref_bg.png",         600, 400);
+    loadPngBitmap(BitmapData, "ref:whitehouse",   "./assets/whitehouse_ref_bg.png", 600, 400);
+    loadPngBitmap(BitmapData, "ref:vegas",        "./assets/vegas_ref_bg.png",      600, 400);
+    loadPngBitmap(BitmapData, "bg:whitehouse",    "./assets/bg_whitehouse.png",     600, 256);
+    loadPngBitmap(BitmapData, "ring:whitehouse",  "./assets/ring_whitehouse.png",   600, 194);
+    loadPngBitmap(BitmapData, "bg:tokyo",         "./assets/bg_tokyo.png",          600, 256);
+    loadPngBitmap(BitmapData, "ring:tokyo",       "./assets/ring_tokyo.png",        600, 194);
+    loadPngBitmap(BitmapData, "bg:vegas",         "./assets/bg_vegas.png",          600, 256);
+    loadPngBitmap(BitmapData, "ring:vegas",       "./assets/ring_vegas.png",        600, 194);
+    // STUN!-style pixel-art impact callout sprites
+    loadPngBitmap(BitmapData, "callout:headkick", "./assets/callout_headkick.png",  124, 50);
+    loadPngBitmap(BitmapData, "callout:lowkick",  "./assets/callout_lowkick.png",   120, 50);
+    loadPngBitmap(BitmapData, "callout:legchop",  "./assets/callout_legchop.png",   120, 50);
+    loadPngBitmap(BitmapData, "callout:rocked",   "./assets/callout_rocked.png",    104, 50);
+    loadPngBitmap(BitmapData, "callout:checked",  "./assets/callout_checked.png",   112, 50);
+    loadPngBitmap(BitmapData, "callout:blocked",  "./assets/callout_blocked.png",   112, 50);
+    loadPngBitmap(BitmapData, "callout:down",     "./assets/callout_down.png",      100, 50);
   }
 
   function applyBitmapToActor(actor, bmp, cacheKey) {
@@ -283,6 +368,199 @@
       }
     }
     pendingSwaps = remaining;
+  }
+
+  // ==================== CUSTOM FIGHTERS & STAT OVERRIDES ENGINE ====================
+  var customImageCache = Object.create(null);
+  var customFrameSetCache = Object.create(null);
+  var origMultiFrames = Object.create(null);
+
+  function hexToRgb(hex) {
+    if (!hex || typeof hex !== "string") return null;
+    var h = hex.replace("#", "").trim();
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (h.length !== 6) return null;
+    var n = parseInt(h, 16);
+    if (isNaN(n)) return null;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function findCustomFighterById(cid) {
+    var cf = window.__CUSTOM_FIGHTERS__;
+    if (!cf || !Array.isArray(cf.custom)) return null;
+    var idNum = Number(cid);
+    for (var i = 0; i < cf.custom.length; i++) {
+      if (Number(cf.custom[i].id) === idNum) return cf.custom[i];
+    }
+    return null;
+  }
+
+  // Canonical P2 -> P1 character identity map so renaming a fighter on P1 also renames their P2 counterpart
+  var P2_TO_P1_ID = {
+    3: 3, 4: 4, 5: 5, 6: 6, 9: 7, 11: 2, 13: 8, 14: 9, 15: 10, 16: 11,
+    17: 12, 18: 13, 19: 1, 20: 15, 23: 14, 24: 17, 27: 18, 28: 20, 29: 19, 30: 21
+  };
+
+  function getFighterConfig(isP1, Engine) {
+    try {
+      var cf = window.__CUSTOM_FIGHTERS__;
+      if (!cf || !Engine || !Engine.engine) return null;
+      var ga = Engine.engine;
+      var customId = Number(ga.getGameAttribute(isP1 ? "CustomP1Id" : "CustomP2Id") || 0);
+      if (customId >= 100) {
+        var c = findCustomFighterById(customId);
+        if (c) return c;
+      }
+      var charId = Number(ga.getGameAttribute(isP1 ? "Player1Character" : "player2Character") || 1);
+      var ov = cf.overrides && cf.overrides[isP1 ? "p1" : "p2"];
+      if (ov && ov[String(charId)]) return ov[String(charId)];
+      if (!isP1 && P2_TO_P1_ID[charId] && cf.overrides && cf.overrides.p1) {
+        var linked = cf.overrides.p1[String(P2_TO_P1_ID[charId])];
+        if (linked && linked.name) return { name: linked.name };
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function loadCustomImage(url, onReady) {
+    if (!url) return;
+    var rel = url.indexOf("./") === 0 ? url : ("./" + url.replace(/^\/+/, ""));
+    var entry = customImageCache[rel];
+    if (entry && entry.loaded) {
+      onReady(entry.img);
+      return;
+    }
+    if (entry) {
+      entry.cbs.push(onReady);
+      return;
+    }
+    entry = { loaded: false, img: null, cbs: [onReady] };
+    customImageCache[rel] = entry;
+    var img = new Image();
+    img.onload = function () {
+      entry.loaded = true;
+      entry.img = img;
+      var cbs = entry.cbs.slice();
+      entry.cbs = [];
+      for (var i = 0; i < cbs.length; i++) {
+        try { cbs[i](img); } catch (e) {}
+      }
+    };
+    img.onerror = function () {
+      delete customImageCache[rel];
+    };
+    var dataUri = window.__OFFLINE_DATA_URIS__ && window.__OFFLINE_DATA_URIS__[rel];
+    img.src = dataUri ? dataUri : (rel + "?v=" + Date.now());
+  }
+
+  function buildCustomFrames(BitmapData, img, numFrames, fw, fh) {
+    var cacheKey = (img.src ? img.src.slice(0, 120) : "img") + "|" + numFrames + "|" + fw + "x" + fh;
+    if (customFrameSetCache[cacheKey]) return customFrameSetCache[cacheKey];
+
+    var frames = [];
+    var iw = img.naturalWidth || img.width || fw;
+    var ih = img.naturalHeight || img.height || fh;
+    var canvas = document.createElement("canvas");
+    canvas.width = fw;
+    canvas.height = fh;
+    var ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+
+    // Detect if the uploaded PNG is already a multi-frame sprite sheet (horizontal strip or 2x2 grid)
+    var cols = 1, rows = 1;
+    if (numFrames > 1) {
+      var targetRatio = fw / Math.max(1, fh);
+      var imgRatio = iw / Math.max(1, ih);
+      if (Math.abs((imgRatio / numFrames) - targetRatio) < 0.28) {
+        cols = numFrames; rows = 1;
+      } else if (numFrames === 4 && Math.abs(imgRatio - targetRatio) < 0.28 && iw >= fw * 1.5 && ih >= fh * 1.5) {
+        cols = 2; rows = 2;
+      } else if (iw >= fw * numFrames * 0.85) {
+        cols = numFrames; rows = 1;
+      }
+    }
+
+    var cellW = iw / cols;
+    var cellH = ih / rows;
+    var count = (cols * rows >= numFrames) ? numFrames : 1;
+
+    for (var f = 0; f < count; f++) {
+      ctx.clearRect(0, 0, fw, fh);
+      var sx = (f % cols) * cellW;
+      var sy = Math.floor(f / cols) * cellH;
+      ctx.drawImage(img, sx, sy, cellW, cellH, 0, 0, fw, fh);
+      var idata = ctx.getImageData(0, 0, fw, fh);
+      var data = idata.data;
+      var bmp = new BitmapData(fw, fh, true, 0x00000000);
+      for (var y = 0; y < fh; y++) {
+        var rOff = y * fw;
+        for (var x = 0; x < fw; x++) {
+          var idx = (rOff + x) << 2;
+          var a = data[idx + 3];
+          if (a > 0) bmp.setPixel32(x, y, argb(a, data[idx], data[idx + 1], data[idx + 2]));
+        }
+      }
+      frames.push(bmp);
+    }
+
+    while (frames.length < numFrames) {
+      frames.push(frames[0]);
+    }
+    customFrameSetCache[cacheKey] = frames;
+    return frames;
+  }
+
+  function applyCustomPartToActor(BitmapData, actor, url, verifyCustomFn) {
+    if (!actor || actor.dead || actor.recycled) return;
+    var anim = actor.currAnimation;
+    if (!anim || !anim.model || !anim.model.frames || !anim.model.frames.length) return;
+    var targetModel = anim.model;
+
+    if (!url) {
+      // ONLY restore if this exact animation model was previously mutated by a custom fighter!
+      if (targetModel.__sbCustomDirty && targetModel.__sbOrigFrames) {
+        var orig = targetModel.__sbOrigFrames;
+        for (var r = 0; r < orig.length && r < targetModel.frames.length; r++) {
+          targetModel.frames[r] = orig[r];
+          if (anim.frames && r < anim.frames.length) anim.frames[r] = orig[r];
+        }
+        var fIdx0 = Math.max(0, Math.min(orig.length - 1, anim.currFrame | 0));
+        if (typeof anim.set_bitmapData === "function" && orig[fIdx0]) anim.set_bitmapData(orig[fIdx0]);
+        targetModel.__sbCustomDirty = false;
+        targetModel.__sbCustomUrl = null;
+      }
+      return;
+    }
+
+    // Short-circuit: avoid re-applying 60fps when already swapped to this exact custom URL!
+    if (targetModel.__sbCustomDirty && targetModel.__sbCustomUrl === url) return;
+
+    if (!targetModel.__sbOrigFrames) {
+      targetModel.__sbOrigFrames = targetModel.frames.slice();
+    }
+
+    var orig0 = targetModel.__sbOrigFrames[0];
+    var fw = orig0 ? orig0.width : 64;
+    var fh = orig0 ? orig0.height : 64;
+    var numFrames = targetModel.__sbOrigFrames.length;
+
+    loadCustomImage(url, function (img) {
+      if (!actor || actor.dead || actor.recycled) return;
+      if (verifyCustomFn && !verifyCustomFn()) return;
+      var curAnim = actor.currAnimation;
+      if (!curAnim || curAnim.model !== targetModel || !curAnim.model.frames) return;
+      var frames = buildCustomFrames(BitmapData, img, numFrames, fw, fh);
+      targetModel.__sbCustomDirty = true;
+      targetModel.__sbCustomUrl = url;
+      for (var i = 0; i < frames.length && i < targetModel.frames.length; i++) {
+        targetModel.frames[i] = frames[i];
+        if (curAnim.frames && i < curAnim.frames.length) curAnim.frames[i] = frames[i];
+      }
+      var curIdx = Math.max(0, Math.min(frames.length - 1, curAnim.currFrame | 0));
+      if (typeof curAnim.set_bitmapData === "function" && frames[curIdx]) {
+        curAnim.set_bitmapData(frames[curIdx]);
+      }
+    });
   }
 
   // ==================== PROCEDURAL 16-BIT PIXEL-ART KICK SPRITES ====================
@@ -336,9 +614,10 @@
     }
   }
 
-  function getKickFrameBitmap(BitmapData, isP1, charIdx, customShortsIdx, kind, frameIdx) {
+  function getKickFrameBitmap(BitmapData, isP1, charIdx, customShortsIdx, kind, frameIdx, fighterCfg) {
     var sKey = isP1 ? (customShortsIdx | 0) : 0;
-    var key = (isP1 ? "P1:" : "P2:") + charIdx + ":" + sKey + ":" + kind + ":" + frameIdx;
+    var cfgKey = fighterCfg ? ((fighterCfg.skinHex || "") + "|" + (fighterCfg.shortsHex || "") + "|" + (fighterCfg.trimHex || "")) : "";
+    var key = (isP1 ? "P1:" : "P2:") + charIdx + ":" + sKey + ":" + cfgKey + ":" + kind + ":" + frameIdx;
     if (kickSpriteCache[key]) return kickSpriteCache[key];
 
     var palList = isP1 ? P1_PALETTES : P2_PALETTES;
@@ -346,9 +625,18 @@
 
     var sr = pal[0], sg = pal[1], sb = pal[2];
     var tr = pal[3], tg = pal[4], tb = pal[5];
+    var trimRgb = null;
     if (isP1 && sKey > 0 && CUSTOM_SHORTS_RGB[sKey % CUSTOM_SHORTS_RGB.length]) {
       var cs = CUSTOM_SHORTS_RGB[sKey % CUSTOM_SHORTS_RGB.length];
       tr = cs[0]; tg = cs[1]; tb = cs[2];
+    }
+    if (fighterCfg) {
+      var cSkin = hexToRgb(fighterCfg.skinHex);
+      if (cSkin) { sr = cSkin[0]; sg = cSkin[1]; sb = cSkin[2]; }
+      var cShorts = hexToRgb(fighterCfg.shortsHex);
+      if (cShorts) { tr = cShorts[0]; tg = cShorts[1]; tb = cShorts[2]; }
+      var cTrim = hexToRgb(fighterCfg.trimHex);
+      if (cTrim) { trimRgb = cTrim; }
     }
 
     var skinHi   = argb(255, sr * 1.10, sg * 1.10, sb * 1.10);
@@ -398,6 +686,14 @@
     }
 
     drawThickSegment(grid, W, H, hipX, hipY, kneeX, kneeY, 9.0, 7.0, shortHi, shortMid, shortLo, facingRight);
+    if (trimRgb) {
+      var trimHi  = argb(255, Math.min(255, trimRgb[0] * 1.12 + 10), Math.min(255, trimRgb[1] * 1.12 + 10), Math.min(255, trimRgb[2] * 1.12 + 10));
+      var trimMid = argb(255, trimRgb[0], trimRgb[1], trimRgb[2]);
+      var trimLo  = argb(255, trimRgb[0] * 0.72, trimRgb[1] * 0.72, trimRgb[2] * 0.72);
+      var tx0 = hipX + (kneeX - hipX) * 0.76, ty0 = hipY + (kneeY - hipY) * 0.76;
+      var tx1 = hipX + (kneeX - hipX) * 0.96, ty1 = hipY + (kneeY - hipY) * 0.96;
+      drawThickSegment(grid, W, H, tx0, ty0, tx1, ty1, 7.6, 7.1, trimHi, trimMid, trimLo, facingRight);
+    }
     drawThickSegment(grid, W, H, kneeX, kneeY, footX, footY, 6.2, 4.4, skinHi, skinMid, skinLo, facingRight);
 
     var tox = facingRight ? 9 : -9, toy = (kind === "high") ? -4 : 2;
@@ -478,8 +774,8 @@
 
   function setLegActorsVisible(Script, isP1, visible) {
     if (!USE_PROCEDURAL_KICK_OVERLAY) return;
-    // Hide only the kicking front leg (thigh + shin) while keeping the standing back leg planted!
-    var legIds = isP1 ? [18, 20] : [24, 26];
+    // Hide the kicking rear leg (P1: thigh 18 + shin 20; P2: thigh 83 + shin 26) while keeping the planted front leg visible!
+    var legIds = isP1 ? [18, 20] : [83, 26];
     for (var i = 0; i < legIds.length; i++) {
       try {
         var list = Script.getActorsOfType(Script.getActorType(legIds[i]));
@@ -520,17 +816,41 @@
     } catch (e) {}
   }
 
+  var CALLOUT_SPRITE_MAP = {
+    "HEAD KICK!":    "callout:headkick",
+    "HEAD KICK KD!": "callout:headkick",
+    "LOW KICK!":     "callout:lowkick",
+    "LEG CHOP!":     "callout:legchop",
+    "LEG HURT!":     "callout:legchop",
+    "ROCKED!":       "callout:rocked",
+    "CHECKED!":      "callout:checked",
+    "BLOCKED!":      "callout:blocked",
+    "DOWN!":         "callout:down"
+  };
+
+  function pushCallout(text, x, y) {
+    if (!state.callouts) state.callouts = [];
+    var label = String(text || "").toUpperCase();
+    var spriteKey = CALLOUT_SPRITE_MAP[label] || null;
+    state.callouts.push({ text: label, spriteKey: spriteKey, x: x, y: y, born: Date.now(), dur: 1150 });
+    if (state.callouts.length > 6) state.callouts.shift();
+  }
+
   function dropFighterP2(Script, Engine, p2Head, dropKind) {
     var ga = Engine.engine;
     if (ga.getGameAttribute("p2out")) return;
     state.lastDropKind = dropKind || "punch";
+    state.lastKoWasKick = (dropKind === "high" || dropKind === "low");
+    if (state.p2Kick) endP2Kick(Script, Engine);
     ga.gameAttributes.h.P2HP = 0;
     ga.gameAttributes.h.p2out = true;
     ga.gameAttributes.h.P2Stuned = false;
+    if (p2Head) p2Head._stunCount = 0;
     Script.createRecycledActor(Script.getActorType(175), 0, 0, 0);
     Script.startShakingScreen(0.007, 0.55);
     Script.playSoundOnChannel(Script.getSound(107), 1);
     if (p2Head && actorAlive(p2Head.actor)) {
+      pushCallout(dropKind === "high" ? "HEAD KICK KD!" : "DOWN!", p2Head.actor.getXCenter() - 36, p2Head.actor.getY() - 26);
       p2Head.actor.setAngularVelocity(45);
       p2Head.actor.setXVelocity(34);
     }
@@ -540,13 +860,16 @@
   function dropFighterP1(Script, Engine, p1Head) {
     var ga = Engine.engine;
     if (ga.getGameAttribute("P1out")) return;
+    if (state.p1Kick) endP1Kick(Script, Engine);
     ga.gameAttributes.h.P1HP = 0;
     ga.gameAttributes.h.P1out = true;
     ga.gameAttributes.h.P1Stun = false;
+    if (p1Head) p1Head._stunCount = 0;
     Script.createRecycledActor(Script.getActorType(175), 0, 0, 0);
     Script.startShakingScreen(0.007, 0.55);
     Script.playSoundOnChannel(Script.getSound(107), 1);
     if (p1Head && actorAlive(p1Head.actor)) {
+      pushCallout("DOWN!", p1Head.actor.getXCenter() - 24, p1Head.actor.getY() - 26);
       p1Head.actor.setAngularVelocity(-45);
       p1Head.actor.setXVelocity(-34);
     }
@@ -591,7 +914,7 @@
     bodyBeh._punch = false;
     bodyBeh._punch2 = false;
     bodyBeh._Block = false;
-    if (Engine && Engine.engine && !Engine.engine.getGameAttribute("P1Stun")) {
+    if (Engine && Engine.engine && !Engine.engine.getGameAttribute("P1Stun") && !state.p1Kick) {
       Engine.engine.gameAttributes.h.canPunch = true;
     }
   }
@@ -634,33 +957,42 @@
     bodyBeh._punch = false;
     bodyBeh._punch2 = false;
     bodyBeh._Block = false;
-    if (Engine && Engine.engine && !Engine.engine.getGameAttribute("P2Stuned")) {
+    if (Engine && Engine.engine && !Engine.engine.getGameAttribute("P2Stuned") && !state.p2Kick) {
       Engine.engine.gameAttributes.h.canPunch2 = true;
     }
   }
 
-  // ==================== P1 KICK EXECUTION (BALANCED + LONGER COOLDOWN) ====================
-  function performP1Kick(kind, Script, Engine) {
+  // ==================== P1 KICK EXECUTION (TOKEN-GUARDED + INPUT BUFFER + STORY SCALING) ====================
+  function performP1Kick(kind, Script, Engine, fromBuffer) {
     var ga = Engine.engine;
     var now = Date.now();
-    if (!isFightScene(Script) || state.p1Kick) return;
+    if (!isFightScene(Script)) return;
     if (ga.getGameAttribute("RoundOver") || ga.getGameAttribute("fightOver") ||
         ga.getGameAttribute("P1out") || ga.getGameAttribute("P1Stun")) {
+      state.p1BufferedKick = null;
       return;
     }
-    if (now < state.p1KickReadyAt) return;
 
     var p1 = state.p1Body;
     var p2 = state.p2Body;
     if (!p1 || !actorAlive(p1.actor)) return;
 
     var canPunch = ga.getGameAttribute("canPunch");
-    if (canPunch === false || canPunch === 0) return;
+    // 130ms Kick Input Buffer for butter-smooth punch-to-kick combos!
+    if (state.p1Kick || now < state.p1KickReadyAt || canPunch === false || canPunch === 0) {
+      if (!fromBuffer) {
+        state.p1BufferedKick = { kind: kind, expires: now + 135 };
+      }
+      return;
+    }
+    state.p1BufferedKick = null;
 
     var isHigh = (kind === "high");
-    // Longer cooldown on kicks so they feel weighty & cannot be spammed!
-    var cooldownMs = isHigh ? 1050 : 720;
+    var storyBonusCd = (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats)
+      ? (window.__STORY_FIGHT_ACTIVE__.p1Stats.kickCdBonus || 0) : 0;
+    var cooldownMs = Math.max(460, (isHigh ? 1020 : 690) - storyBonusCd);
     state.p1KickReadyAt = now + cooldownMs;
+    state.p1KickCooldownTotal = cooldownMs;
 
     if (isHigh) {
       state.p1HighKickSpam = Math.min(8, state.p1HighKickSpam + 1);
@@ -672,7 +1004,8 @@
 
     // Briefly lock punches while kicking so player commits to the kick
     ga.gameAttributes.h.canPunch = false;
-    state.p1Kick = { kind: kind, frame: 0 };
+    var kick = { kind: kind, frame: 0 };
+    state.p1Kick = kick;
     setLegActorsVisible(Script, true, false);
 
     // Measured step-in
@@ -680,54 +1013,50 @@
     var stepVel = (dx > 115) ? (isHigh ? 14 : 12) : (isHigh ? 8 : 6);
     p1.actor.setXVelocity(stepVel);
 
-    // AI Guard reaction (ONLY vs CPU, never auto-block in 2-Player mode!)
+    // AI Guard reaction (persisted via state.p2AiBlockUntil so vanilla Updating doesn't wipe it out!)
     if (!ga.getGameAttribute("2player") && p2 && p2._Block === false && !ga.getGameAttribute("P2Stuned")) {
       var diff = Number(ga.getGameAttribute("DifficultyLevel") || 2);
       var blockProb = isHigh
         ? (0.18 + 0.07 * diff + (state.p1HighKickSpam >= 3 ? 0.22 : 0))
         : (0.14 + 0.06 * diff + (state.p1LowKickSpam >= 3 ? 0.25 : 0));
       if (Math.random() < blockProb) {
-        p2._Block = true;
-        Script.runLater(460, function () { if (p2) p2._Block = false; }, p2.actor);
+        state.p2AiBlockUntil = now + 440;
+        holdP2GuardUp(p2, Script, Engine);
       }
     }
 
-    var tWindup = isHigh ? 85  : 65;
-    var tImpact = isHigh ? 185 : 140;
-    var tHold   = isHigh ? 290 : 225;
-    var tEnd    = isHigh ? 390 : 300;
-    var tUnlock = isHigh ? 460 : 360;
+    var tWindup = isHigh ? 80  : 60;
+    var tImpact = isHigh ? 175 : 135;
+    var tHold   = isHigh ? 275 : 215;
+    var tEnd    = isHigh ? 365 : 285;
 
     Script.playSoundOnChannel(Script.getSound(isHigh ? 109 : 105), 1);
 
     Script.runLater(tWindup, function () {
-      if (!state.p1Kick || ga.getGameAttribute("P1out") || ga.getGameAttribute("P1Stun")) {
+      if (state.p1Kick !== kick) return;
+      if (ga.getGameAttribute("P1out") || ga.getGameAttribute("P1Stun") || ga.getGameAttribute("RoundOver")) {
         endP1Kick(Script, Engine); return;
       }
-      state.p1Kick.frame = 1;
+      kick.frame = 1;
     }, p1.actor);
 
     Script.runLater(tImpact, function () {
-      if (!state.p1Kick || ga.getGameAttribute("P1out") || ga.getGameAttribute("P1Stun")) {
+      if (state.p1Kick !== kick) return;
+      if (ga.getGameAttribute("P1out") || ga.getGameAttribute("P1Stun") || ga.getGameAttribute("RoundOver")) {
         endP1Kick(Script, Engine); return;
       }
-      state.p1Kick.frame = 2;
+      kick.frame = 2;
       resolveP1KickHit(isHigh, Script, Engine);
     }, p1.actor);
 
     Script.runLater(tHold, function () {
-      if (state.p1Kick) state.p1Kick.frame = 3;
+      if (state.p1Kick !== kick) return;
+      kick.frame = 3;
     }, p1.actor);
 
     Script.runLater(tEnd, function () {
+      if (state.p1Kick !== kick) return;
       endP1Kick(Script, Engine);
-    }, p1.actor);
-
-    Script.runLater(tUnlock, function () {
-      var holdingBlk = ga.getGameAttribute("2player") ? state.p1BlockHeld2P : Script.isKeyDown("action1");
-      if (!holdingBlk && !ga.getGameAttribute("P1Stun") && !ga.getGameAttribute("P1out")) {
-        ga.gameAttributes.h.canPunch = true;
-      }
     }, p1.actor);
   }
 
@@ -755,9 +1084,14 @@
     var dx = p2.actor.getXCenter() - p1.actor.getXCenter();
     var inTutorial = (Script.getCurrentSceneName() === "Tutorial");
     var p2Head = state.p2HeadBeh;
-    var p2Blocking = !!(p2._Block) || (!!ga.getGameAttribute("2player") && state.p2BlockHeld2P);
+    var p2Blocking = !!(p2._Block) || (!!ga.getGameAttribute("2player") && state.p2BlockHeld2P) || (Date.now() < (state.p2AiBlockUntil || 0));
     var p1Power = Number(ga.getGameAttribute("P1Power") || 0);
     var isCareer = !!ga.getGameAttribute("Career");
+    var p1Cfg = getFighterConfig(true, Engine);
+    var kickScale = (p1Cfg && typeof p1Cfg.power === "number" && p1Cfg.power > 0) ? p1Cfg.power : 1.0;
+    if (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats) {
+      kickScale *= (window.__STORY_FIGHT_ACTIVE__.p1Stats.kickMult || 1.0);
+    }
 
     if (!isHigh) {
       // ===== LOW KICK (balanced, blockable, cannot spam-drop!) =====
@@ -773,8 +1107,9 @@
         Script.playSoundOnChannel(Script.getSound(106), 2);
         Script.startShakingScreen(0.002, 0.12);
         p2.actor.setXVelocity(18);
+        pushCallout("LOW KICK!", p2.actor.getXCenter() - 28, p2.actor.getY() - 18);
         ga.gameAttributes.h.Jab = true;
-        setTimeout(function () { ga.gameAttributes.h.Jab = false; }, 200);
+        Script.runLater(200, function () { ga.gameAttributes.h.Jab = false; }, p1.actor);
         return;
       }
 
@@ -783,11 +1118,13 @@
         Script.playSoundOnChannel(Script.getSound(108), 2);
         p2.actor.setXVelocity(10);
         p1.actor.setXVelocity(-8);
+        pushCallout("CHECKED!", p2.actor.getXCenter() - 26, p2.actor.getY() - 14);
         state.p1LegChopsOnP2 = Math.max(0, state.p1LegChopsOnP2 - 1);
         return;
       }
 
-      var lowDmg = isCareer ? (p1Power >= 5 ? 3 : 2) : 2;
+      var baseLow = isCareer ? (p1Power >= 5 ? 3 : 2) : 2;
+      var lowDmg = Math.max(1, Math.round(baseLow * kickScale));
       if (state.p1LowKickSpam >= 4) lowDmg = 1;
       ga.gameAttributes.h.P2HP = Math.max(0, (ga.getGameAttribute("P2HP") || 0) - lowDmg);
       ga.gameAttributes.h.P1Score = (ga.getGameAttribute("P1Score") || 0) + 1;
@@ -796,6 +1133,7 @@
       Script.playSoundOnChannel(Script.getSound(106), 2);
       Script.startShakingScreen(0.0014, 0.09);
       p2.actor.setXVelocity(12);
+      pushCallout("LEG CHOP!", p2.actor.getXCenter() - 28, p2.actor.getY() + 18);
 
       var p2Leg = getFirstActor(Script, 26) || p2.actor;
       spawnHitParticles(Script, 154, p2.actor.getXCenter() - 10, p2Leg.getYCenter(), 4, -175, -35);
@@ -808,6 +1146,7 @@
         ga.gameAttributes.h.P2Stuned = true;
         state.p2WasStunned = true;
         state.p2StunGraceUntil = Date.now() + 300;
+        pushCallout("LEG HURT!", p2Head.actor.getXCenter() - 30, p2Head.actor.getY() - 24);
         spawnStunStars(Script, p2Head.actor);
       }
 
@@ -822,15 +1161,19 @@
       if (inTutorial) {
         if (state.tutorialStep >= 5) {
           state.tutorialStep = 6;
-          setTimeout(function () {
-            try { Script.createRecycledActor(Script.getActorType(42), 0, 0, 0); } catch (e) {}
-          }, 350);
+          Script.runLater(350, function () {
+            if (Script.getCurrentSceneName() !== "Tutorial") return;
+            if (!getFirstActor(Script, 42)) {
+              try { Script.createRecycledActor(Script.getActorType(42), 0, 0, 0); } catch (e) {}
+            }
+          }, p1.actor);
         }
         Script.playSoundOnChannel(Script.getSound(107), 2);
         Script.startShakingScreen(0.0035, 0.25);
         p2.actor.setXVelocity(24);
+        pushCallout("HEAD KICK!", p2.actor.getXCenter() - 32, p2.actor.getY() - 24);
         ga.gameAttributes.h.Jab = true;
-        setTimeout(function () { ga.gameAttributes.h.Jab = false; }, 200);
+        Script.runLater(200, function () { ga.gameAttributes.h.Jab = false; }, p1.actor);
         return;
       }
 
@@ -838,6 +1181,7 @@
         Script.playSoundOnChannel(Script.getSound(108), 2);
         p2.actor.setXVelocity(16);
         p1.actor.setXVelocity(-10);
+        pushCallout("BLOCKED!", p2.actor.getXCenter() - 28, p2.actor.getY() - 20);
         return;
       }
 
@@ -855,12 +1199,14 @@
       }
 
       var isClinch = dx < 48;
-      var headDmg = isClinch ? 3 : (isCareer ? (4 + (p1Power >= 4 ? 1 : 0) + (p1Power >= 7 ? 1 : 0)) : 4);
+      var baseHead = isClinch ? 3 : (isCareer ? (4 + (p1Power >= 4 ? 1 : 0) + (p1Power >= 7 ? 1 : 0)) : 4);
+      var headDmg = Math.max(2, Math.round(baseHead * kickScale));
       if (state.p1HighKickSpam >= 3 && headDmg > 3) headDmg = 3;
 
       ga.gameAttributes.h.P2HP = Math.max(0, (ga.getGameAttribute("P2HP") || 0) - headDmg);
       ga.gameAttributes.h.P1Score = (ga.getGameAttribute("P1Score") || 0) + 2;
       ga.gameAttributes.h.P2PunchAccum = (ga.getGameAttribute("P2PunchAccum") || 0) + 14;
+      pushCallout("HEAD KICK!", headActor.getXCenter() - 32, headActor.getY() - 24);
 
       var hpLeft = ga.getGameAttribute("P2HP") || 0;
       var stunChance = isClinch ? 0.06 : Math.max(0.04, 0.14 - 0.03 * Math.max(0, state.p1HighKickSpam - 1));
@@ -871,6 +1217,7 @@
         ga.gameAttributes.h.P2Stuned = true;
         state.p2WasStunned = true;
         state.p2StunGraceUntil = Date.now() + 280;
+        pushCallout("ROCKED!", headActor.getXCenter() - 24, headActor.getY() - 38);
         spawnStunStars(Script, headActor);
       }
     }
@@ -899,51 +1246,51 @@
 
     var isHigh = (kind === "high");
     if (is2P) {
-      state.p2KickReadyAt = now + (isHigh ? 1050 : 720);
+      var cd2 = isHigh ? 1020 : 690;
+      state.p2KickReadyAt = now + cd2;
+      state.p2KickCooldownTotal = cd2;
       ga.gameAttributes.h.canPunch2 = false;
     }
-    state.p2Kick = { kind: kind, frame: 0 };
+    var kick2 = { kind: kind, frame: 0 };
+    state.p2Kick = kick2;
     setLegActorsVisible(Script, false, false);
 
     p2.actor.setXVelocity(isHigh ? -11 : -8);
 
     var diff = Number(ga.getGameAttribute("DifficultyLevel") || 2);
-    var tWindup = is2P ? (isHigh ? 85 : 65) : (isHigh ? Math.max(75, 115 - diff * 10) : Math.max(55, 85 - diff * 8));
-    var tImpact = is2P ? (isHigh ? 185 : 140) : (isHigh ? Math.max(160, 220 - diff * 15) : Math.max(125, 170 - diff * 12));
-    var tHold   = isHigh ? 290 : 230;
-    var tEnd    = isHigh ? 390 : 300;
-    var tUnlock = isHigh ? 460 : 360;
+    var tWindup = is2P ? (isHigh ? 80 : 60) : (isHigh ? Math.max(75, 115 - diff * 10) : Math.max(55, 85 - diff * 8));
+    var tImpact = is2P ? (isHigh ? 175 : 135) : (isHigh ? Math.max(160, 220 - diff * 15) : Math.max(125, 170 - diff * 12));
+    var tHold   = isHigh ? 275 : 215;
+    var tEnd    = isHigh ? 365 : 285;
 
     Script.playSoundOnChannel(Script.getSound(isHigh ? 109 : 105), 2);
 
     Script.runLater(tWindup, function () {
-      if (!state.p2Kick || ga.getGameAttribute("p2out") || ga.getGameAttribute("P2Stuned")) {
+      if (state.p2Kick !== kick2) return;
+      if (ga.getGameAttribute("p2out") || ga.getGameAttribute("P2Stuned") || ga.getGameAttribute("RoundOver")) {
         endP2Kick(Script, Engine); return;
       }
-      state.p2Kick.frame = 1;
+      kick2.frame = 1;
     }, p2.actor);
 
     Script.runLater(tImpact, function () {
-      if (!state.p2Kick || ga.getGameAttribute("p2out") || ga.getGameAttribute("P2Stuned")) {
+      if (state.p2Kick !== kick2) return;
+      if (ga.getGameAttribute("p2out") || ga.getGameAttribute("P2Stuned") || ga.getGameAttribute("RoundOver")) {
         endP2Kick(Script, Engine); return;
       }
-      state.p2Kick.frame = 2;
+      kick2.frame = 2;
       resolveP2KickHit(isHigh, Script, Engine);
     }, p2.actor);
 
     Script.runLater(tHold, function () {
-      if (state.p2Kick) state.p2Kick.frame = 3;
+      if (state.p2Kick !== kick2) return;
+      kick2.frame = 3;
     }, p2.actor);
 
-    Script.runLater(tEnd, function () { endP2Kick(Script, Engine); }, p2.actor);
-
-    if (is2P) {
-      Script.runLater(tUnlock, function () {
-        if (!state.p2BlockHeld2P && !ga.getGameAttribute("P2Stuned") && !ga.getGameAttribute("p2out")) {
-          ga.gameAttributes.h.canPunch2 = true;
-        }
-      }, p2.actor);
-    }
+    Script.runLater(tEnd, function () {
+      if (state.p2Kick !== kick2) return;
+      endP2Kick(Script, Engine);
+    }, p2.actor);
   }
 
   function endP2Kick(Script, Engine) {
@@ -982,7 +1329,9 @@
         return;
       }
 
-      var lowDmg = isCareer ? 3 : 2;
+      var p2CfgK = getFighterConfig(false, Engine);
+      var p2KScale = (p2CfgK && typeof p2CfgK.power === "number" && p2CfgK.power > 0) ? p2CfgK.power : 1.0;
+      var lowDmg = Math.max(1, Math.round((isCareer ? 3 : 2) * p2KScale));
       ga.gameAttributes.h.P1HP = Math.max(0, (ga.getGameAttribute("P1HP") || 0) - lowDmg);
       ga.gameAttributes.h.P2Score = (ga.getGameAttribute("P2Score") || 0) + 1;
       Script.playSoundOnChannel(Script.getSound(106), 1);
@@ -1024,7 +1373,9 @@
         return;
       }
 
-      var headDmg = (dx < 48) ? 3 : (isCareer ? 5 : 4);
+      var p2CfgH = getFighterConfig(false, Engine);
+      var p2HScale = (p2CfgH && typeof p2CfgH.power === "number" && p2CfgH.power > 0) ? p2CfgH.power : 1.0;
+      var headDmg = Math.max(2, Math.round(((dx < 48) ? 3 : (isCareer ? 5 : 4)) * p2HScale));
       ga.gameAttributes.h.P1HP = Math.max(0, (ga.getGameAttribute("P1HP") || 0) - headDmg);
       ga.gameAttributes.h.P2Score = (ga.getGameAttribute("P2Score") || 0) + 2;
 
@@ -1045,7 +1396,7 @@
   function triggerP1GetUpTap(refBeh, Script, Engine) {
     if (!refBeh || !refBeh.wrapper || !refBeh.wrapper.enabled) return false;
     var ga = Engine.engine;
-    if (!ga.getGameAttribute("P1out")) return false;
+    if (!ga.getGameAttribute("P1out") || ga.getGameAttribute("p2out")) return false;
     if (refBeh._StoppingIt || refBeh._UP) return false;
     if (refBeh._Count < 1) return false;
 
@@ -1055,6 +1406,9 @@
 
     var gain = Number(refBeh._GetUpChance);
     if (!gain || gain < 5) gain = 12;
+    if (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats) {
+      gain += Math.floor((window.__STORY_FIGHT_ACTIVE__.p1Stats.chin || 1) / 3);
+    }
     if (typeof refBeh._GetUpBar !== "number" || isNaN(refBeh._GetUpBar)) refBeh._GetUpBar = 0;
 
     if (refBeh._GetUpBar < 200) {
@@ -1129,7 +1483,9 @@
     var AE92     = HX["scripts.ActorEvents_92"];  // Crowd backdrop
     var AE94     = HX["scripts.ActorEvents_94"];  // Referee countdown backdrop
     var AE138    = HX["scripts.ActorEvents_138"]; // Referee sprite
+    var AE173    = HX["scripts.ActorEvents_173"]; // P1 custom shorts overlay
     var AE192    = HX["scripts.ActorEvents_192"]; // In-game Fight Now button on main menu
+    var AE52     = HX["scripts.ActorEvents_52"];  // In-game Career button on main menu
     var RefCount = HX["scripts.Design_77_77_refCount"]; // Knockdown count & get-up meter logic
     var SE0      = HX["scripts.SceneEvents_0"];   // Career ring scene
     var SE1      = HX["scripts.SceneEvents_1"];   // Career rankings table
@@ -1142,6 +1498,8 @@
     var AE232    = HX["scripts.ActorEvents_232"]; // P1 boot overlay L (disabled)
     var AE238    = HX["scripts.ActorEvents_238"]; // Customize Boots Left Arrow (removed)
     var AE240    = HX["scripts.ActorEvents_240"]; // Customize Boots Right Arrow (removed)
+    var AE242    = HX["scripts.ActorEvents_242"]; // P1 front glove overlay
+    var AE244    = HX["scripts.ActorEvents_244"]; // P1 back glove overlay
 
     if (!Script || !Engine || !AE0 || !AE8 || !BitmapData) return;
     installed = true;
@@ -1184,6 +1542,40 @@
       }
     });
 
+    // 2b. Hide P1 Custom Shorts (AE173) & Glove Overlays (AE242/AE244) in Fight Now / Story / Custom P1
+    //     WITHOUT mutating the player's Career save attributes!
+    if (AE173 && AE173.prototype && AE173.prototype.init) {
+      var origSInit = AE173.prototype.init;
+      AE173.prototype.init = function () {
+        var ga = Engine.engine;
+        var isCustomP1 = Number(ga.getGameAttribute("CustomP1Id") || 0) >= 100;
+        if (ga.getGameAttribute("Exhibition") || isCustomP1) {
+          if (this.actor && typeof this.actor.set_alpha === "function") this.actor.set_alpha(0);
+          try { Script.recycleActor(this.actor); } catch (e) {}
+          return;
+        }
+        return origSInit.apply(this, arguments);
+      };
+    }
+    [AE242, AE244].forEach(function (Cls) {
+      if (Cls && Cls.prototype && Cls.prototype.init) {
+        var origGInit = Cls.prototype.init;
+        Cls.prototype.init = function () {
+          var ga = Engine.engine;
+          var glovesIdx = Number(ga.getGameAttribute("Gloves") || 0);
+          var isCustomP1 = Number(ga.getGameAttribute("CustomP1Id") || 0) >= 100;
+          if (glovesIdx <= 0 || ga.getGameAttribute("Exhibition") || isCustomP1) {
+            if (this.actor && typeof this.actor.set_alpha === "function") {
+              this.actor.set_alpha(0);
+            }
+            try { Script.recycleActor(this.actor); } catch (e) {}
+            return;
+          }
+          return origGInit.apply(this, arguments);
+        };
+      }
+    });
+
     // 3. 5-Venue Crisp Crowd Backdrop (Native Actor Sprite Layer — ZERO blur, ZERO flicker!)
     if (AE92 && AE92.prototype) {
       AE92.prototype.init = function () {
@@ -1215,9 +1607,11 @@
       AE94.prototype.init = function () {
         var res = origRefInit.apply(this, arguments);
         var venue = getActiveVenue(Engine, Script);
-        var isOutdoor = (venue === "streetbeefs" || venue === "whitehouse");
+        var refKey = (venue === "streetbeefs") ? "ref:sb" :
+                     (venue === "whitehouse")  ? "ref:whitehouse" :
+                     (venue === "vegas")       ? "ref:vegas" : "ref:ufc";
         // Swap the actor's own BitmapData (NOT whenDrawing!) so Referee (ActorEvents_138) stays on top!
-        swapActorToKeyOrRestore(this.actor, isOutdoor ? "ref:sb" : "ref:ufc", "ref:ani1");
+        swapActorToKeyOrRestore(this.actor, refKey, "ref:ani1");
         return res;
       };
     }
@@ -1456,8 +1850,8 @@
       this.addListener(this.actor.whenDrawing, function (g) {
         if (!USE_PROCEDURAL_KICK_OVERLAY || !state.p1Kick || !actorAlive(self.actor) || Engine.engine.getGameAttribute("P1out")) return;
         var p1Char = Number(Engine.engine.getGameAttribute("Player1Character") || 1);
-        var shortsIdx = Number(Engine.engine.getGameAttribute("Shorts") || 0);
-        var bmp = getKickFrameBitmap(BitmapData, true, p1Char, shortsIdx, state.p1Kick.kind, state.p1Kick.frame);
+        var shortsIdx = Engine.engine.getGameAttribute("Exhibition") ? 0 : Number(Engine.engine.getGameAttribute("Shorts") || 0);
+        var bmp = getKickFrameBitmap(BitmapData, true, p1Char, shortsIdx, state.p1Kick.kind, state.p1Kick.frame, getFighterConfig(true, Engine));
         g.alpha = 1;
         g.drawImage(bmp, 20, -12, 0);
       });
@@ -1468,16 +1862,34 @@
     AE0.prototype._event_Updated = function () {
       var res = origP1Upd.apply(this, arguments);
       var ga = Engine.engine;
-      if (actorAlive(this.actor) && !ga.getGameAttribute("P1out")) {
+      var p1Out = !!ga.getGameAttribute("P1out");
+      var isStun = !!ga.getGameAttribute("P1Stun");
+      var roundOver = !!ga.getGameAttribute("RoundOver");
+
+      // Cancel active kick immediately on knockdown/stun/round-over so legs NEVER stay invisible!
+      if (state.p1Kick && (p1Out || isStun || roundOver)) {
+        endP1Kick(Script, Engine);
+      }
+
+      if (actorAlive(this.actor) && !p1Out) {
         if (state.p1Kick) {
           this.actor.setAngle(state.p1Kick.kind === "high"
             ? (state.p1Kick.frame === 2 ? -0.22 : -0.12)
             : (state.p1Kick.frame === 2 ? 0.08 : 0.03));
+        } else if (state.p1BufferedKick) {
+          // Execute buffered kick on first available frame for ultra-smooth combos!
+          var nowB = Date.now();
+          if (nowB > state.p1BufferedKick.expires) {
+            state.p1BufferedKick = null;
+          } else if (nowB >= state.p1KickReadyAt && ga.getGameAttribute("canPunch") && !isStun && !roundOver) {
+            var bk = state.p1BufferedKick.kind;
+            state.p1BufferedKick = null;
+            performP1Kick(bk, Script, Engine, true);
+          }
         }
 
         // Holding Block (Z in 1P / A in 2P) keeps guard UP even while rocked!
         var is2P = !!ga.getGameAttribute("2player");
-        var isStun = !!ga.getGameAttribute("P1Stun");
         var holdingBlk = is2P ? state.p1BlockHeld2P : Script.isKeyDown("action1");
         if (isStun) {
           if (!state.p1WasStunned) {
@@ -1507,7 +1919,7 @@
       return res;
     };
 
-    // 7. P1 Head Tracker + Career Mode Strike Damage Scaling + Block-While-Rocked Guard
+    // 7. P1 Head Tracker + Career/Custom Stat Scaling + Full Health Bar Width + Fast Follow-up Detection
     if (AE6 && AE6.prototype) {
       var origP1HeadInit = AE6.prototype.init;
       AE6.prototype.init = function () {
@@ -1515,7 +1927,10 @@
         var res = origP1HeadInit.apply(this, arguments);
         var ga = Engine.engine;
         var p1hp = Number(ga.getGameAttribute("P1HP")) || 75;
-        if (!this._Barend || this._Barend < p1hp) {
+        var p1Max = Number(ga.getGameAttribute("P1MaxHP")) || 0;
+        if (ga.getGameAttribute("Exhibition") && p1Max >= 40) {
+          this._Barend = Math.max(p1Max, p1hp);
+        } else if (!this._Barend || this._Barend < p1hp) {
           this._Barend = p1hp;
         }
         // Boost Career Mode opponent strike damage so fights are intense & knockdowns happen cleanly!
@@ -1523,6 +1938,21 @@
           if (typeof this._CrossDamage === "number")  this._CrossDamage  = Math.max(4, Math.round(this._CrossDamage * 1.75));
           if (typeof this._LupperDamage === "number") this._LupperDamage = Math.max(6, Math.round(this._LupperDamage * 1.65));
           if (typeof this._RUpperDamage === "number") this._RUpperDamage = Math.max(8, Math.round(this._RUpperDamage * 1.65));
+        }
+        // Apply P2 Power & P1 Chin overrides (Custom Fighters, Studio Edits, and Story Career Camp!)
+        var p1CfgStats = getFighterConfig(true, Engine);
+        var p2CfgStats = getFighterConfig(false, Engine);
+        if (p2CfgStats && typeof p2CfgStats.power === "number" && p2CfgStats.power > 0) {
+          var p2Mult = Math.max(0.4, Math.min(2.5, p2CfgStats.power));
+          if (typeof this._CrossDamage === "number")  this._CrossDamage  = Math.max(1, Math.round(this._CrossDamage * p2Mult));
+          if (typeof this._LupperDamage === "number") this._LupperDamage = Math.max(2, Math.round(this._LupperDamage * p2Mult));
+          if (typeof this._RUpperDamage === "number") this._RUpperDamage = Math.max(2, Math.round(this._RUpperDamage * p2Mult));
+        }
+        var p1Chin = (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats)
+          ? window.__STORY_FIGHT_ACTIVE__.p1Stats.chin
+          : (p1CfgStats && typeof p1CfgStats.chin === "number" ? p1CfgStats.chin : null);
+        if (typeof p1Chin === "number") {
+          this._Chin = Math.max(1, Math.min(12, Math.round(p1Chin)));
         }
         return res;
       };
@@ -1533,9 +1963,9 @@
           var is2P = !!ga.getGameAttribute("2player");
           var wasStun = !!ga.getGameAttribute("P1Stun") && Date.now() >= state.p1StunGraceUntil;
           var p1Blocking = !!(state.p1Body && state.p1Body._Block) || (is2P ? state.p1BlockHeld2P : Script.isKeyDown("action1"));
-          var prevHit = this._hit;
+          var prevCol = this._collision;
           var res = origP1HeadHit.apply(this, arguments);
-          if (!prevHit && this._hit && !ga.getGameAttribute("P1out") &&
+          if (!prevCol && this._collision && !ga.getGameAttribute("P1out") &&
               !ga.getGameAttribute("RoundOver") && Script.getCurrentSceneName() !== "Tutorial") {
             // Career Mode clean strike bonus so sustained punching visibly chunks HP!
             if (ga.getGameAttribute("Career") && !p1Blocking) {
@@ -1553,6 +1983,56 @@
           return res;
         };
       }
+      var origP1HeadDraw = AE6.prototype._event_Drawing;
+      if (origP1HeadDraw) {
+        AE6.prototype._event_Drawing = function (g) {
+          var ga = Engine.engine;
+          var sn = Script.getCurrentSceneName();
+          var showBars = this.wrapper && this.wrapper.enabled && (sn === "ring" || sn === "Exhibition") && !ga.getGameAttribute("RoundOver") && g;
+          if (showBars) {
+            try {
+              var barW = 2 * (this._Barend || 75) + 4;
+              g.drawActor = false;
+              g.actor = null;
+              g.x = 0;
+              g.y = 0;
+              g.alpha = 1;
+              g.strokeSize = 0;
+              g.fillColor = 0x000000;
+              // Solid black backing behind P1 Health Bar + white outline
+              g.fillRect(0, 0, barW + 6, 25);
+            } catch (e) {}
+          }
+          // Suppress vanilla y=23 stun bar so we draw it cleanly BELOW the Kick Cooldown Bar (y=41)!
+          var savedStun = this._stunCount;
+          this._stunCount = 0;
+          var res;
+          try {
+            res = origP1HeadDraw.apply(this, arguments);
+          } finally {
+            this._stunCount = savedStun;
+          }
+          if (showBars && savedStun > 0) {
+            try {
+              g.drawActor = false;
+              g.actor = null;
+              g.x = 0;
+              g.y = 0;
+              g.alpha = 1;
+              g.strokeSize = 0;
+              g.fillColor = 0x000000;
+              g.fillRect(0, 38, 50, 25);
+              g.strokeColor = 0xffffff;
+              g.strokeSize = 4;
+              g.drawRect(3, 41, 44, 19);
+              g.strokeSize = 0;
+              g.fillColor = 0xffff00;
+              g.fillRect(5, 43, Math.min(40, Math.round(10 * savedStun)), 15);
+            } catch (e) {}
+          }
+          return res;
+        };
+      }
     }
 
     // 8. P2 Torso / AI + Kick Renderer + AI Kicks (FIXED: _event_Updating!) + 2P Controls
@@ -1565,12 +2045,40 @@
       state.p2WasStunned = false;
       state.p2BlockHeld2P = false;
       state.p2LastAiKickTime = Date.now() + 1400;
-      var res = origP2Init.apply(this, arguments);
+
+      // CRITICAL FIX for Vanilla 2-Player Black Screen Bug:
+      // Vanilla ActorEvents_8.init skips creating `this._AttackRegion` when `2player === true`,
+      // then immediately crashes on `this.addListener(this._AttackRegion.whenActorEntered, ...)`,
+      // aborting Engine.loadScene() after SFX start and freezing on a black screen!
+      // Temporarily set 2player=false ONLY during origP2Init so _AttackRegion is created safely,
+      // then immediately restore 2player=true (and disable all AI listeners below in 2P mode).
+      var ga = Engine.engine;
+      var was2P = !!ga.getGameAttribute("2player");
+      if (was2P) ga.gameAttributes.h["2player"] = false;
+      var res;
+      try {
+        res = origP2Init.apply(this, arguments);
+      } finally {
+        if (was2P) ga.gameAttributes.h["2player"] = true;
+      }
+
+      // Apply Fighter Stat Overrides (Aggression, Speed/Reaction) for edited & custom P2 fighters!
+      var p2Cfg = getFighterConfig(false, Engine);
+      if (p2Cfg) {
+        if (typeof p2Cfg.aggressive === "boolean") this._Agressive = p2Cfg.aggressive;
+        if (typeof p2Cfg.speed === "number" && p2Cfg.speed > 0) {
+          var spdFactor = Math.max(0.45, Math.min(1.8, 1.35 - (p2Cfg.speed * 0.08)));
+          if (typeof this._reactionTime === "number" && this._reactionTime > 0) {
+            this._reactionTime = Math.max(0.18, this._reactionTime * spdFactor);
+          }
+        }
+      }
+
       var self = this;
       this.addListener(this.actor.whenDrawing, function (g) {
         if (!USE_PROCEDURAL_KICK_OVERLAY || !state.p2Kick || !actorAlive(self.actor) || Engine.engine.getGameAttribute("p2out")) return;
         var p2Char = Number(Engine.engine.getGameAttribute("player2Character") || 1);
-        var bmp = getKickFrameBitmap(BitmapData, false, p2Char, 0, state.p2Kick.kind, state.p2Kick.frame);
+        var bmp = getKickFrameBitmap(BitmapData, false, p2Char, 0, state.p2Kick.kind, state.p2Kick.frame, getFighterConfig(false, Engine));
         g.alpha = 1;
         // Exact horizontal mirror of P1's (20, -12): torsoW(100) - kickW(176) - 20 = -96
         g.drawImage(bmp, -96, -12, 0);
@@ -1578,13 +2086,33 @@
       return res;
     };
 
+    // Disable all vanilla AI reaction/attack handlers when in 2-Player mode so P2 is 100% human-controlled!
+    ["_event_new", "_event_NotAgressive", "_event_Agressive", "_event_newInRange"].forEach(function (aiMethod) {
+      if (typeof AE8.prototype[aiMethod] === "function") {
+        var origAiFn = AE8.prototype[aiMethod];
+        AE8.prototype[aiMethod] = function () {
+          if (Engine.engine && Engine.engine.getGameAttribute("2player")) return;
+          return origAiFn.apply(this, arguments);
+        };
+      }
+    });
+
     // IMPORTANT: ActorEvents_8 uses `_event_Updating` (NOT `_event_Updated`!)
     var origP2Upd = AE8.prototype._event_Updating || AE8.prototype._event_Updated;
     var p2UpdKey = AE8.prototype._event_Updating ? "_event_Updating" : "_event_Updated";
     AE8.prototype[p2UpdKey] = function () {
       var res = origP2Upd ? origP2Upd.apply(this, arguments) : undefined;
       var ga = Engine.engine;
-      if (actorAlive(this.actor) && !ga.getGameAttribute("p2out")) {
+      var p2Out = !!ga.getGameAttribute("p2out");
+      var isStun = !!ga.getGameAttribute("P2Stuned");
+      var roundOver = !!ga.getGameAttribute("RoundOver");
+
+      // Cancel active kick immediately on knockdown/stun/round-over so legs NEVER stay invisible!
+      if (state.p2Kick && (p2Out || isStun || roundOver)) {
+        endP2Kick(Script, Engine);
+      }
+
+      if (actorAlive(this.actor) && !p2Out) {
         if (state.p2Kick) {
           this.actor.setAngle(state.p2Kick.kind === "high"
             ? (state.p2Kick.frame === 2 ? 0.22 : 0.12)
@@ -1592,11 +2120,12 @@
         }
 
         var is2P = !!ga.getGameAttribute("2player");
-        var isStun = !!ga.getGameAttribute("P2Stuned");
+        var now = Date.now();
         if (isStun) {
+          state.p2AiBlockUntil = 0;
           if (!state.p2WasStunned) {
             state.p2WasStunned = true;
-            state.p2StunGraceUntil = Date.now() + 260;
+            state.p2StunGraceUntil = now + 260;
           }
           if (is2P) {
             if (state.p2BlockHeld2P) {
@@ -1619,6 +2148,14 @@
             } else if (this._Block) {
               releaseP2Guard(this, Engine);
             }
+          } else if (state.p2AiBlockUntil) {
+            // Maintain AI kick-block guard visually & mechanically until timer expires!
+            if (now < state.p2AiBlockUntil) {
+              holdP2GuardUp(this, Script, Engine);
+            } else {
+              state.p2AiBlockUntil = 0;
+              releaseP2Guard(this, Engine);
+            }
           }
         }
 
@@ -1633,7 +2170,10 @@
           if (now - state.p2LastAiKickTime > interval && !this._punch && !this._punch2 && !this._Block) {
             var dx = this.actor.getXCenter() - state.p1Body.actor.getXCenter();
             if (dx >= 38 && dx <= 162) {
-              var kProb = 0.42 + 0.12 * diff;
+              var p2CfgK = getFighterConfig(false, Engine);
+              var kProb = (p2CfgK && typeof p2CfgK.kickChance === "number")
+                ? Math.max(0, Math.min(1, p2CfgK.kickChance / 100))
+                : (0.42 + 0.12 * diff);
               if (Math.random() < kProb) {
                 state.p2LastAiKickTime = now;
                 var kType = Math.random() < 0.44 ? "high" : "low";
@@ -1649,7 +2189,7 @@
       return res;
     };
 
-    // 9. P2 Head Tracker + Career Mode Strike Damage Scaling + Crisp Health Bar Border + Stun Drop
+    // 9. P2 Head Tracker + Career/Story Strike Damage Scaling + Crisp Health Bar Border + Stun Drop
     if (AE12 && AE12.prototype) {
       var origP2HeadInit = AE12.prototype.init;
       AE12.prototype.init = function () {
@@ -1657,8 +2197,9 @@
         var res = origP2HeadInit.apply(this, arguments);
         var ga = Engine.engine;
         var p2hp = Number(ga.getGameAttribute("P2HP")) || 80;
+        var p2Max = Number(ga.getGameAttribute("P2MaxHP")) || 0;
         if (ga.getGameAttribute("Exhibition")) {
-          this._Barend = p2hp;
+          this._Barend = Math.max(p2Max || 60, p2hp);
         } else if (!this._Barend || this._Barend < p2hp) {
           this._Barend = p2hp;
         }
@@ -1667,6 +2208,25 @@
           if (typeof this._CrossDamage === "number")  this._CrossDamage  = Math.max(4, Math.round(this._CrossDamage * 1.75));
           if (typeof this._LupperDamage === "number") this._LupperDamage = Math.max(6, Math.round(this._LupperDamage * 1.65));
           if (typeof this._RUpperDamage === "number") this._RUpperDamage = Math.max(8, Math.round(this._RUpperDamage * 1.65));
+        }
+        // Apply Custom / Edited Fighter + Story Career Camp Stat Overrides (P1 Power & P2 Chin)!
+        var p1CfgStats = getFighterConfig(true, Engine);
+        var p2CfgStats = getFighterConfig(false, Engine);
+        var pMult = (p1CfgStats && typeof p1CfgStats.power === "number" && p1CfgStats.power > 0) ? p1CfgStats.power : 1.0;
+        if (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats) {
+          pMult *= (window.__STORY_FIGHT_ACTIVE__.p1Stats.powerMult || 1.0);
+        }
+        if (Math.abs(pMult - 1.0) > 0.01) {
+          pMult = Math.max(0.4, Math.min(2.6, pMult));
+          if (typeof this._CrossDamage === "number")  this._CrossDamage  = Math.max(1, Math.round(this._CrossDamage * pMult));
+          if (typeof this._LupperDamage === "number") this._LupperDamage = Math.max(2, Math.round(this._LupperDamage * pMult));
+          if (typeof this._RUpperDamage === "number") this._RUpperDamage = Math.max(2, Math.round(this._RUpperDamage * pMult));
+        }
+        if (p2CfgStats && typeof p2CfgStats.chin === "number") {
+          this._Chin = Math.max(1, Math.min(12, Math.round(p2CfgStats.chin)));
+          if (typeof this._StunChance === "number") {
+            this._StunChance = Math.max(3, Math.round(4 + this._Chin * 1.2));
+          }
         }
         return res;
       };
@@ -1677,11 +2237,12 @@
           var is2P = !!ga.getGameAttribute("2player");
           var wasStun = !!ga.getGameAttribute("P2Stuned") && Date.now() >= state.p2StunGraceUntil;
           var p2Blocking = !!(state.p2Body && state.p2Body._Block) || (is2P && state.p2BlockHeld2P);
-          var prevHit = this._hit;
+          var prevCol = this._collision;
           var res = origP2HeadHit.apply(this, arguments);
-          if (!prevHit && this._hit && !ga.getGameAttribute("p2out") &&
+          if (!prevCol && this._collision && !ga.getGameAttribute("p2out") &&
               !ga.getGameAttribute("RoundOver") && Script.getCurrentSceneName() !== "Tutorial") {
             state.lastDropKind = "punch";
+            state.lastKoWasKick = false;
             // Career Mode clean strike bonus so sustained punching visibly chunks HP!
             if (ga.getGameAttribute("Career") && !p2Blocking) {
               var hpNow = Number(ga.getGameAttribute("P2HP") || 0) - 2;
@@ -1700,13 +2261,62 @@
       }
       var origP2HeadDraw = AE12.prototype._event_Drawing;
       if (origP2HeadDraw) {
-        AE12.prototype._event_Drawing = function () {
-          var p2hp = Number(Engine.engine.getGameAttribute("P2HP")) || 0;
-          if (!this._Barend || this._Barend < p2hp) {
-            this._Barend = Math.max(60, p2hp);
+        AE12.prototype._event_Drawing = function (g) {
+          var ga = Engine.engine;
+          var p2hp = Number(ga.getGameAttribute("P2HP")) || 0;
+          var p2Max = Number(ga.getGameAttribute("P2MaxHP")) || 0;
+          var targetBar = Math.max(60, p2Max, p2hp);
+          if (!this._Barend || this._Barend < targetBar) {
+            this._Barend = targetBar;
           }
-          if (p2hp < 0) Engine.engine.gameAttributes.h.P2HP = 0;
-          return origP2HeadDraw.apply(this, arguments);
+          if (p2hp < 0) ga.gameAttributes.h.P2HP = 0;
+          var showBars = this.wrapper && this.wrapper.enabled && !ga.getGameAttribute("RoundOver") && g;
+          var sw = Script.getScreenWidth();
+          if (showBars && Script.getCurrentSceneName() !== "Tutorial") {
+            try {
+              g.drawActor = false;
+              g.actor = null;
+              g.x = 0;
+              g.y = 0;
+              g.alpha = 1;
+              g.strokeSize = 0;
+              g.fillColor = 0x000000;
+              // Solid black backing behind P2 Health Bar + white outline
+              var barW = 2 * (this._Barend || 75) + 4;
+              g.fillRect(sw - barW - 6, 0, barW + 6, 25);
+            } catch (e) {}
+          }
+          var savedStun = this._stunCount;
+          this._stunCount = 0;
+          var res;
+          try {
+            res = origP2HeadDraw.apply(this, arguments);
+          } finally {
+            this._stunCount = savedStun;
+          }
+          if (showBars && savedStun > 0) {
+            try {
+              var is2P = !!ga.getGameAttribute("2player");
+              // Snug below P2 Cooldown Bar (y=41) in 2P mode, or snug below P2 Health Bar (y=26) in 1P mode!
+              var stunY = is2P ? 41 : 26;
+              var fillW = Math.min(40, Math.round(10 * savedStun));
+              g.drawActor = false;
+              g.actor = null;
+              g.x = 0;
+              g.y = 0;
+              g.alpha = 1;
+              g.strokeSize = 0;
+              g.fillColor = 0x000000;
+              g.fillRect(sw - 50, stunY - 3, 50, 25);
+              g.strokeColor = 0xffffff;
+              g.strokeSize = 4;
+              g.drawRect(sw - 47, stunY, 44, 19);
+              g.strokeSize = 0;
+              g.fillColor = 0xffff00;
+              g.fillRect(sw - 5 - fillW, stunY + 2, fillW, 15);
+            } catch (e) {}
+          }
+          return res;
         };
       }
     }
@@ -1740,7 +2350,17 @@
       } catch (e) {}
     };
 
-    // 10. Fight Now Button on Main Menu (ActorEvents_192)
+    window.resetCareerButton = function () {
+      try {
+        var cBtn = Script.getActor(1);
+        if (cBtn && actorAlive(cBtn)) {
+          cBtn.setAnimation("ani1");
+        }
+        if (state.se3Beh) state.se3Beh._lockedMenu = false;
+      } catch (e) {}
+    };
+
+    // 10. Fight Now Button (ActorEvents_192) & Revamped Story Career Button (ActorEvents_52) on Main Menu
     if (AE192 && AE192.prototype) {
       var origAE192Init = AE192.prototype.init;
       AE192.prototype.init = function () {
@@ -1751,7 +2371,7 @@
       };
 
       AE192.prototype._customEvent_onActor = function () {
-        if (window.__FIGHT_NOW_OPEN__) return;
+        if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__) return;
         this.actor.setAnimation("ani2");
         try { Script.playSound(Script.getSound(214)); } catch (e) {}
         if (typeof window.openFightNowMenu === "function") {
@@ -1760,11 +2380,34 @@
       };
     }
 
+    if (AE52 && AE52.prototype) {
+      AE52.prototype._customEvent_onActor = function () {
+        if (window.__STORY_CAREER_OPEN__ || window.__FIGHT_NOW_OPEN__) return;
+        this.actor.setAnimation("ani2");
+        try { Script.playSound(Script.getSound(214)); } catch (e) {}
+        if (typeof window.openCareerMode === "function") {
+          window.openCareerMode();
+        }
+      };
+    }
+
     // 11. Main Menu Layout Preservation & Input Guard (SceneEvents_3)
     if (SE3 && SE3.prototype) {
       var origSE3Init = SE3.prototype.init;
       SE3.prototype.init = function () {
-        Engine.engine.gameAttributes.h["2player"] = false;
+        state.se3Beh = this;
+        var ga = Engine.engine;
+        ga.gameAttributes.h["2player"] = false;
+        ga.gameAttributes.h.Exhibition = false;
+        ga.gameAttributes.h.CustomP1Id = 0;
+        ga.gameAttributes.h.CustomP2Id = 0;
+        if (typeof state.savedCareerDiff === "number") {
+          ga.gameAttributes.h.DifficultyLevel = state.savedCareerDiff;
+          state.savedCareerDiff = null;
+        }
+        if (!state.storyFinishQueued) {
+          window.__STORY_FIGHT_ACTIVE__ = null;
+        }
         syncChampHud(false);
         var res = origSE3Init.apply(this, arguments);
         var cBtn = Script.getActor(1);
@@ -1782,7 +2425,7 @@
         var origEv = SE3.prototype[evName];
         if (origEv) {
           SE3.prototype[evName] = function () {
-            if (window.__FIGHT_NOW_OPEN__ || window.__CHAMP_VENUE_OPEN__) return;
+            if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__) return;
             return origEv.apply(this, arguments);
           };
         }
@@ -1797,6 +2440,8 @@
           // Clear Exhibition & 2player flags when returning to Career hub
           Engine.engine.gameAttributes.h.Exhibition = false;
           Engine.engine.gameAttributes.h["2player"] = false;
+          Engine.engine.gameAttributes.h.CustomP1Id = 0;
+          Engine.engine.gameAttributes.h.CustomP2Id = 0;
           var res = origHubInit.apply(this, arguments);
           syncChampHud(true);
           Script.runLater(50, function () { syncChampHud(true); }, null);
@@ -1809,41 +2454,256 @@
     if (SE0 && SE0.prototype && SE0.prototype.init) {
       var origSE0Init = SE0.prototype.init;
       SE0.prototype.init = function () {
-        // Scene 0 is Ring (Native 2-Player mode). Preserve 2player attribute!
+        Engine.engine.gameAttributes.h.Exhibition = false;
+        Engine.engine.gameAttributes.h.CustomP1Id = 0;
+        Engine.engine.gameAttributes.h.CustomP2Id = 0;
         syncChampHud(false);
-        return origSE0Init.apply(this, arguments);
+        var res = origSE0Init.apply(this, arguments);
+        var p2c = getFighterConfig(false, Engine);
+        if (p2c && p2c.name) this._CharacteName = String(p2c.name);
+        return res;
       };
     }
 
-    if (SE11 && SE11.prototype && SE11.prototype.init) {
-      var origSE11Init = SE11.prototype.init;
-      SE11.prototype.init = function () {
-        syncChampHud(false);
-        return origSE11Init.apply(this, arguments);
-      };
+    if (SE11 && SE11.prototype) {
+      if (SE11.prototype.init) {
+        var origSE11Init = SE11.prototype.init;
+        SE11.prototype.init = function () {
+          syncChampHud(false);
+          var res = origSE11Init.apply(this, arguments);
+          var p2c = getFighterConfig(false, Engine);
+          var p2Id = Number(Engine.engine.getGameAttribute("player2Character") || 1);
+          if (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.bout && window.__STORY_FIGHT_ACTIVE__.bout.oppName) {
+            this._CharacteName = String(window.__STORY_FIGHT_ACTIVE__.bout.oppName);
+          } else if (p2c && p2c.name) {
+            this._CharacteName = String(p2c.name);
+          } else if (!this._CharacteName && DEFAULT_P2_NAMES[p2Id]) {
+            this._CharacteName = DEFAULT_P2_NAMES[p2Id][0];
+          }
+          return res;
+        };
+      }
+      if (SE11.prototype._event_Keyboard) {
+        var origSE11Key = SE11.prototype._event_Keyboard;
+        SE11.prototype._event_Keyboard = function (pressed) {
+          if (this.wrapper && this.wrapper.enabled && pressed && window.__STORY_FIGHT_ACTIVE__ && !state.storyFinishQueued && getFirstActor(Script, 42)) {
+            state.storyFinishQueued = true;
+            var ga = Engine.engine;
+            var p1Out = !!ga.getGameAttribute("P1out");
+            var p2Out = !!ga.getGameAttribute("p2out");
+            var isKo = !!ga.getGameAttribute("KockoutWin") || p1Out || p2Out;
+            var won = false;
+            var draw = false;
+            if (isKo) {
+              won = p2Out && !p1Out;
+              draw = p1Out && p2Out;
+            } else {
+              var s1 = Number(this._P1FinalScore || 0);
+              var s2 = Number(this._P2FinalScore || 0);
+              won = s1 > s2;
+              draw = s1 === s2;
+            }
+            var fightResult = {
+              won: won,
+              draw: draw,
+              method: isKo ? "KO" : "DECISION",
+              round: Number(ga.getGameAttribute("Round") || 1),
+              kickFinish: isKo && !!state.lastKoWasKick,
+              p1Score: Number(this._P1FinalScore || 0),
+              p2Score: Number(this._P2FinalScore || 0)
+            };
+            var res = origSE11Key.apply(this, arguments);
+            setTimeout(function () {
+              state.storyFinishQueued = false;
+              if (typeof window.onStoryFightComplete === "function") {
+                window.onStoryFightComplete(fightResult);
+              }
+            }, 260);
+            return res;
+          }
+          return origSE11Key.apply(this, arguments);
+        };
+      }
     }
 
-    // Attach native-font 2P controls and P2 Get-Up bar to BOTH SceneEvents_0 (ring) and SceneEvents_11 (Exhibition)
+    // 11c. Custom Fighter Limb Sprite Swapper (supports brand-new characters created in Big Shot MMA Studio!)
+    // STRICT RULE: Never touches or mutates any vanilla animation unless a Custom Fighter (id >= 100) is active!
+    function installCustomLimbHooks() {
+      var p1LimbMap = [
+        ["scripts.ActorEvents_0",  "torso",          "torso_ko"],
+        ["scripts.ActorEvents_6",  "head",           null],
+        ["scripts.ActorEvents_2",  "front_upper_arm",null],
+        ["scripts.ActorEvents_14", "front_forearm",  "front_forearm_punch"],
+        ["scripts.ActorEvents_64", "back_upper_arm", null],
+        ["scripts.ActorEvents_76", "back_forearm",   null],
+        ["scripts.ActorEvents_18", "front_thigh",    null],
+        ["scripts.ActorEvents_20", "front_shin",     null],
+        ["scripts.ActorEvents_74", "back_thigh",     null],
+        ["scripts.ActorEvents_72", "back_shin",      null]
+      ];
+      var p2LimbMap = [
+        ["scripts.ActorEvents_8",  "torso",          "torso_ko"],
+        ["scripts.ActorEvents_12", "head",           null],
+        ["scripts.ActorEvents_10", "front_upper_arm",null],
+        ["scripts.ActorEvents_16", "front_forearm",  "front_forearm_punch"],
+        ["scripts.ActorEvents_66", "back_upper_arm", null],
+        ["scripts.ActorEvents_81", "back_forearm",   null],
+        ["scripts.ActorEvents_24", "front_thigh",    null],
+        ["scripts.ActorEvents_85", "front_shin",     null],
+        ["scripts.ActorEvents_83", "back_thigh",     null],
+        ["scripts.ActorEvents_26", "back_shin",      null]
+      ];
+
+      function hookSide(limbMap, isP1) {
+        limbMap.forEach(function (spec) {
+          var clsName = spec[0], partPrimary = spec[1], partAlt = spec[2];
+          var Cls = HX[clsName];
+          if (!Cls || !Cls.prototype || !Cls.prototype.init) return;
+          var origInit = Cls.prototype.init;
+          Cls.prototype.init = function () {
+            var res = origInit.apply(this, arguments);
+            var selfActor = this.actor;
+            var attrKey = isP1 ? "CustomP1Id" : "CustomP2Id";
+            var applyNow = function (useAlt) {
+              if (!selfActor || selfActor.dead || selfActor.recycled) return;
+              var ga = Engine.engine;
+              var cid = Number(ga.getGameAttribute(attrKey) || 0);
+              var cfg = (cid >= 100) ? findCustomFighterById(cid) : null;
+              if (!cfg) {
+                // Only restores if this exact anim.model was previously dirtied by a custom fighter; otherwise no-op!
+                applyCustomPartToActor(BitmapData, selfActor, null, null);
+                return;
+              }
+              var assetBag = (!isP1 && cfg.p2_assets) ? cfg.p2_assets : (cfg.assets || {});
+              var url = (useAlt && partAlt && assetBag[partAlt]) ? assetBag[partAlt] : assetBag[partPrimary];
+              if (url) {
+                applyCustomPartToActor(BitmapData, selfActor, url, function () {
+                  return Number(Engine.engine.getGameAttribute(attrKey) || 0) === cid;
+                });
+              }
+            };
+            if (selfActor && typeof selfActor.setAnimation === "function" && !selfActor.__sbCustomHooked) {
+              selfActor.__sbCustomHooked = true;
+              var origSetAnim = selfActor.setAnimation;
+              selfActor.setAnimation = function (animName) {
+                var r = origSetAnim.apply(this, arguments);
+                var isAlt = (animName === "ani2" || (typeof animName === "string" && animName.indexOf("ani2") !== -1));
+                applyNow(isAlt);
+                return r;
+              };
+            }
+            applyNow(false);
+            Script.runLater(35, function () { applyNow(false); }, selfActor);
+            return res;
+          };
+        });
+      }
+      hookSide(p1LimbMap, true);
+      hookSide(p2LimbMap, false);
+    }
+    installCustomLimbHooks();
+
+    // Attach native-font 2P controls, P2 Get-Up bar, Kick Ready Meter & Floating Impact Callouts!
     function attachFightDrawingHooks(targetClass) {
       if (!targetClass || !targetClass.prototype) return;
       var origDraw = targetClass.prototype._event_Drawing;
       targetClass.prototype._event_Drawing = function (g) {
         var res = origDraw ? origDraw.apply(this, arguments) : null;
         var ga = Engine.engine;
-        if (ga && ga.getGameAttribute("2player") && g) {
-          try {
-            var font80 = Script.getFont(80);
-            if (font80) g.setFont(font80);
-            var p1Out = !!ga.getGameAttribute("P1out");
-            var p2Out = !!ga.getGameAttribute("p2out");
-            if (!p1Out && !p2Out && !ga.getGameAttribute("fightOver")) {
-              // Unobtrusive native-font 2P controls tucked along the very bottom of the canvas
+        if (!ga || !g) return res;
+        var p1Out = !!ga.getGameAttribute("P1out");
+        var p2Out = !!ga.getGameAttribute("p2out");
+        var fightOver = !!ga.getGameAttribute("fightOver");
+        var is2P = !!ga.getGameAttribute("2player");
+
+        try {
+          var font80 = Script.getFont(80);
+          if (font80) g.setFont(font80);
+
+          // 1. STUN!-Style Floating Pixel-Art Impact Callouts (exact -5 velocity upward float!)
+          if (state.callouts && state.callouts.length && !fightOver) {
+            var nowC = Date.now();
+            var keep = [];
+            g.drawActor = false;
+            g.actor = null;
+            g.x = 0;
+            g.y = 0;
+            for (var ci = 0; ci < state.callouts.length; ci++) {
+              var c = state.callouts[ci];
+              var age = nowC - c.born;
+              if (age < c.dur) {
+                keep.push(c);
+                var prog = age / c.dur;
+                // Match vanilla ActorEvents_62 (STUN!) straight-up velocity (-5 => ~50 px/sec)
+                var floatY = c.y - (age / 1000) * 50;
+                g.alpha = (prog < 0.72) ? 1 : Math.max(0.05, 1 - (prog - 0.72) / 0.28);
+                var cbmp = c.spriteKey ? venueBitmaps[c.spriteKey] : null;
+                if (cbmp) {
+                  var cx = Math.max(4, Math.min(Script.getScreenWidth() - cbmp.width - 4, Math.round(c.x - cbmp.width / 2 + 28)));
+                  var cy = Math.max(6, Math.round(floatY - cbmp.height / 2 + 8));
+                  g.drawImage(cbmp, cx, cy, 0);
+                } else {
+                  g.drawString(c.text, Math.max(8, Math.min(510, c.x)), Math.max(36, floatY));
+                }
+              }
+            }
+            state.callouts = keep;
+            g.alpha = 1;
+          }
+
+          // 2. Crisp Kick Cooldown Bar snug directly BELOW the Health Bar (y=28), with Stun Bar below it when stunned!
+          if (!p1Out && !p2Out && !fightOver && !ga.getGameAttribute("RoundOver")) {
+            var nowM = Date.now();
+            var rem1 = Math.max(0, (state.p1KickReadyAt || 0) - nowM);
+            var tot1 = state.p1KickCooldownTotal || 700;
+            var pct1 = rem1 <= 0 ? 1 : Math.max(0, 1 - rem1 / tot1);
+            g.drawActor = false;
+            g.actor = null;
+            g.x = 0;
+            g.y = 0;
+            g.alpha = 1;
+            // P1 Kick Cooldown Bar: solid black outer backing -> white stroke -> solid black trough -> fill
+            g.strokeSize = 0;
+            g.fillColor = 0x000000;
+            g.fillRect(0, 25, 72, 13);
+            g.strokeColor = 0xffffff;
+            g.strokeSize = 2;
+            g.drawRect(3, 28, 66, 7);
+            g.strokeSize = 0;
+            g.fillColor = 0x000000;
+            g.fillRect(4, 29, 64, 5);
+            g.fillColor = (pct1 >= 1) ? 0x00fefd : 0xf5b82e;
+            if (pct1 > 0) g.fillRect(4, 29, Math.round(64 * pct1), 5);
+
+            if (is2P) {
+              var sw2 = Script.getScreenWidth();
+              var rem2 = Math.max(0, (state.p2KickReadyAt || 0) - nowM);
+              var tot2 = state.p2KickCooldownTotal || 700;
+              var pct2 = rem2 <= 0 ? 1 : Math.max(0, 1 - rem2 / tot2);
+              var fill2 = Math.round(64 * pct2);
+              g.strokeSize = 0;
+              g.fillColor = 0x000000;
+              g.fillRect(sw2 - 72, 25, 72, 13);
+              g.strokeColor = 0xffffff;
+              g.strokeSize = 2;
+              g.drawRect(sw2 - 69, 28, 66, 7);
+              g.strokeSize = 0;
+              g.fillColor = 0x000000;
+              g.fillRect(sw2 - 68, 29, 64, 5);
+              g.fillColor = (pct2 >= 1) ? 0x00fefd : 0xf5b82e;
+              if (fill2 > 0) g.fillRect(sw2 - 4 - fill2, 29, fill2, 5);
+            }
+            g.alpha = 1;
+          }
+
+          // 3. 2-Player Controls Legend & Get-Up Bars
+          if (is2P) {
+            if (!p1Out && !p2Out && !fightOver) {
               g.alpha = 0.85;
               g.drawString("P1: D-JAB E-CRS Q-UP A-BLK W/S-KICK", 6, 322);
               g.drawString("P2: J-JAB U-CRS O-UP L-BLK I/K-KICK", 306, 322);
               g.alpha = 1;
             } else if (p2Out && !p1Out && state.activeRefCount && actorAlive(state.activeRefCount.actor) && !state.activeRefCount._StoppingIt) {
-              // Draw native-style Get-Up Bar for Player 2 when knocked down in 2P mode!
               var barVal = Math.max(0, Math.min(200, Number(state.activeRefCount._GetUpBar || 0)));
               var bx = Script.getScreenWidth() / 2 - 100;
               var by = Script.getScreenHeight() - 45;
@@ -1862,8 +2722,8 @@
               g.alpha = 1;
               g.drawString("P1 MASH SPACE TO GET UP!", bx1 + 6, by1 - 16);
             }
-          } catch (e) {}
-        }
+          }
+        } catch (e) {}
         return res;
       };
     }
@@ -1875,7 +2735,13 @@
     if (SE8 && SE8.prototype) {
       var origSE8Init = SE8.prototype.init;
       SE8.prototype.init = function () {
-        Engine.engine.gameAttributes.h["2player"] = false;
+        var ga = Engine.engine;
+        ga.gameAttributes.h["2player"] = false;
+        ga.gameAttributes.h.Exhibition = false;
+        if (!state.tutorialFromStory) {
+          ga.gameAttributes.h.CustomP1Id = 0;
+        }
+        ga.gameAttributes.h.CustomP2Id = 0;
         syncChampHud(false);
         state.tutorialStep = 0;
         var res = origSE8Init.apply(this, arguments);
@@ -1904,28 +2770,45 @@
                       (step === 5) ? (isMobile ? "TAP [ HI KICK ] BUTTON" : "PRESS [ S ] OR [ UP ARROW ]") :
                                      (isMobile ? "TAP SCREEN TO CONTINUE" : "PRESS [ SPACE ] TO CONTINUE");
 
-            var w = 270;
-            var h = 50;
-            var x = (Script.getScreenWidth() - w) / 2;
-            var y = 14;
+            var font = null;
+            try {
+              font = Script.getFont(80);
+              if (font) g.setFont(font);
+            } catch (e) {}
 
-            g.alpha = 0.94;
+            function measureFontW(s) {
+              try {
+                if (font && font.font && typeof font.font.getTextWidth === "function") {
+                  return font.font.getTextWidth(s, font.fontScale || 1);
+                }
+                if (font && typeof font.getTextWidth === "function") {
+                  return font.getTextWidth(s);
+                }
+              } catch (e) {}
+              return s.length * 13;
+            }
+
+            var tw1 = measureFontW(title);
+            var tw2 = measureFontW(sub);
+            var sw = Script.getScreenWidth();
+            var w = Math.min(sw - 20, Math.max(320, Math.ceil(Math.max(tw1, tw2)) + 36));
+            var h = 62;
+            var x = Math.round((sw - w) / 2);
+            var y = 12;
+
+            g.alpha = 0.96;
+            g.strokeSize = 0;
+            g.fillColor = 0x000000;
+            g.fillRect(x - 3, y - 3, w + 6, h + 6);
             g.fillColor = 0x0c1c2e; // Deep authentic arcade navy
             g.fillRect(x, y, w, h);
             g.strokeColor = (step === 6) ? 0x2ecc71 : 0x00fefd; // Green complete, cyan instructions
             g.strokeSize = 2;
             g.drawRect(x, y, w, h);
 
-            try {
-              var font = Script.getFont(80);
-              if (font) g.setFont(font);
-            } catch (e) {}
-
             g.alpha = 1;
-            var tw1 = (font && typeof font.getTextWidth === "function") ? font.getTextWidth(title) : 160;
-            var tw2 = (font && typeof font.getTextWidth === "function") ? font.getTextWidth(sub) : 180;
-            g.drawString(title, x + Math.max(6, (w - tw1) / 2), y + 8);
-            g.drawString(sub, x + Math.max(6, (w - tw2) / 2), y + 27);
+            g.drawString(title, x + Math.max(10, Math.round((w - tw1) / 2)), y + 9);
+            g.drawString(sub, x + Math.max(10, Math.round((w - tw2) / 2)), y + 34);
           }
         });
 
@@ -1933,26 +2816,27 @@
       };
 
       var origK1 = SE8.prototype._event_Keyboard;
-      SE8.prototype._event_Keyboard = function () {
-        if (state.tutorialStep === 0) state.tutorialStep = 1;
+      SE8.prototype._event_Keyboard = function (pressed) {
+        if (this.wrapper && this.wrapper.enabled && pressed && state.tutorialStep === 0) state.tutorialStep = 1;
         return origK1.apply(this, arguments);
       };
       var origK2 = SE8.prototype._event_KeyboardCopy;
-      SE8.prototype._event_KeyboardCopy = function () {
-        if (state.tutorialStep === 1) state.tutorialStep = 2;
+      SE8.prototype._event_KeyboardCopy = function (pressed) {
+        if (this.wrapper && this.wrapper.enabled && pressed && state.tutorialStep === 1) state.tutorialStep = 2;
         return origK2.apply(this, arguments);
       };
       var origK3 = SE8.prototype._event_Keyboard2;
-      SE8.prototype._event_Keyboard2 = function () {
-        if (state.tutorialStep === 2) state.tutorialStep = 3;
+      SE8.prototype._event_Keyboard2 = function (pressed) {
+        if (this.wrapper && this.wrapper.enabled && pressed && state.tutorialStep === 2) state.tutorialStep = 3;
         return origK3.apply(this, arguments);
       };
       var origK4 = SE8.prototype._event_Keyboard3;
-      SE8.prototype._event_Keyboard3 = function () {
-        if (state.tutorialStep === 3) state.tutorialStep = 4;
+      SE8.prototype._event_Keyboard3 = function (pressed) {
+        if (this.wrapper && this.wrapper.enabled && pressed && state.tutorialStep === 3) state.tutorialStep = 4;
         return origK4.apply(this, arguments);
       };
       SE8.prototype._event_KeyboardCopy2 = function (a, b) {
+        if (!this.wrapper || !this.wrapper.enabled || !b) return;
         if (state.tutorialStep === 3) {
           state.tutorialStep = 4;
           try {
@@ -1962,10 +2846,31 @@
             if (a13) a13.disableActorDrawing();
           } catch (e) {}
         }
-        if (state.tutorialStep >= 6) {
+        if (state.tutorialStep >= 6 && !getFirstActor(Script, 42)) {
           try { Script.createRecycledActor(Script.getActorType(42), 0, 0, 0); } catch (e) {}
         }
       };
+      if (SE8.prototype._event_Space) {
+        var origSE8Space = SE8.prototype._event_Space;
+        SE8.prototype._event_Space = function (pressed) {
+          if (this.wrapper && this.wrapper.enabled && pressed && state.tutorialFromStory && getFirstActor(Script, 42)) {
+            state.tutorialFromStory = false;
+            try {
+              var GameModel = HX["com.stencyl.models.GameModel"];
+              var gm = (GameModel && GameModel.get) ? GameModel.get() : null;
+              var menuScene = (gm && gm.scenes && gm.scenes.h) ? gm.scenes.h[3] : null;
+              if (menuScene) {
+                Script.switchScene(menuScene.getID(), Script.createFadeOut(0.2, 0), Script.createFadeIn(0.2, 0));
+                setTimeout(function () {
+                  if (typeof window.openCareerMode === "function") window.openCareerMode();
+                }, 260);
+                return;
+              }
+            } catch (e) {}
+          }
+          return origSE8Space.apply(this, arguments);
+        };
+      }
     }
 
     // 13. Keyboard Controls:
@@ -1973,8 +2878,49 @@
     //     2P Mode (comfortable symmetric single-keyboard layout):
     //       P1: D=Jab, E=Cross, Q=Uppercut, A=Block/Retreat, W=High Kick, S=Low Kick, Space=Get Up
     //       P2: J=Jab, U=Cross, O=Uppercut, L=Block/Retreat, I=High Kick, K=Low Kick, Enter=Get Up
+    var tapTimers = Object.create(null);
+    function tapControl(ctrl) {
+      try {
+        if (tapTimers[ctrl]) {
+          clearTimeout(tapTimers[ctrl]);
+          try { Script.simulateKeyRelease(ctrl); } catch (err) {}
+        }
+        Script.simulateKeyPress(ctrl);
+        tapTimers[ctrl] = setTimeout(function () {
+          tapTimers[ctrl] = null;
+          try { Script.simulateKeyRelease(ctrl); } catch (err) {}
+        }, 90);
+      } catch (err) {}
+    }
+
+    function releaseAllHeldControls() {
+      var keys = Object.keys(tapTimers);
+      for (var ti = 0; ti < keys.length; ti++) {
+        if (tapTimers[keys[ti]]) {
+          clearTimeout(tapTimers[keys[ti]]);
+          tapTimers[keys[ti]] = null;
+          try { Script.simulateKeyRelease(keys[ti]); } catch (err) {}
+        }
+      }
+      if (state.p1BlockHeld2P) {
+        state.p1BlockHeld2P = false;
+        try { Script.simulateKeyRelease("action1"); } catch (err) {}
+        if (state.p1Body) releaseP1Guard(state.p1Body, Engine);
+      }
+      if (state.p2BlockHeld2P) {
+        state.p2BlockHeld2P = false;
+        try { Script.simulateKeyRelease("U"); } catch (err) {}
+        if (state.p2Body) releaseP2Guard(state.p2Body, Engine);
+      }
+    }
+
+    window.addEventListener("blur", releaseAllHeldControls);
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) releaseAllHeldControls();
+    });
+
     window.addEventListener("keydown", function (e) {
-      if (!installed || window.__FIGHT_NOW_OPEN__ || window.__CHAMP_VENUE_OPEN__ || !isFightScene(Script)) return;
+      if (!installed || window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || !isFightScene(Script)) return;
       var code = e.keyCode || e.which;
       var ga = Engine.engine;
       var is2P = !!ga.getGameAttribute("2player");
@@ -1999,16 +2945,16 @@
         var p1 = state.p1Body;
         var p2 = state.p2Body;
         // ---- PLAYER 1 (Left Hand: D/E/Q/A/W/S) ----
-        if (code === 68) { // D -> P1 Jab
+        if (code === 68) { // D -> P1 Jab ("right")
           e.preventDefault(); e.stopImmediatePropagation();
-          if (!e.repeat && p1 && p1._event_Jab) p1._event_Jab(true, false);
-        } else if (code === 69) { // E -> P1 Cross
+          if (!e.repeat) tapControl("right");
+        } else if (code === 69) { // E -> P1 Cross ("left")
           e.preventDefault(); e.stopImmediatePropagation();
-          if (!e.repeat && p1 && p1._event_Cross) p1._event_Cross(true, false);
-        } else if (code === 81) { // Q -> P1 Uppercut
+          if (!e.repeat) tapControl("left");
+        } else if (code === 81) { // Q -> P1 Uppercut ("action2")
           e.preventDefault(); e.stopImmediatePropagation();
-          if (!e.repeat && p1 && p1._event_Uppercut) p1._event_Uppercut(true, false);
-        } else if (code === 65) { // A -> P1 Block / Retreat
+          if (!e.repeat) tapControl("action2");
+        } else if (code === 65) { // A -> P1 Block / Retreat ("action1")
           e.preventDefault(); e.stopImmediatePropagation();
           state.p1BlockHeld2P = true;
           if (!e.repeat && p1 && actorAlive(p1.actor)) {
@@ -2017,8 +2963,8 @@
               p1.actor.setXVelocity(-22);
               var curX1 = p1.actor.getX();
               if (curX1 > 48) p1.actor.setX(curX1 - 7);
-            } else if (p1._event_Keyboard) {
-              p1._event_Keyboard(true, false);
+            } else {
+              try { Script.simulateKeyPress("action1"); } catch (err) {}
               holdP1GuardUp(p1, Script, Engine);
             }
           }
@@ -2030,16 +2976,16 @@
           if (!e.repeat) performP1Kick("low", Script, Engine);
         }
         // ---- PLAYER 2 (Right Hand: J/U/O/L/I/K) ----
-        else if (code === 74) { // J -> P2 Jab
+        else if (code === 74) { // J -> P2 Jab ("N")
           e.preventDefault(); e.stopImmediatePropagation();
-          if (!e.repeat && p2 && p2._event_Jab) p2._event_Jab(true, false);
-        } else if (code === 85) { // U -> P2 Cross (intercepted so vanilla U-block never fires!)
+          if (!e.repeat) tapControl("N");
+        } else if (code === 85) { // U -> P2 Cross ("M") — intercepted so vanilla U-block never fires!
           e.preventDefault(); e.stopImmediatePropagation();
-          if (!e.repeat && p2 && p2._event_Cross) p2._event_Cross(true, false);
-        } else if (code === 79) { // O -> P2 Uppercut
+          if (!e.repeat) tapControl("M");
+        } else if (code === 79) { // O -> P2 Uppercut ("Y")
           e.preventDefault(); e.stopImmediatePropagation();
-          if (!e.repeat && p2 && p2._event_UpperCuts) p2._event_UpperCuts(true, false);
-        } else if (code === 76) { // L -> P2 Block / Retreat
+          if (!e.repeat) tapControl("Y");
+        } else if (code === 76) { // L -> P2 Block / Retreat ("U")
           e.preventDefault(); e.stopImmediatePropagation();
           state.p2BlockHeld2P = true;
           if (!e.repeat && p2 && actorAlive(p2.actor)) {
@@ -2048,8 +2994,8 @@
               p2.actor.setXVelocity(22);
               var curX2 = p2.actor.getX();
               if (curX2 < 470) p2.actor.setX(curX2 + 7);
-            } else if (p2._event_Keyboard) {
-              p2._event_Keyboard(true, false);
+            } else {
+              try { Script.simulateKeyPress("U"); } catch (err) {}
               holdP2GuardUp(p2, Script, Engine);
             }
           }
@@ -2066,10 +3012,10 @@
       // ---- 1-PLAYER MODE CONTROLS (unchanged!) ----
       if (code === 65 || code === 40) { // 'A' or Down Arrow -> Low Kick
         e.preventDefault();
-        performP1Kick("low", Script, Engine);
+        if (!e.repeat) performP1Kick("low", Script, Engine);
       } else if (code === 83 || code === 38) { // 'S' or Up Arrow -> High Kick
         e.preventDefault();
-        performP1Kick("high", Script, Engine);
+        if (!e.repeat) performP1Kick("high", Script, Engine);
       } else if (code === 90 && !e.repeat) { // Tap/Spam Block ('Z') while stunned -> scoot backwards while keeping guard up!
         if (ga.getGameAttribute("P1Stun") && !ga.getGameAttribute("P1out") &&
             !ga.getGameAttribute("RoundOver") && state.p1Body && actorAlive(state.p1Body.actor)) {
@@ -2084,30 +3030,29 @@
     }, true);
 
     window.addEventListener("keyup", function (e) {
-      if (!installed || !isFightScene(Script)) return;
+      if (!installed) return;
       var ga = Engine.engine;
-      if (!ga.getGameAttribute("2player")) return;
       var code = e.keyCode || e.which;
-      if (code === 65) { // A released -> release P1 block
+      if (code === 65 && (state.p1BlockHeld2P || (ga && ga.getGameAttribute("2player")))) { // A released -> release P1 block
         e.stopImmediatePropagation();
         state.p1BlockHeld2P = false;
+        try { Script.simulateKeyRelease("action1"); } catch (err) {}
         if (state.p1Body) {
           releaseP1Guard(state.p1Body, Engine);
-          if (state.p1Body._event_Keyboard2) state.p1Body._event_Keyboard2(false, true);
         }
-      } else if (code === 76) { // L released -> release P2 block
+      } else if (code === 76 && (state.p2BlockHeld2P || (ga && ga.getGameAttribute("2player")))) { // L released -> release P2 block
         e.stopImmediatePropagation();
         state.p2BlockHeld2P = false;
+        try { Script.simulateKeyRelease("U"); } catch (err) {}
         if (state.p2Body) {
           releaseP2Guard(state.p2Body, Engine);
-          if (state.p2Body._event_Keyboard2) state.p2Body._event_Keyboard2(false, true);
         }
-      } else if (code === 85) { // U released -> block vanilla U release handler
+      } else if (code === 85 && ga && ga.getGameAttribute("2player")) { // U released -> block vanilla U release handler
         e.stopImmediatePropagation();
       }
     }, true);
 
-    console.log("[BIG SHOT MMA v8] Ready! AI Kicks Fixed, Career Damage Boosted, 2-Player Versus Mode & 5 Venues!");
+    console.log("[BIG SHOT MMA v9] Ready! Story Career Mode, 22 Bugs Patched, Buffered Kicks, Callouts & 5 Venues!");
   }
 
   // Expose Career Champion Venue setter
@@ -2136,8 +3081,8 @@
     }
   }, 15);
 
-  // ==================== FIGHT NOW EXHIBITION RUNNER (1P VS CPU & 2P VERSUS) ====================
-  window.startCustomFight = function (p1Char, p2Char, difficulty, venue, twoPlayer) {
+  // ==================== FIGHT NOW & STORY CAREER RUNNER (1P VS CPU & 2P VERSUS) ====================
+  window.startCustomFight = function (p1Char, p2Char, difficulty, venue, twoPlayer, opts) {
     var HX = window.__SB_HX__;
     if (!HX) return;
     if (!installed) installMod();
@@ -2146,12 +3091,20 @@
     var GameModel = HX["com.stencyl.models.GameModel"];
     if (!Engine || !Script) return;
 
+    opts = opts || {};
+    if (!opts.storyMode) {
+      window.__STORY_FIGHT_ACTIVE__ = null;
+    }
+
     var is2P = !!twoPlayer;
     var diff = Number(difficulty) || 2;
     var p2MaxHp = is2P ? 75 : ((diff === 1) ? 70 : (diff === 3 ? 90 : 80));
 
     var ga = Engine.engine;
-    ga.gameAttributes.h.Exhibition = !is2P;
+    if (typeof state.savedCareerDiff !== "number" && typeof ga.gameAttributes.h.DifficultyLevel === "number") {
+      state.savedCareerDiff = ga.gameAttributes.h.DifficultyLevel;
+    }
+    ga.gameAttributes.h.Exhibition = true;
     ga.gameAttributes.h.Career = false;
     ga.gameAttributes.h["2player"] = is2P;
     ga.gameAttributes.h.TableTurorialDone = true;
@@ -2176,8 +3129,8 @@
     ga.gameAttributes.h.UppercutR2 = false;
     ga.gameAttributes.h.P1PunchAccum = 0;
     ga.gameAttributes.h.P2PunchAccum = 0;
-    ga.gameAttributes.h.P1RoundScores = [];
-    ga.gameAttributes.h.P2RoundScores = [];
+    ga.gameAttributes.h.P1RoundScores = [0, 0, 0, 0, 0];
+    ga.gameAttributes.h.P2RoundScores = [0, 0, 0, 0, 0];
     ga.gameAttributes.h.P1Score = 0;
     ga.gameAttributes.h.P2Score = 0;
     ga.gameAttributes.h.P1TotalKnockedDown = 0;
@@ -2188,30 +3141,52 @@
     ga.gameAttributes.h.P2Knockdowns = 0;
     ga.gameAttributes.h.Round = 1;
     ga.gameAttributes.h.Timer = 60;
-    ga.gameAttributes.h.Player1Character = Number(p1Char) || 1;
-    ga.gameAttributes.h.player2Character = Number(p2Char) || 1;
+    var rawP1 = Number(p1Char) || 1;
+    var rawP2 = Number(p2Char) || 1;
+    ga.gameAttributes.h.CustomP1Id = (rawP1 >= 100) ? rawP1 : 0;
+    ga.gameAttributes.h.CustomP2Id = (rawP2 >= 100) ? rawP2 : 0;
+    ga.gameAttributes.h.Player1Character = (rawP1 >= 100) ? 1 : rawP1;
+    ga.gameAttributes.h.player2Character = (rawP2 >= 100) ? 1 : rawP2;
     ga.gameAttributes.h.DifficultyLevel = diff;
     ga.gameAttributes.h.SelectedVenue = VALID_VENUES[venue] ? venue : "streetbeefs";
-    ga.gameAttributes.h.P1HP = 75;
-    ga.gameAttributes.h.P2HP = p2MaxHp;
+
+    var p1CfgHp = getFighterConfig(true, Engine);
+    var p2CfgHp = getFighterConfig(false, Engine);
+    var p1StartHp = (typeof opts.p1MaxHp === "number" && opts.p1MaxHp >= 30)
+      ? Math.round(opts.p1MaxHp)
+      : ((p1CfgHp && typeof p1CfgHp.maxHp === "number" && p1CfgHp.maxHp >= 30) ? Math.round(p1CfgHp.maxHp) : 75);
+    var p2StartHp = (typeof opts.p2MaxHp === "number" && opts.p2MaxHp >= 30)
+      ? Math.round(opts.p2MaxHp)
+      : ((p2CfgHp && typeof p2CfgHp.maxHp === "number" && p2CfgHp.maxHp >= 30) ? Math.round(p2CfgHp.maxHp) : p2MaxHp);
+    ga.gameAttributes.h.P1HP = p1StartHp;
+    ga.gameAttributes.h.P2HP = p2StartHp;
+    ga.gameAttributes.h.P1MaxHP = p1StartHp;
+    ga.gameAttributes.h.P2MaxHP = p2StartHp;
 
     state.p1Kick = null;
     state.p2Kick = null;
+    state.p1BufferedKick = null;
+    state.p2AiBlockUntil = 0;
     state.p1BlockHeld2P = false;
     state.p2BlockHeld2P = false;
     state.lastDropKind = "punch";
+    state.lastKoWasKick = false;
+    state.storyFinishQueued = false;
+    state.callouts = [];
     state.activeRefCount = null;
 
     if (typeof window.setChampVenueHud === "function") {
       window.setChampVenueHud(false);
+    }
+    if (typeof window.focusGameCanvas === "function") {
+      window.focusGameCanvas();
     }
 
     try { Script.playSound(Script.getSound(214)); } catch (e) {}
 
     try {
       var gm = (GameModel && GameModel.get) ? GameModel.get() : null;
-      var targetScene = is2P ? (gm && gm.scenes && gm.scenes.h ? (gm.scenes.h[0] || gm.scenes.h[11]) : null)
-                             : (gm && gm.scenes && gm.scenes.h ? (gm.scenes.h[11] || gm.scenes.h[0]) : null);
+      var targetScene = (gm && gm.scenes && gm.scenes.h) ? (gm.scenes.h[11] || gm.scenes.h[0]) : null;
       if (targetScene) {
         var sceneId = targetScene.getID();
         var fadeOut = Script.createFadeOut(0.2, 0);
@@ -2223,8 +3198,59 @@
     }
   };
 
+  // ==================== STORY CAREER TUTORIAL LAUNCHER ====================
+  window.startTutorialScene = function (fighterId) {
+    var HX = window.__SB_HX__;
+    if (!HX) return;
+    if (!installed) installMod();
+    var Engine    = HX["com.stencyl.Engine"];
+    var Script    = HX["com.stencyl.behavior.Script"];
+    var GameModel = HX["com.stencyl.models.GameModel"];
+    if (!Engine || !Script) return;
+
+    var ga = Engine.engine;
+    var rawP1 = Number(fighterId) || 1;
+    state.tutorialFromStory = true;
+    window.__STORY_FIGHT_ACTIVE__ = null;
+    ga.gameAttributes.h.Exhibition = false;
+    ga.gameAttributes.h["2player"] = false;
+    ga.gameAttributes.h.CustomP1Id = (rawP1 >= 100) ? rawP1 : 0;
+    ga.gameAttributes.h.CustomP2Id = 0;
+    ga.gameAttributes.h.Player1Character = (rawP1 >= 100) ? 1 : rawP1;
+    ga.gameAttributes.h.SelectedVenue = "streetbeefs";
+    ga.gameAttributes.h.P1HP = 75;
+    ga.gameAttributes.h.P2HP = 75;
+    ga.gameAttributes.h.P1MaxHP = 75;
+    ga.gameAttributes.h.P2MaxHP = 75;
+    ga.gameAttributes.h.P1out = false;
+    ga.gameAttributes.h.p2out = false;
+    ga.gameAttributes.h.fightOver = false;
+    ga.gameAttributes.h.RoundOver = false;
+
+    state.p1Kick = null;
+    state.p2Kick = null;
+    state.p1BufferedKick = null;
+    state.callouts = [];
+
+    if (typeof window.focusGameCanvas === "function") {
+      window.focusGameCanvas();
+    }
+    try { Script.playSound(Script.getSound(214)); } catch (e) {}
+
+    try {
+      var gm = (GameModel && GameModel.get) ? GameModel.get() : null;
+      var tutScene = (gm && gm.scenes && gm.scenes.h) ? gm.scenes.h[8] : null;
+      if (tutScene) {
+        Script.switchScene(tutScene.getID(), Script.createFadeOut(0.2, 0), Script.createFadeIn(0.2, 0));
+      }
+    } catch (e) {
+      console.error("Error switching to tutorial scene:", e);
+    }
+  };
+
   // Expose mobile kick trigger
   window.performMobileKick = function (kind) {
+    var HX = window.__SB_HX__;
     var Script = HX ? HX["com.stencyl.behavior.Script"] : null;
     var Engine = HX ? HX["com.stencyl.Engine"] : null;
     if (!Script || !Engine) return;
@@ -2235,13 +3261,15 @@
   window.syncMobileKickControls = function (force) {
     var el = document.getElementById("mobile-kick-container");
     if (!el) return;
+    var HX = window.__SB_HX__;
     var Script = HX ? HX["com.stencyl.behavior.Script"] : null;
     var Engine = HX ? HX["com.stencyl.Engine"] : null;
     var ga = Engine ? Engine.engine : null;
 
     var isFight = !!(Script && isFightScene(Script));
-    var fightOver = !!(ga && ga.getGameAttribute("fightOver"));
-    var modalOpen = !!(window.__FIGHT_NOW_OPEN__ || window.__CHAMP_VENUE_OPEN__);
+    var fightOver = !!(ga && (ga.getGameAttribute("fightOver") || ga.getGameAttribute("RoundOver") || ga.getGameAttribute("P1out") || ga.getGameAttribute("p2out") || ga.getGameAttribute("2player")));
+    var isPaused = !!(ga && typeof ga.isPaused === "function" && ga.isPaused());
+    var modalOpen = !!(window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__);
 
     var isTouch = ("ontouchstart" in window) ||
                   (navigator.maxTouchPoints > 0) ||
@@ -2249,7 +3277,7 @@
                   (ga && !!ga.getGameAttribute("RunningOnMobile")) ||
                   !!window.__SHOW_MOBILE_CONTROLS__;
 
-    var show = !modalOpen && isFight && !fightOver && (force !== undefined ? !!force : isTouch);
+    var show = !modalOpen && isFight && !fightOver && !isPaused && (force !== undefined ? !!force : isTouch);
     el.style.display = show ? "block" : "none";
   };
 

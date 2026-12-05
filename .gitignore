@@ -8,3 +8,4 @@ play.command
 build_*.py
 repack.py
 ASSETS_GUIDE.md
+mod_studio/
