@@ -1209,7 +1209,9 @@
       pushCallout("HEAD KICK!", headActor.getXCenter() - 32, headActor.getY() - 24);
 
       var hpLeft = ga.getGameAttribute("P2HP") || 0;
-      var stunChance = isClinch ? 0.06 : Math.max(0.04, 0.14 - 0.03 * Math.max(0, state.p1HighKickSpam - 1));
+      var clutchBonus = (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats)
+        ? (window.__STORY_FIGHT_ACTIVE__.p1Stats.clutchBonus || 0) : 0;
+      var stunChance = (isClinch ? 0.06 : Math.max(0.04, 0.14 - 0.03 * Math.max(0, state.p1HighKickSpam - 1))) + clutchBonus;
       if (hpLeft <= 0) {
         dropFighterP2(Script, Engine, p2Head, "high");
       } else if (Math.random() < stunChance && p2Head) {
@@ -1331,7 +1333,9 @@
 
       var p2CfgK = getFighterConfig(false, Engine);
       var p2KScale = (p2CfgK && typeof p2CfgK.power === "number" && p2CfgK.power > 0) ? p2CfgK.power : 1.0;
-      var lowDmg = Math.max(1, Math.round((isCareer ? 3 : 2) * p2KScale));
+      var guardReduce = (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats)
+        ? (window.__STORY_FIGHT_ACTIVE__.p1Stats.guardReduce || 0) : 0;
+      var lowDmg = Math.max(1, Math.round((isCareer ? 3 : 2) * p2KScale * (1 - guardReduce * 0.5)));
       ga.gameAttributes.h.P1HP = Math.max(0, (ga.getGameAttribute("P1HP") || 0) - lowDmg);
       ga.gameAttributes.h.P2Score = (ga.getGameAttribute("P2Score") || 0) + 1;
       Script.playSoundOnChannel(Script.getSound(106), 1);
@@ -1356,7 +1360,13 @@
       if (dx > 168 || dx < 26) return;
       if (p1Blocking) {
         Script.playSoundOnChannel(Script.getSound(108), 1);
-        p1.actor.setXVelocity(-14);
+        var gLvl = (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats)
+          ? (window.__STORY_FIGHT_ACTIVE__.p1Stats.guard || 1) : 1;
+        p1.actor.setXVelocity(-Math.max(4, 15 - gLvl));
+        if (gLvl >= 5) {
+          p2.actor.setXVelocity(10 + gLvl);
+          pushCallout("BLOCKED!", p1.actor.getXCenter() - 26, p1.actor.getY() - 20);
+        }
         return;
       }
 
@@ -1406,8 +1416,10 @@
 
     var gain = Number(refBeh._GetUpChance);
     if (!gain || gain < 5) gain = 12;
+    var heartLvl = 1;
     if (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats) {
-      gain += Math.floor((window.__STORY_FIGHT_ACTIVE__.p1Stats.chin || 1) / 3);
+      heartLvl = window.__STORY_FIGHT_ACTIVE__.p1Stats.heart || 1;
+      gain += Math.floor((window.__STORY_FIGHT_ACTIVE__.p1Stats.chin || 1) / 4) + Math.floor(heartLvl * 0.75);
     }
     if (typeof refBeh._GetUpBar !== "number" || isNaN(refBeh._GetUpBar)) refBeh._GetUpBar = 0;
 
@@ -1419,8 +1431,9 @@
     if (!refBeh._UP && refBeh._GetUpBar >= 200) {
       refBeh._UP = true;
       var curHp = Number(ga.getGameAttribute("P1HP") || 0);
+      var wakeHeal = 14 + Math.min(18, (heartLvl - 1) * 2);
       if (curHp <= 12) {
-        ga.gameAttributes.h.P1HP = curHp + 14;
+        ga.gameAttributes.h.P1HP = curHp + wakeHeal;
       }
       try { Script.stopSoundOnChannel(15); } catch (e) {}
       var fadeOut = Script.createFadeOut(0.2, 0);
@@ -2509,6 +2522,9 @@
               method: isKo ? "KO" : "DECISION",
               round: Number(ga.getGameAttribute("Round") || 1),
               kickFinish: isKo && !!state.lastKoWasKick,
+              koKickKind: (isKo && state.lastKoWasKick) ? state.lastDropKind : null,
+              p1Knockdowns: Number(ga.getGameAttribute("P1TotalKnockedDown") || 0),
+              p2Knockdowns: Number(ga.getGameAttribute("P2TotalKnockedDown") || 0),
               p1Score: Number(this._P1FinalScore || 0),
               p2Score: Number(this._P2FinalScore || 0)
             };

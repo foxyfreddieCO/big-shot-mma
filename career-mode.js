@@ -1,7 +1,8 @@
 /*
- * BIG SHOT MMA - REVAMPED STORY CAREER MODE ("ROAD TO THE GOLD")
- * 100% Native Game Bitmap Font UI, Dynamic Fighter Names (live from Studio edits),
- * 5-Act Story Campaign, Branching Press Conferences, Training Camp, 12 Trophies & Auto-Save.
+ * BIG SHOT MMA — EXPANDED STORY CAREER MODE ("ROAD TO THE GOLD")
+ * 6-Act 18-Bout Variable Story Campaign, Fight Week Twists, Persona System (Showman vs Respect),
+ * 8 Trainable Camp Stats with Rebalanced Economy, Post-Game Champion Sandbox (Pick ANY Opponent,
+ * ANY Venue, 4 Modes incl. 3-Fight Ironman Gauntlet), 37 Achievements & 100% Native Bitmap Font UI.
  */
 (function () {
   "use strict";
@@ -10,40 +11,82 @@
 
   var ACTS = [
     { id: 1, title: "ACT I: THE BACKYARD",     venue: "streetbeefs", badge: "YARD SCRAPPER", color: "#22c55e" },
-    { id: 2, title: "ACT II: VEGAS CONTENDER", venue: "vegas",       badge: "CONTENDER",     color: "#a855f7" },
-    { id: 3, title: "ACT III: OCTAGON RISING", venue: "ufc",         badge: "TOP 15 UFC",    color: "#ff1e42" },
-    { id: 4, title: "ACT IV: WORLD TITLE",     venue: "tokyo",       badge: "#1 CONTENDER",  color: "#38bdf8" },
-    { id: 5, title: "ACT V: FREEDOM 250 GOAT", venue: "whitehouse",  badge: "UNDISPUTED",    color: "#f5b82e" }
+    { id: 2, title: "ACT II: REGIONAL CIRCUIT", venue: "vegas",       badge: "PROSPECT",      color: "#a855f7" },
+    { id: 3, title: "ACT III: OCTAGON RISING",  venue: "ufc",         badge: "TOP 15 UFC",    color: "#ff1e42" },
+    { id: 4, title: "ACT IV: WORLD TOUR",       venue: "tokyo",       badge: "TOP 5 WORLD",   color: "#38bdf8" },
+    { id: 5, title: "ACT V: WORLD CHAMPION",    venue: "whitehouse",  badge: "WORLD CHAMP",   color: "#f5b82e" },
+    { id: 6, title: "ACT VI: IMMORTAL LEGACY",  venue: "whitehouse",  badge: "MMA GOAT",      color: "#ff8c00" }
   ];
 
   var SPONSORS = [
-    { minHype: 0,   name: "BACKYARD TAPE CO",   payout: 500 },
-    { minHype: 30,  name: "YARD ENERGY DRINK",  payout: 2000 },
-    { minHype: 75,  name: "VEGAS FIGHT GEAR",   payout: 6000 },
-    { minHype: 130, name: "OCTAGON PRIME",      payout: 15000 },
-    { minHype: 210, name: "FREEDOM 250 GOLD",   payout: 35000 }
+    { minHype: 0,   name: "BACKYARD TAPE CO",   payout: 450 },
+    { minHype: 35,  name: "YARD ENERGY DRINK",  payout: 1600 },
+    { minHype: 85,  name: "VEGAS FIGHT GEAR",   payout: 4800 },
+    { minHype: 150, name: "OCTAGON PRIME",      payout: 12000 },
+    { minHype: 240, name: "TOKYO COMBAT LABS",  payout: 24000 },
+    { minHype: 360, name: "FREEDOM 250 GOLD",   payout: 45000 }
   ];
 
-  // Dynamic placeholders ({OPP_16}, {OPP_17}, {OPP_27}, {OPP_30}) resolve live from edited fighter names!
+  // 37 Total Achievements (12 Core + 10 New Story-Driven + 15 New Combat/Skill Non-Story!)
   var TROPHIES = [
-    { id: "first_win",      name: "FIRST BLOOD",       desc: "WIN YOUR FIRST CAREER FIGHT" },
-    { id: "first_ko",       name: "LIGHTS OUT",        desc: "SCORE A KNOCKOUT VICTORY" },
-    { id: "kick_ko",        name: "VIRAL HEAD KICK",   desc: "FINISH AN OPPONENT WITH A KICK" },
-    { id: "r1_finish",      name: "ROUND 1 ROCKET",    desc: "WIN A FIGHT IN ROUND 1" },
-    { id: "backyard_champ", name: "BACKYARD KING",     desc: "WIN THE STREETBEEFS BACKYARD BELT" },
-    { id: "ufc_contract",   name: "CONTRACT SIGNED",   desc: "WIN THE VEGAS CONTENDER FINALE" },
-    { id: "rival_crushed",  name: "GRUDGE SETTLED",    desc: "DEFEAT RIVAL {OPP_16}" },
-    { id: "tokyo_legend",   name: "TOKYO HEADLINER",   desc: "DEFEAT {OPP_27} IN TOKYO DOME" },
-    { id: "world_champ",    name: "UNDISPUTED CHAMP",  desc: "DETHRONE {OPP_17} FOR THE BELT" },
-    { id: "freedom_250",    name: "FREEDOM 250 HERO",  desc: "DEFEND THE BELT AT THE WHITE HOUSE" },
-    { id: "goat_legacy",    name: "THE MMA GOAT",      desc: "DEFEAT LEGEND {OPP_30}" },
-    { id: "streak_5",       name: "UNSTOPPABLE",       desc: "REACH A 5-FIGHT WIN STREAK" }
+    // --- Core & Story-Driven (18) ---
+    { id: "first_win",      cat: "story",  name: "FIRST BLOOD",       desc: "WIN YOUR FIRST CAREER FIGHT" },
+    { id: "backyard_champ", cat: "story",  name: "BACKYARD KING",     desc: "WIN THE STREETBEEFS BACKYARD BELT" },
+    { id: "regional_king",  cat: "story",  name: "REGIONAL TERROR",   desc: "CLEAR THE ACT II REGIONAL CIRCUIT" },
+    { id: "ufc_contract",   cat: "story",  name: "CONTRACT SIGNED",   desc: "WIN THE VEGAS CONTENDER FINALE" },
+    { id: "top_10_ranked",  cat: "story",  name: "TOP 10 CONTENDER",  desc: "BREAK INTO THE UFC TOP 10" },
+    { id: "rival_crushed",  cat: "story",  name: "GRUDGE SETTLED",    desc: "DEFEAT RIVAL {OPP_16}" },
+    { id: "tokyo_legend",   cat: "story",  name: "TOKYO HEADLINER",   desc: "DEFEAT {OPP_27} IN TOKYO DOME" },
+    { id: "world_tour",     cat: "story",  name: "GLOBAL ICON",       desc: "WIN CAREER BOUTS IN ALL 5 VENUES" },
+    { id: "world_champ",    cat: "story",  name: "UNDISPUTED CHAMP",  desc: "DETHRONE {OPP_17} FOR THE BELT" },
+    { id: "double_belt",    cat: "story",  name: "DEFENDED THE CROWN",desc: "WIN YOUR FIRST WORLD TITLE DEFENSE" },
+    { id: "freedom_250",    cat: "story",  name: "FREEDOM 250 HERO",  desc: "WIN AT THE WHITE HOUSE FREEDOM 250" },
+    { id: "superfight_win", cat: "story",  name: "SUPERFIGHT KING",   desc: "WIN THE CROSS-DIVISION SUPERFIGHT" },
+    { id: "goat_legacy",    cat: "story",  name: "THE MMA GOAT",      desc: "DEFEAT LEGEND {OPP_30}" },
+    { id: "story_complete", cat: "story",  name: "HALL OF FAMER",     desc: "COMPLETE ALL 18 STORY CAREER BOUTS" },
+    { id: "short_notice",   cat: "story",  name: "ANYONE ANYTIME",    desc: "ACCEPT AND WIN A SHORT-NOTICE BOUT" },
+    { id: "showman_star",   cat: "story",  name: "PPV SUPERSTAR",     desc: "REACH +45 SHOWMAN PERSONA RATING" },
+    { id: "martial_master", cat: "story",  name: "TRUE MARTIAL ARTIST",desc: "REACH +45 RESPECT PERSONA RATING" },
+    { id: "gauntlet_champ", cat: "story",  name: "GAUNTLET SURVIVOR", desc: "WIN A 3-FIGHT IRONMAN GAUNTLET" },
+
+    // --- Combat, Skill & Progression Non-Story (19) ---
+    { id: "first_ko",       cat: "combat", name: "LIGHTS OUT",        desc: "SCORE YOUR FIRST KNOCKOUT VICTORY" },
+    { id: "kick_ko",        cat: "combat", name: "VIRAL KICK KO",     desc: "FINISH AN OPPONENT WITH ANY KICK" },
+    { id: "head_kick_ko",   cat: "combat", name: "HEAD KICK SNIPER",  desc: "KNOCK AN OPPONENT OUT WITH A HEAD KICK" },
+    { id: "leg_kick_ko",    cat: "combat", name: "TIMBER!",           desc: "FINISH AN OPPONENT WITH A LOW LEG KICK" },
+    { id: "r1_finish",      cat: "combat", name: "ROUND 1 ROCKET",    desc: "WIN A CAREER FIGHT IN ROUND 1" },
+    { id: "r1_demon",       cat: "combat", name: "BLITZKRIEG",        desc: "SCORE 5 ROUND 1 VICTORIES" },
+    { id: "flawless_win",   cat: "combat", name: "UNTOUCHABLE",       desc: "WIN A FIGHT WITHOUT BEING DROPPED" },
+    { id: "comeback_king",  cat: "combat", name: "PHOENIX RISING",    desc: "GET KNOCKED DOWN AND COME BACK TO WIN" },
+    { id: "decision_master",cat: "combat", name: "JUDGES FAVORITE",   desc: "WIN 3 FIGHTS BY JUDGES DECISION" },
+    { id: "ko_artist_5",    cat: "combat", name: "HEAVY HANDS",       desc: "RECORD 5 CAREER KNOCKOUTS" },
+    { id: "ko_artist_15",   cat: "combat", name: "HIGHLIGHT REEL",    desc: "RECORD 15 CAREER KNOCKOUTS" },
+    { id: "streak_5",       cat: "combat", name: "UNSTOPPABLE",       desc: "REACH A 5-FIGHT WIN STREAK" },
+    { id: "streak_10",      cat: "combat", name: "DYNASTY",           desc: "REACH A 10-FIGHT WIN STREAK" },
+    { id: "millionaire",    cat: "combat", name: "FIGHT MILLIONAIRE", desc: "EARN $1,000,000 TOTAL CAREER PURSES" },
+    { id: "max_one_stat",   cat: "combat", name: "SPECIALIST",        desc: "TRAIN ANY SINGLE STAT TO LV 10" },
+    { id: "max_four_stats", cat: "combat", name: "ELITE ATHLETE",     desc: "TRAIN 4 DIFFERENT STATS TO LV 10" },
+    { id: "max_all_stats",  cat: "combat", name: "PERFECT FIGHTER",   desc: "MAX ALL 8 TRAINING STATS TO LV 10" },
+    { id: "defenses_3",     cat: "combat", name: "REIGNING KING",     desc: "RECORD 3 POST-GAME TITLE DEFENSES" },
+    { id: "defenses_10",    cat: "combat", name: "ETERNAL CHAMPION",  desc: "RECORD 10 POST-GAME TITLE DEFENSES" }
   ];
 
   var BACKGROUNDS = [
-    { id: "brawler",   name: "BACKYARD BRAWLER",  desc: "+2 POWER   +1 HP",   stats: { power: 3, kick: 1, chin: 1, hp: 2 } },
-    { id: "kickboxer", name: "MUAY THAI STRIKER", desc: "+2 KICKS   +1 PWR",  stats: { power: 2, kick: 3, chin: 1, hp: 1 } },
-    { id: "ironchin",  name: "IRON CHIN VET",     desc: "+2 CHIN    +1 HP",   stats: { power: 1, kick: 1, chin: 3, hp: 2 } }
+    { id: "brawler",   name: "BACKYARD BRAWLER",  desc: "+2 PWR  +1 HP  +1 CLUTCH", stats: { power: 3, kick: 1, speed: 1, chin: 1, hp: 2, heart: 1, guard: 1, clutch: 2 } },
+    { id: "kickboxer", name: "MUAY THAI STRIKER", desc: "+2 KCK  +2 SPD  +1 PWR",   stats: { power: 2, kick: 3, speed: 3, chin: 1, hp: 1, heart: 1, guard: 1, clutch: 1 } },
+    { id: "ironchin",  name: "IRON CHIN VET",     desc: "+2 CHN  +2 GRD  +2 HRT",   stats: { power: 1, kick: 1, speed: 1, chin: 3, hp: 2, heart: 3, guard: 3, clutch: 1 } }
+  ];
+
+  // 8 Trainable Stats (Harder, steeper upgrade curve!)
+  var DRILLS = [
+    { key: "power",  name: "HEAVY BAG POWER",   desc: "BOOSTS CROSS & UPPERCUT DAMAGE",         icon: "PWR", color: "#ff1e42" },
+    { key: "kick",   name: "MUAY THAI KICKS",   desc: "BOOSTS HIGH & LOW KICK DAMAGE",          icon: "KCK", color: "#f5b82e" },
+    { key: "speed",  name: "KICK TEMPO & SPD",  desc: "CUTS KICK COOLDOWN FOR FASTER COMBOS",   icon: "SPD", color: "#00fefd" },
+    { key: "chin",   name: "IRON CHIN DRILLS",  desc: "HIGHER STUN RESISTANCE TO BIG SHOTS",    icon: "CHN", color: "#38bdf8" },
+    { key: "hp",     name: "CARDIO & HEALTH",   desc: "INCREASES STARTING MAX HEALTH (+6/LV)",  icon: "HP+", color: "#22c55e" },
+    { key: "heart",  name: "RECOVERY & HEART",  desc: "FASTER KNOCKDOWN GET-UPS & WAKE-UP HP",  icon: "HRT", color: "#fb7185" },
+    { key: "guard",  name: "DEFENSIVE GUARD",   desc: "LESS LEG CHIP & STRONGER BLOCK RECOIL",  icon: "GRD", color: "#a855f7" },
+    { key: "clutch", name: "KO INSTINCT",       desc: "HIGHER ROCK/STUN CHANCE ON CLEAN KICKS", icon: "CLT", color: "#fb923c" }
   ];
 
   // Dynamic opponent name resolution — reads live from window.__P2_ROSTER__ (which merges Studio edits!)
@@ -57,30 +100,33 @@
     26: "HOWARD MASON", 27: "AKIRA HARADA", 28: "ANGEL SOTTO", 29: "JERMAIN CARLO", 30: "EARNIE YOUNG"
   };
 
-  // Canonical P2 -> P1 character identity map so you NEVER fight a clone of yourself in Story Career!
   var P2_TO_P1_ID = {
     3: 3, 4: 4, 5: 5, 6: 6, 9: 7, 11: 2, 13: 8, 14: 9, 15: 10, 16: 11,
     17: 12, 18: 13, 19: 1, 20: 15, 23: 14, 24: 17, 27: 18, 28: 20, 29: 19, 30: 21
   };
 
-  // Curated backup opponents per story slot if the player IS that fighter (never duplicates another story bout)
   var BACKUP_OPPS_BY_ID = {
-    1:  [2, 4, 5],
-    3:  [4, 2, 5],
-    6:  [5, 8, 10],
-    7:  [8, 10, 12],
-    9:  [10, 12, 14],
-    11: [15, 14, 20],
-    13: [14, 15, 20],
-    16: [15, 20, 21],
-    27: [21, 22, 23],
-    17: [24, 18, 28],
-    29: [28, 24, 26],
-    30: [28, 24, 18]
+    1:  [2, 4, 5], 2: [1, 4, 5], 3: [4, 2, 5], 4: [5, 2, 1], 5: [8, 4, 2],
+    6:  [5, 8, 10], 7: [8, 10, 12], 8: [10, 12, 7], 9: [10, 12, 14], 10: [12, 14, 8],
+    11: [15, 14, 20], 12: [14, 15, 10], 13: [14, 15, 20], 14: [15, 20, 12], 15: [20, 14, 21],
+    16: [15, 20, 21], 17: [24, 18, 28], 18: [21, 22, 24], 19: [20, 21, 22], 20: [21, 22, 15],
+    21: [22, 23, 18], 22: [23, 21, 26], 23: [26, 22, 21], 24: [26, 28, 18], 26: [24, 28, 23],
+    27: [21, 22, 23], 28: [24, 26, 18], 29: [28, 24, 26], 30: [28, 24, 18]
   };
 
   function normName(s) {
     return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  function getOpponentName(oppId) {
+    var id = Number(oppId);
+    var roster = window.__P2_ROSTER__ || [];
+    for (var i = 0; i < roster.length; i++) {
+      if (Number(roster[i].id) === id && roster[i].name) {
+        return String(roster[i].name).toUpperCase();
+      }
+    }
+    return FALLBACK_P2_NAMES[id] || ("FIGHTER " + id);
   }
 
   function isSameFighter(p1Id, p2Id, save) {
@@ -94,7 +140,6 @@
         return true;
       }
     }
-    // Also prevent matching by identical fighter name (e.g., if user typed "MIKE TYSON" on another sprite or custom fighter!)
     if (save && save.fighterName) {
       var oppNorm = normName(getOpponentName(b));
       if (oppNorm && oppNorm === normName(save.fighterName)) return true;
@@ -116,17 +161,6 @@
     return id === 1 ? 2 : 1;
   }
 
-  function getOpponentName(oppId) {
-    var id = Number(oppId);
-    var roster = window.__P2_ROSTER__ || [];
-    for (var i = 0; i < roster.length; i++) {
-      if (Number(roster[i].id) === id && roster[i].name) {
-        return String(roster[i].name).toUpperCase();
-      }
-    }
-    return FALLBACK_P2_NAMES[id] || ("FIGHTER " + id);
-  }
-
   function resolveDynamicText(str, boutOppId, save) {
     if (!str) return "";
     return String(str)
@@ -134,198 +168,357 @@
       .replace(/\{OPP_(\d+)\}/g, function (_, idStr) { return getOpponentName(resolveOpponentForSave(Number(idStr), save)); });
   }
 
+  // Deterministic seeded pick so each career run gets a unique cast of variable mid-card opponents!
+  function seededPick(seed, slotIdx, pool, save) {
+    var filtered = [];
+    for (var i = 0; i < pool.length; i++) {
+      if (!isSameFighter(save ? save.fighterId : 0, pool[i], save)) filtered.push(pool[i]);
+    }
+    if (!filtered.length) return resolveOpponentForSave(pool[0] || 1, save);
+    var hash = Math.abs((Number(seed || 1) * 2654435761 + slotIdx * 40503) | 0);
+    return filtered[hash % filtered.length];
+  }
+
+  // ==================== 6-ACT, 18-BOUT VARIABLE STORY CAMPAIGN ====================
+  // Bouts with `oppPool` dynamically vary per career run so no two runs feel identical!
   var STORY_BOUTS = [
+    // --- ACT I: THE BACKYARD (3 Bouts) ---
     {
       idx: 0, act: 1, title: "BACKYARD CALLOUT", venue: "streetbeefs",
-      oppId: 1, diff: 1, oppHp: 70, purse: 1500, isTitle: false,
+      oppId: 1, oppPool: [1, 2, 4], diff: 1, oppHp: 72, purse: 1400, isTitle: false,
       preScene: {
         bg: "story_gym", speaker: "TERRY EARNS (COACH)", speakerRole: "coach",
         text: "KID, YOU GOT REAL FIRE IN THOSE HANDS. {OPP} HAS BEEN RUNNING HIS MOUTH IN THE BACKYARD ALL WEEK. DROP HIM TODAY AND I WILL PUT YOU IN MY CORNER.",
         choices: [
-          { label: "CALL HIM OUT (+15 HYPE, +$800)", effect: { hype: 15, bonusCash: 800 } },
-          { label: "STAY FOCUSED (+12% POWER)", effect: { tempPower: 0.12 } }
+          { label: "CALL HIM OUT (+12 SHOWMAN, +$700)", effect: { hype: 14, bonusCash: 700, showman: 12 } },
+          { label: "STAY DISCIPLINED (+12 RESPECT, +10% PWR)", effect: { tempPower: 0.10, respect: 12 } }
         ]
       },
       winScene: {
         bg: "story_gym", speaker: "TERRY EARNS (COACH)",
-        text: "BOOM! THAT CLIP IS ALREADY BLOWING UP ONLINE! WELCOME TO THE CAMP, KID. HIT THE BAGS, UPGRADE YOUR SKILLS, AND GET READY FOR {OPP_3}."
+        text: "BOOM! THAT CLIP IS ALREADY BLOWING UP ONLINE! WELCOME TO THE CAMP. REMEMBER: ONLY 1 FREE CAMP SESSION PER FIGHT NOW - BUILD YOUR STYLE SMART!"
       }
     },
     {
       idx: 1, act: 1, title: "DIRT AND BLOOD", venue: "streetbeefs",
-      oppId: 3, diff: 1, oppHp: 76, purse: 2500, isTitle: false,
+      oppId: 3, oppPool: [3, 5, 8], diff: 1, oppHp: 78, purse: 2200, isTitle: false,
       preScene: {
         bg: "story_gym", speaker: "{OPP}", speakerRole: "opp",
         text: "ONE LUCKY SCRAP AND YOU THINK YOU OWN THE YARD? I AM GOING TO FOLD YOU LIKE A LAWN CHAIR IN FRONT OF EVERY CAMERA HERE!",
         choices: [
-          { label: "PROMISE A KO (+$2,000 BOUNTY)", effect: { koBounty: 2000, hype: 12 } },
-          { label: "DRILL LEG KICKS (+15% KICKS)", effect: { tempKick: 0.15 } }
+          { label: "GUARANTEE A KO (+12 SHOWMAN, +$1.8K KO)", effect: { koBounty: 1800, hype: 12, showman: 12 } },
+          { label: "DRILL LEG KICKS (+12 RESPECT, +15% KCK)", effect: { tempKick: 0.15, respect: 12 } }
         ]
       },
       winScene: {
         bg: "story_gym", speaker: "TERRY EARNS (COACH)",
-        text: "{OPP} NEVER SAW THOSE KICKS COMING! ONE MORE FIGHT AND THE STREETBEEFS BACKYARD BELT IS YOURS. {OPP_6} IS WATCHING."
+        text: "{OPP} NEVER SAW THAT COMING! ONE MORE FIGHT AND THE STREETBEEFS BACKYARD BELT IS YOURS. {OPP_6} IS WATCHING FROM THE FENCE."
       }
     },
     {
       idx: 2, act: 1, title: "BACKYARD BELT MAIN EVENT", venue: "streetbeefs",
-      oppId: 6, diff: 2, oppHp: 84, purse: 5000, isTitle: true, trophy: "backyard_champ",
+      oppId: 6, diff: 2, oppHp: 84, purse: 4200, isTitle: true, trophy: "backyard_champ",
       preScene: {
         bg: "story_press", speaker: "{OPP}", speakerRole: "opp",
         text: "TEN STRAIGHT KNOCKOUTS IN THIS BACKYARD. NOBODY TAKES MY BELT. STEP IN THE CAGE AND FIND OUT WHY THEY CALL ME THE YARD KING!",
         choices: [
-          { label: "HOLD UP THE BELT (+25 HYPE, +$2.5K)", effect: { hype: 25, bonusCash: 2500 } },
-          { label: "ICE-COLD STARE (+12 HP, +2 CHIN)", effect: { tempHp: 12, tempChin: 2 } }
+          { label: "GRAB THE BELT (+15 SHOWMAN, +$2K)", effect: { hype: 22, bonusCash: 2000, showman: 15 } },
+          { label: "ICE-COLD STARE (+15 RESPECT, +12 HP)", effect: { tempHp: 12, tempChin: 2, respect: 15 } }
         ]
       },
       winScene: {
         bg: "story_belt", speaker: "TERRY EARNS (COACH)",
-        text: "NEW STREETBEEFS BACKYARD CHAMPION!! 10 MILLION VIEWS OVERNIGHT! MY PHONE IS RINGING OFF THE HOOK - VEGAS WANTS YOU FOR THE CONTENDER SERIES!"
+        text: "NEW STREETBEEFS BACKYARD CHAMPION!! 10 MILLION VIEWS OVERNIGHT! REGIONAL PROMOTERS AND VEGAS SCOUTS ARE BLOWING UP MY PHONE!"
       }
     },
+
+    // --- ACT II: REGIONAL CIRCUIT (3 Bouts) ---
     {
-      idx: 3, act: 2, title: "SIN CITY SHOWCASE", venue: "vegas",
-      oppId: 7, diff: 2, oppHp: 86, purse: 8500, isTitle: false,
+      idx: 3, act: 2, title: "PRO CIRCUIT DEBUT", venue: "streetbeefs",
+      oppId: 7, oppPool: [7, 10, 12], diff: 2, oppHp: 88, purse: 6500, isTitle: false,
       preScene: {
-        bg: "story_press", speaker: "VEGAS MATCHMAKER", speakerRole: "coach",
-        text: "WELCOME TO LAS VEGAS! ROOFTOP LIGHTS, LIVE STREAM, BIG MONEY. {OPP} IS FAST AND HUNGRY. PUT ON A SHOW AND EARN YOUR SPOT!",
+        bg: "story_locker", speaker: "TERRY EARNS (COACH)", speakerRole: "coach",
+        text: "NO MORE AMATEUR SCRAPS. {OPP} IS A LICENSED PRO WHO WANTS TO DERAIL YOUR HYPE TRAIN BEFORE YOU EVER SEE VEGAS!",
         choices: [
-          { label: "STEAL THE MIC (+20 HYPE, +$3K)", effect: { hype: 20, bonusCash: 3000 } },
-          { label: "STUDY HIS TAPE (+15% POWER)", effect: { tempPower: 0.15 } }
+          { label: "PROMISE FIREWORKS (+12 SHOWMAN, +$3K KO)", effect: { koBounty: 3000, hype: 15, showman: 12 } },
+          { label: "STUDY HIS FOOTWORK (+12 RESPECT, +12% PWR)", effect: { tempPower: 0.12, respect: 12 } }
         ]
       },
       winScene: {
         bg: "story_locker", speaker: "TERRY EARNS (COACH)",
-        text: "THE WHOLE ROOFTOP WENT CRAZY! SPONSORS ARE LINING UP AT THE DOOR. KEEP THIS STREAK ALIVE AND WE ARE HEADING STRAIGHT TO THE BIG SHOW."
+        text: "CLEAN PRO WIN! PACK YOUR BAGS KID - WE ARE FLYING OUT TO LAS VEGAS FOR THE ROOFTOP CONTENDER SERIES!"
       }
     },
     {
-      idx: 4, act: 2, title: "ROOFTOP FIREWORKS", venue: "vegas",
-      oppId: 9, diff: 2, oppHp: 90, purse: 12000, isTitle: false,
+      idx: 4, act: 2, title: "SIN CITY ROOFTOP WAR", venue: "vegas",
+      oppId: 9, oppPool: [9, 14, 20], diff: 2, oppHp: 92, purse: 9500, isTitle: false,
       preScene: {
-        bg: "story_locker", speaker: "TERRY EARNS (COACH)", speakerRole: "coach",
-        text: "{OPP} HITS LIKE A TRUCK. KEEP YOUR GUARD TIGHT WHEN ROCKED, CHOP HIS LEAD LEG, AND SET UP THE HEAD KICK WHEN HIS HANDS DROP.",
+        bg: "story_press", speaker: "VEGAS MATCHMAKER", speakerRole: "coach",
+        text: "WELCOME TO LAS VEGAS! NEON SKYLINE, LIVE STREAM, BIG STAKES. {OPP} HITS LIKE A FREIGHT TRAIN. SHOW THE WORLD YOU ARE READY!",
         choices: [
-          { label: "GUARANTEE A KO (+$5K BOUNTY)", effect: { koBounty: 5000, hype: 18 } },
-          { label: "IRON GUARD DRILL (+15 HP, +2 CHIN)", effect: { tempHp: 15, tempChin: 2 } }
+          { label: "STEAL THE MIC (+15 SHOWMAN, +$3.5K)", effect: { hype: 20, bonusCash: 3500, showman: 15 } },
+          { label: "IRON GUARD CAMP (+15 RESPECT, +14 HP)", effect: { tempHp: 14, tempChin: 2, respect: 15 } }
         ]
       },
       winScene: {
         bg: "story_press", speaker: "VEGAS MATCHMAKER",
-        text: "UNBELIEVABLE PERFORMANCE! NEXT UP IS THE CONTENDER FINALE AGAINST {OPP_11}. WIN THAT AND THE UFC CONTRACT IS YOURS!"
+        text: "THE WHOLE ROOFTOP ERUPTED! ONE LAST HURDLE: THE CONTENDER SERIES CONTRACT FINALE AGAINST {OPP_11}!"
       }
     },
     {
-      idx: 5, act: 2, title: "CONTRACT FINALE", venue: "vegas",
-      oppId: 11, diff: 2, oppHp: 94, purse: 18000, isTitle: true, trophy: "ufc_contract",
+      idx: 5, act: 2, title: "VEGAS CONTRACT FINALE", venue: "vegas",
+      oppId: 11, diff: 2, oppHp: 96, purse: 14000, isTitle: true, trophy: "ufc_contract", actTrophy: "regional_king",
       preScene: {
         bg: "story_press", speaker: "{OPP}", speakerRole: "opp",
-        text: "YOU ARE JUST AN INTERNET MEME FROM A BACKYARD FENCE. TONIGHT I TAKE THAT CONTRACT AND SEND YOU BACK TO THE DIRT!",
+        text: "YOU ARE JUST AN INTERNET MEME FROM A BACKYARD FENCE. TONIGHT I TAKE THAT UFC CONTRACT AND SEND YOU BACK TO THE DIRT!",
         choices: [
-          { label: "FIRE BACK (+30 HYPE, +$5K)", effect: { hype: 30, bonusCash: 5000 } },
-          { label: "TAP GLOVES (+15% PWR & KICKS)", effect: { tempPower: 0.15, tempKick: 0.15 } }
+          { label: "TRASH TALK BACK (+18 SHOWMAN, +$5K)", effect: { hype: 26, bonusCash: 5000, showman: 18 } },
+          { label: "TOUCH GLOVES (+18 RESPECT, +14% ALL)", effect: { tempPower: 0.14, tempKick: 0.14, respect: 18 } }
         ]
       },
       winScene: {
         bg: "story_locker", speaker: "TERRY EARNS (COACH)",
-        text: "SIGN ON THE DOTTED LINE!! YOU ARE OFFICIALLY IN THE UFC TOP 15! NO MORE BACKYARDS - NEXT TIME WE WALK OUT UNDER THE OCTAGON LIGHTS!"
+        text: "SIGN ON THE DOTTED LINE!! YOU ARE OFFICIALLY IN THE UFC! NEXT TIME WE WALK OUT UNDER TWENTY THOUSAND SCREAMING FANS!"
       }
     },
+
+    // --- ACT III: OCTAGON RISING (3 Bouts) ---
     {
-      idx: 6, act: 3, title: "OCTAGON DEBUT", venue: "ufc",
-      oppId: 13, diff: 2, oppHp: 96, purse: 28000, isTitle: false,
+      idx: 6, act: 3, title: "UFC OCTAGON DEBUT", venue: "ufc",
+      oppId: 13, oppPool: [13, 15, 22], diff: 2, oppHp: 100, purse: 22000, isTitle: false,
       preScene: {
         bg: "story_locker", speaker: "TERRY EARNS (COACH)", speakerRole: "coach",
-        text: "HEAR THAT CROWD ROARING? TWENTY THOUSAND FANS SCREAMING YOUR NAME! {OPP} IS A TECHNICAL PRO - SHOW HIM YOU BELONG AT THE TOP!",
+        text: "HEAR THAT ARENA ROARING? {OPP} IS A TECHNICAL UFC VETERAN. KEEP YOUR COMPOSURE AND MAKE A STATEMENT!",
         choices: [
-          { label: "HYPE WALKOUT (+25 HYPE, +$6K KO)", effect: { hype: 25, koBounty: 6000 } },
-          { label: "DEEP FOCUS (+15 HP, +2 CHIN)", effect: { tempHp: 15, tempChin: 2 } }
+          { label: "HYPE WALKOUT (+15 SHOWMAN, +$6K KO)", effect: { hype: 22, koBounty: 6000, showman: 15 } },
+          { label: "DEEP FOCUS (+15 RESPECT, +16 HP)", effect: { tempHp: 16, tempChin: 2, respect: 15 } }
         ]
       },
       winScene: {
         bg: "story_press", speaker: "{OPP_16}", speakerRole: "opp", speakerOppId: 16,
-        text: "WAIT A SECOND - {OPP_16} JUST GRABBED YOUR MIC! 'NICE LITTLE DEBUT, KID. STEP UP AND FIGHT A REAL CONTENDER BEFORE YOU SAY THE CHAMP'S NAME!'"
+        text: "WAIT A SECOND - {OPP_16} JUST GRABBED YOUR MIC! 'CUTE DEBUT, KID. BEAT A REAL TOP-10 KILLER BEFORE YOU SAY MY NAME!'"
       }
     },
     {
-      idx: 7, act: 3, title: "THE GRUDGE MATCH", venue: "ufc",
-      oppId: 16, diff: 3, oppHp: 100, purse: 45000, isTitle: false, trophy: "rival_crushed",
+      idx: 7, act: 3, title: "TOP 10 GATEKEEPER", venue: "ufc",
+      oppId: 21, oppPool: [21, 23, 26], diff: 3, oppHp: 104, purse: 32000, isTitle: false, trophy: "top_10_ranked",
       preScene: {
-        bg: "story_press", speaker: "{OPP}", speakerRole: "opp",
-        text: "SECURITY HAD TO PULL US APART AT WEIGH-INS! THIS OCTAGON IS MY HOUSE - AFTER TONIGHT NOBODY WILL REMEMBER YOUR NAME!",
+        bg: "story_locker", speaker: "TERRY EARNS (COACH)", speakerRole: "coach",
+        text: "{OPP} HAS STOPPED FIVE RISING PROSPECTS IN A ROW. WIN THIS AND YOU BREAK INTO THE OFFICIAL TOP 10 - AND GET YOUR HANDS ON {OPP_16}!",
         choices: [
-          { label: "SHOVE BACK (+35 HYPE, +$12K KO)", effect: { hype: 35, koBounty: 12000 } },
-          { label: "COLD COUNTER (+20% PWR & KICKS)", effect: { tempPower: 0.20, tempKick: 0.20 } }
-        ]
-      },
-      winScene: {
-        bg: "story_locker", speaker: "TERRY EARNS (COACH)",
-        text: "RIVALRY SETTLED!! {OPP} HAD NOTHING FOR YOU! THE BRASS JUST BOOKED YOU TO HEADLINE TOKYO DOME FOR THE #1 CONTENDER SPOT!"
-      }
-    },
-    {
-      idx: 8, act: 4, title: "TOKYO DOME HEADLINER", venue: "tokyo",
-      oppId: 27, diff: 3, oppHp: 104, purse: 65000, isTitle: false, trophy: "tokyo_legend",
-      preScene: {
-        bg: "story_locker", speaker: "{OPP}", speakerRole: "opp",
-        text: "FIFTY THOUSAND FANS IN TOKYO DOME. MY KICKS HAVE ENDED CHAMPIONS. SHOW ME YOUR SPIRIT, CHALLENGER!",
-        choices: [
-          { label: "BOW RESPECT (+18 HP, +20% KICK)", effect: { tempHp: 18, tempKick: 0.20, hype: 20 } },
-          { label: "FIREFIGHT (+$15K KO BOUNTY)", effect: { koBounty: 15000, hype: 30 } }
+          { label: "CALL OUT {OPP_16} (+15 SHOWMAN, +$8K)", effect: { hype: 24, bonusCash: 8000, showman: 15 } },
+          { label: "SHARPEN COUNTERS (+15 RESPECT, +15% KCK)", effect: { tempKick: 0.15, tempPower: 0.10, respect: 15 } }
         ]
       },
       winScene: {
         bg: "story_press", speaker: "TERRY EARNS (COACH)",
-        text: "STANDING OVATION IN TOKYO DOME!! YOU ARE THE OFFICIAL #1 CONTENDER IN THE WORLD! {OPP_17} JUST SIGNED FOR THE WORLD TITLE FIGHT!"
+        text: "TOP 10 IN THE WORLD!! THE MATCHMAKERS JUST MADE IT OFFICIAL: MAIN EVENT GRUDGE MATCH AGAINST {OPP_16}!"
       }
     },
     {
-      idx: 9, act: 4, title: "UNDISPUTED WORLD TITLE", venue: "ufc",
-      oppId: 17, diff: 3, oppHp: 112, purse: 120000, isTitle: true, trophy: "world_champ",
+      idx: 8, act: 3, title: "THE GRUDGE MATCH", venue: "ufc",
+      oppId: 16, diff: 3, oppHp: 108, purse: 48000, isTitle: false, trophy: "rival_crushed",
+      preScene: {
+        bg: "story_press", speaker: "{OPP}", speakerRole: "opp",
+        text: "SECURITY HAD TO PULL US APART AT WEIGH-INS! THIS OCTAGON IS MY HOUSE - AFTER TONIGHT NOBODY WILL REMEMBER YOUR NAME!",
+        choices: [
+          { label: "SHOVE AT FACE-OFF (+20 SHOWMAN, +$14K KO)", effect: { hype: 32, koBounty: 14000, showman: 20 } },
+          { label: "ICE-COLD COUNTER (+20 RESPECT, +18% ALL)", effect: { tempPower: 0.18, tempKick: 0.18, respect: 20 } }
+        ]
+      },
+      winScene: {
+        bg: "story_locker", speaker: "TERRY EARNS (COACH)",
+        text: "RIVALRY SETTLED!! {OPP} HAD NOTHING FOR YOU! YOU JUST EARNED A SPOT ON THE INTERNATIONAL WORLD TOUR!"
+      }
+    },
+
+    // --- ACT IV: WORLD TOUR (3 Bouts) ---
+    {
+      idx: 9, act: 4, title: "SIN CITY CO-MAIN EVENT", venue: "vegas",
+      oppId: 18, oppPool: [18, 24, 28], diff: 3, oppHp: 112, purse: 65000, isTitle: false,
+      preScene: {
+        bg: "story_press", speaker: "{OPP}", speakerRole: "opp",
+        text: "VEGAS PAY-PER-VIEW CO-MAIN! YOU THINK A BACKYARD KID CAN HANG WITH TOP-5 ROYALTY? LET US FIND OUT!",
+        choices: [
+          { label: "SELL THE PPV (+18 SHOWMAN, +$16K)", effect: { hype: 28, bonusCash: 16000, showman: 18 } },
+          { label: "CHAMPIONSHIP PACE (+18 RESPECT, +18 HP)", effect: { tempHp: 18, tempChin: 2, respect: 18 } }
+        ]
+      },
+      winScene: {
+        bg: "story_locker", speaker: "TERRY EARNS (COACH)",
+        text: "HUGE PPV WIN! NEXT STOP: FIFTY THOUSAND FANS IN TOKYO DOME!"
+      }
+    },
+    {
+      idx: 10, act: 4, title: "TOKYO DOME HEADLINER", venue: "tokyo",
+      oppId: 27, diff: 3, oppHp: 116, purse: 85000, isTitle: false, trophy: "tokyo_legend",
+      preScene: {
+        bg: "story_locker", speaker: "{OPP}", speakerRole: "opp",
+        text: "FIFTY THOUSAND FANS IN TOKYO DOME. MY KICKS HAVE ENDED CHAMPIONS. SHOW ME YOUR WARRIOR SPIRIT!",
+        choices: [
+          { label: "PROMISE A KO WAR (+18 SHOWMAN, +$18K KO)", effect: { koBounty: 18000, hype: 30, showman: 18 } },
+          { label: "BOW WITH RESPECT (+20 RESPECT, +20% KCK)", effect: { tempHp: 16, tempKick: 0.20, respect: 20 } }
+        ]
+      },
+      winScene: {
+        bg: "story_press", speaker: "TERRY EARNS (COACH)",
+        text: "STANDING OVATION IN TOKYO!! ONE FINAL ELIMINATOR BOUT AND WE FIGHT {OPP_17} FOR THE UNDISPUTED WORLD BELT!"
+      }
+    },
+    {
+      idx: 11, act: 4, title: "#1 CONTENDER ELIMINATOR", venue: "ufc",
+      oppId: 24, oppPool: [24, 28, 18], diff: 3, oppHp: 120, purse: 105000, isTitle: false,
+      preScene: {
+        bg: "story_press", speaker: "{OPP}", speakerRole: "opp",
+        text: "WINNER FIGHTS {OPP_17} FOR THE GOLD. LOSER GOES TO THE BACK OF THE LINE. ONLY ONE OF US WALKS OUT STANDING!",
+        choices: [
+          { label: "CALL OUT THE CHAMP (+18 SHOWMAN, +$22K KO)", effect: { hype: 30, koBounty: 22000, showman: 18 } },
+          { label: "PURE EXECUTION (+18 RESPECT, +18% PWR)", effect: { tempPower: 0.18, tempChin: 2, respect: 18 } }
+        ]
+      },
+      winScene: {
+        bg: "story_press", speaker: "TERRY EARNS (COACH)",
+        text: "OFFICIAL #1 CONTENDER!! THE CONTRACTS ARE SIGNED - NEXT FIGHT IS FOR THE UNDISPUTED WORLD CHAMPIONSHIP AGAINST {OPP_17}!"
+      }
+    },
+
+    // --- ACT V: WORLD CHAMPION ERA (3 Bouts) ---
+    {
+      idx: 12, act: 5, title: "UNDISPUTED WORLD TITLE", venue: "ufc",
+      oppId: 17, diff: 3, oppHp: 126, purse: 150000, isTitle: true, trophy: "world_champ",
       preScene: {
         bg: "story_press", speaker: "CHAMP {OPP}", speakerRole: "opp",
         text: "FROM A DIRT BACKYARD TO MY OCTAGON. IMPRESSIVE STORY - TOO BAD IT ENDS TONIGHT. AND STILL UNDISPUTED!",
         choices: [
-          { label: "POINT AT BELT (+45 HYPE, +$25K)", effect: { hype: 45, koBounty: 25000 } },
-          { label: "TITLE FOCUS (+20 HP, +20% PWR)", effect: { tempHp: 20, tempPower: 0.20, tempChin: 2 } }
+          { label: "POINT AT THE BELT (+25 SHOWMAN, +$30K KO)", effect: { hype: 40, koBounty: 30000, showman: 25 } },
+          { label: "TITLE FOCUS (+25 RESPECT, +20 HP +18% PWR)", effect: { tempHp: 20, tempPower: 0.18, tempChin: 2, respect: 25 } }
         ]
       },
       winScene: {
         bg: "story_belt", speaker: "TERRY EARNS (COACH)",
-        text: "AND NEWWWW UNDISPUTED WORLD CHAMPION!! YOU DETHRONED {OPP}!! FROM THE BACKYARD FENCE TO THE TOP OF THE WORLD! NOW THE WHITE HOUSE CALLED FOR UFC FREEDOM 250!"
+        text: "AND NEWWWW UNDISPUTED WORLD CHAMPION!! YOU DETHRONED {OPP}!! FROM THE BACKYARD FENCE TO THE TOP OF THE MMA WORLD!"
       }
     },
     {
-      idx: 10, act: 5, title: "UFC FREEDOM 250 - WHITE HOUSE", venue: "whitehouse",
-      oppId: 29, diff: 3, oppHp: 116, purse: 200000, isTitle: true, trophy: "freedom_250",
+      idx: 13, act: 5, title: "FIRST TITLE DEFENSE", venue: "tokyo",
+      oppId: 28, oppPool: [28, 18, 24], diff: 3, oppHp: 128, purse: 185000, isTitle: true, trophy: "double_belt",
+      preScene: {
+        bg: "story_locker", speaker: "TERRY EARNS (COACH)", speakerRole: "coach",
+        text: "WINNING THE BELT MAKES YOU A STAR - DEFENDING IT MAKES YOU A KING! {OPP} IS HUNGRY FOR YOUR CROWN IN TOKYO!",
+        choices: [
+          { label: "CROWN YOURSELF (+20 SHOWMAN, +$32K)", effect: { hype: 35, bonusCash: 32000, showman: 20 } },
+          { label: "DEFENSIVE MASTERY (+20 RESPECT, +22 HP)", effect: { tempHp: 22, tempChin: 3, respect: 20 } }
+        ]
+      },
+      winScene: {
+        bg: "story_belt", speaker: "TERRY EARNS (COACH)",
+        text: "AND STILL!! WAIT A SECOND - THE WHITE HOUSE JUST CALLED! THEY WANT YOU HEADLINING UFC FREEDOM 250 ON THE SOUTH LAWN!"
+      }
+    },
+    {
+      idx: 14, act: 5, title: "UFC FREEDOM 250 - WHITE HOUSE", venue: "whitehouse",
+      oppId: 29, diff: 3, oppHp: 132, purse: 230000, isTitle: true, trophy: "freedom_250",
       preScene: {
         bg: "story_press", speaker: "{OPP}", speakerRole: "opp",
         text: "THE WHOLE WORLD IS WATCHING THE WHITE HOUSE SOUTH LAWN AT SUNSET. TIME TO PASS THE CROWN TO THE UNDEFEATED PHENOM!",
         choices: [
-          { label: "DECLARE ERA (+50 HYPE, +$30K)", effect: { hype: 50, koBounty: 30000 } },
-          { label: "CHAMP CAMP (+20 HP, +20% ALL)", effect: { tempHp: 20, tempPower: 0.20, tempKick: 0.20 } }
+          { label: "DECLARE YOUR ERA (+25 SHOWMAN, +$40K KO)", effect: { hype: 45, koBounty: 40000, showman: 25 } },
+          { label: "CHAMPION CAMP (+25 RESPECT, +20% ALL)", effect: { tempHp: 20, tempPower: 0.20, tempKick: 0.20, respect: 25 } }
         ]
       },
       winScene: {
         bg: "story_belt", speaker: "TERRY EARNS (COACH)",
-        text: "HISTORIC DEFENSE AT THE WHITE HOUSE!! ONLY ONE NAME LEFT TO CEMENT GOAT STATUS: LIVING LEGEND {OPP_30} WANTS ONE LAST SUPERFIGHT!"
+        text: "HISTORIC VICTORY AT THE WHITE HOUSE!! NOW WE ENTER IMMORTAL LEGACY TERRITORY - THE BIGGEST SUPERFIGHTS IN HISTORY!"
+      }
+    },
+
+    // --- ACT VI: IMMORTAL LEGACY (3 Bouts) ---
+    {
+      idx: 15, act: 6, title: "CROSS-DIVISION SUPERFIGHT", venue: "vegas",
+      oppId: 18, oppPool: [18, 26, 20], diff: 3, oppHp: 136, purse: 280000, isTitle: true, trophy: "superfight_win",
+      preScene: {
+        bg: "story_press", speaker: "{OPP}", speakerRole: "opp",
+        text: "CHAMPION VS CHAMPION ON THE LAS VEGAS STRIP! BIGGEST PAY-PER-VIEW IN COMBAT SPORTS HISTORY!",
+        choices: [
+          { label: "BREAK PPV RECORDS (+25 SHOWMAN, +$50K)", effect: { hype: 50, bonusCash: 50000, showman: 25 } },
+          { label: "STEEL COMPOSURE (+25 RESPECT, +22% ALL)", effect: { tempPower: 0.22, tempKick: 0.22, respect: 25 } }
+        ]
+      },
+      winScene: {
+        bg: "story_belt", speaker: "TERRY EARNS (COACH)",
+        text: "TWO-DIVISION SUPERFIGHT KING!! TWO MORE WARS AND YOUR STATUE GOES OUTSIDE THE ARENA FOREVER!"
       }
     },
     {
-      idx: 11, act: 5, title: "THE GOAT SUPERFIGHT", venue: "whitehouse",
-      oppId: 30, diff: 3, oppHp: 124, purse: 350000, isTitle: true, trophy: "goat_legacy",
+      idx: 16, act: 6, title: "THE UNDEFEATED CHALLENGER", venue: "tokyo",
+      oppId: 24, oppPool: [24, 21, 22], diff: 3, oppHp: 140, purse: 330000, isTitle: true,
+      preScene: {
+        bg: "story_locker", speaker: "{OPP}", speakerRole: "opp",
+        text: "25-0 WITH 25 KNOCKOUTS! EVERYBODY ELSE FEARS YOU, CHAMP - I CAME TO TAKE YOUR THRONE!",
+        choices: [
+          { label: "PREDICT R1 KO (+25 SHOWMAN, +$55K KO)", effect: { hype: 50, koBounty: 55000, showman: 25 } },
+          { label: "VETERAN IQ (+25 RESPECT, +24 HP +3 CHIN)", effect: { tempHp: 24, tempChin: 3, respect: 25 } }
+        ]
+      },
+      winScene: {
+        bg: "story_belt", speaker: "TERRY EARNS (COACH)",
+        text: "STILL UNDISPUTED!! ONLY ONE NAME LEFT TO SEAL GREATEST OF ALL TIME STATUS: LIVING LEGEND {OPP_30} WANTS ONE FINAL WAR AT THE WHITE HOUSE!"
+      }
+    },
+    {
+      idx: 17, act: 6, title: "THE GOAT SUPERFIGHT", venue: "whitehouse",
+      oppId: 30, diff: 3, oppHp: 146, purse: 450000, isTitle: true, trophy: "goat_legacy", actTrophy: "story_complete",
       preScene: {
         bg: "story_locker", speaker: "LEGEND {OPP}", speakerRole: "opp",
         text: "I BUILT THIS SPORT. YOU RULE IT NOW. ONE LAST WAR UNDER THE SUNSET - WINNER IS THE UNDISPUTED MMA GOAT FOREVER!",
         choices: [
-          { label: "ALL-IN GLORY (+60 HYPE, +$50K)", effect: { hype: 60, koBounty: 50000 } },
-          { label: "PEAK GOAT (+25 HP, +25% ALL)", effect: { tempHp: 25, tempPower: 0.25, tempKick: 0.25 } }
+          { label: "ALL-IN GLORY (+30 SHOWMAN, +$80K KO)", effect: { hype: 65, koBounty: 80000, showman: 30 } },
+          { label: "PEAK GOAT FORM (+30 RESPECT, +25% ALL)", effect: { tempHp: 25, tempPower: 0.25, tempKick: 0.25, respect: 30 } }
         ]
       },
       winScene: {
         bg: "story_belt", speaker: "TERRY EARNS (COACH)",
-        text: "THE GREATEST OF ALL TIME!! HALL OF FAME IMMORTAL!! YOU CAN NOW DEFEND YOUR BELT IN ANY VENUE IN THE WORLD FOR ETERNAL LEGACY!"
+        text: "THE GREATEST OF ALL TIME!! HALL OF FAME IMMORTAL!! CHAMPION SANDBOX UNLOCKED - NOW YOU CAN PICK ANY OPPONENT, ANY VENUE, BOSS SUPERFIGHTS & 3-FIGHT IRONMAN GAUNTLETS!"
       }
+    }
+  ];
+
+  // Dynamic Fight Week Twist Pool (keeps every playthrough & bout fresh!)
+  var FIGHT_WEEK_TWISTS = [
+    {
+      id: "short_notice",
+      tag: "FIGHT WEEK TWIST: INJURY!",
+      text: "YOUR SCHEDULED OPPONENT PULLED A HAMSTRING! PROMOTER OFFERS A SHORT-NOTICE REPLACEMENT FOR +40% EXTRA PURSE!",
+      optA: { label: "ACCEPT SHORT-NOTICE (+40% PURSE)", kind: "short_notice" },
+      optB: { label: "WAIT FOR ORIGINAL OPPONENT" }
+    },
+    {
+      id: "sponsor_shoot",
+      tag: "FIGHT WEEK TWIST: MEDIA OFFER",
+      text: "A MAJOR BRAND WANTS YOU FOR A COMMERCIAL SHOOT THIS WEEK. TAKE THE CASH OR STAY IN THE GYM FOR EXTRA TRAINING?",
+      optA: { label: "TAKE SPONSOR CASH (+$4,500 +10 HYPE)", cash: 4500, hype: 10, showman: 8 },
+      optB: { label: "SKIP & TRAIN (+1 FREE CAMP SESSION)", freeCamp: 1, respect: 8 }
+    },
+    {
+      id: "missed_weight",
+      tag: "FIGHT WEEK TWIST: WEIGHT MISS!",
+      text: "YOUR OPPONENT MISSED WEIGHT AT WEIGH-INS! YOU COLLECT 20% OF THEIR PURSE AND THEY START DRAINED (-10 HP)!",
+      optA: { label: "TAKE FINE (+$3,500 & OPP -10 HP)", cash: 3500, oppHpDelta: -10, showman: 5 },
+      optB: { label: "FIGHT AT CATCHWEIGHT (+15 RESPECT, +15% PWR)", tempPower: 0.15, respect: 15 }
+    },
+    {
+      id: "viral_spar",
+      tag: "FIGHT WEEK TWIST: VIRAL CLIP!",
+      text: "YOUR HEAD KICK SPARRING CLIP JUST HIT 5 MILLION VIEWS! LEAN INTO THE HYPE OR LOCK DOWN THE GYM?",
+      optA: { label: "DROP A CALLOUT (+22 HYPE, +10 SHOWMAN)", hype: 22, showman: 10 },
+      optB: { label: "CLOSE CAMP (+15% KICKS & +10 HP)", tempKick: 0.15, tempHp: 10, respect: 10 }
+    },
+    {
+      id: "backstage_brawl",
+      tag: "FIGHT WEEK TWIST: BACKSTAGE HEAT!",
+      text: "TENSIONS EXPLODED AT THE HOTEL LOBBY! PROMOTER OFFERS A MASSIVE KO BOUNTY FOR SETTLING IT IN THE CAGE!",
+      optA: { label: "SIGN KO BOUNTY (+$10,000 KO BOUNTY)", koBounty: 10000, hype: 18, showman: 12 },
+      optB: { label: "STAY ICE-COLD (+14 HP & +2 CHIN)", tempHp: 14, tempChin: 2, respect: 12 }
     }
   ];
 
@@ -357,7 +550,7 @@
         if (!bov) continue;
         if (bov.title) STORY_BOUTS[bi].title = String(bov.title).toUpperCase();
         if (bov.venue) STORY_BOUTS[bi].venue = String(bov.venue);
-        if (bov.oppId) STORY_BOUTS[bi].oppId = Number(bov.oppId);
+        if (bov.oppId) { STORY_BOUTS[bi].oppId = Number(bov.oppId); STORY_BOUTS[bi].oppPool = null; }
         if (bov.diff) STORY_BOUTS[bi].diff = Math.max(1, Math.min(3, Number(bov.diff)));
         if (bov.oppHp) STORY_BOUTS[bi].oppHp = Math.max(40, Math.min(200, Number(bov.oppHp)));
         if (bov.purse !== undefined && bov.purse !== "") STORY_BOUTS[bi].purse = Math.max(0, Number(bov.purse));
@@ -369,11 +562,12 @@
     }
   })();
 
-  // ==================== SAVE STATE ====================
+  // ==================== SAVE STATE & MIGRATION ====================
   function defaultCareer(fighterId, fighterName, bgId) {
     var bg = BACKGROUNDS.find(function (b) { return b.id === bgId; }) || BACKGROUNDS[0];
     return {
-      version: 1,
+      version: 2,
+      storySeed: Math.floor(Math.random() * 999999) + 1,
       fighterId: Number(fighterId) || 1,
       fighterName: String(fighterName || "CONTENDER").toUpperCase(),
       background: bg.id,
@@ -383,31 +577,66 @@
       losses: 0,
       draws: 0,
       kos: 0,
+      decisions: 0,
+      r1Finishes: 0,
       streak: 0,
       bestStreak: 0,
-      cash: 1200,
+      cash: 800,
+      totalEarnings: 800,
       hype: 10,
-      campActionsLeft: 2,
+      showman: 0,
+      respect: 0,
+      campActionsLeft: 1,
       champVenue: "whitehouse",
+      sandboxOppId: 17,
+      sandboxMode: "defense", // defense | boss | gauntlet | bounty
+      gauntlet: null,         // { step: 0..2, opponents: [id1, id2, id3], venue }
+      venuesWon: [],
       stats: {
         power: bg.stats.power,
         kick: bg.stats.kick,
+        speed: bg.stats.speed,
         chin: bg.stats.chin,
-        hp: bg.stats.hp
+        hp: bg.stats.hp,
+        heart: bg.stats.heart,
+        guard: bg.stats.guard,
+        clutch: bg.stats.clutch
       },
       trophies: [],
       history: [],
       pendingChoice: null,
+      pendingTwist: null,
+      twistRolledFor: -1,
       preCutsceneDoneFor: -1
     };
+  }
+
+  function migrateSave(s) {
+    if (!s || typeof s !== "object" || !s.stats) return null;
+    if (!s.storySeed) s.storySeed = Math.floor(Math.random() * 999999) + 1;
+    if (s.stats.speed === undefined) s.stats.speed = 1;
+    if (s.stats.heart === undefined) s.stats.heart = 1;
+    if (s.stats.guard === undefined) s.stats.guard = 1;
+    if (s.stats.clutch === undefined) s.stats.clutch = 1;
+    if (s.decisions === undefined) s.decisions = 0;
+    if (s.r1Finishes === undefined) s.r1Finishes = 0;
+    if (s.totalEarnings === undefined) s.totalEarnings = s.cash || 0;
+    if (s.showman === undefined) s.showman = 0;
+    if (s.respect === undefined) s.respect = 0;
+    if (!Array.isArray(s.venuesWon)) s.venuesWon = [];
+    if (!s.sandboxOppId) s.sandboxOppId = resolveOpponentForSave(17, s);
+    if (!s.sandboxMode) s.sandboxMode = "defense";
+    if (s.twistRolledFor === undefined) s.twistRolledFor = -1;
+    s.version = 2;
+    return s;
   }
 
   function loadSave() {
     try {
       var raw = window.localStorage && window.localStorage.getItem(SAVE_KEY);
       if (raw) {
-        var parsed = JSON.parse(raw);
-        if (parsed && parsed.version === 1 && parsed.stats) return parsed;
+        var parsed = migrateSave(JSON.parse(raw));
+        if (parsed) return parsed;
       }
     } catch (e) {}
     return null;
@@ -433,66 +662,163 @@
     return s;
   }
 
+  // Harder, steeper upgrade cost table across Lv 1..10 (with 15% Martial Artist discount if Respect >= 25!)
+  var UPGRADE_COSTS = [0, 2000, 4500, 9500, 18000, 34000, 62000, 110000, 195000, 340000];
+  function upgradeCost(level, save) {
+    var idx = Math.max(1, Math.min(9, Number(level) || 1));
+    var base = UPGRADE_COSTS[idx] || 340000;
+    if (save && (save.respect || 0) >= 25 && (save.respect || 0) >= (save.showman || 0)) {
+      base = Math.round(base * 0.85 / 100) * 100;
+    }
+    return base;
+  }
+
+  function getPersonaLabel(save) {
+    var sh = save.showman || 0;
+    var re = save.respect || 0;
+    if (sh >= 25 && sh > re) return { name: "SHOWMAN (+25% PPV)", color: "#ff4d6d" };
+    if (re >= 25 && re >= sh) return { name: "MARTIAL ARTIST (-15% CAMP)", color: "#38bdf8" };
+    return { name: "BALANCED FIGHTER", color: "#9eb7de" };
+  }
+
+  function getEligibleOpponents(save) {
+    var roster = window.__P2_ROSTER__ || [];
+    var out = [];
+    for (var i = 0; i < roster.length; i++) {
+      if (!isSameFighter(save ? save.fighterId : 0, roster[i].id, save)) {
+        out.push({ id: Number(roster[i].id), name: String(roster[i].name).toUpperCase(), portraitUrl: roster[i].portraitUrl });
+      }
+    }
+    return out;
+  }
+
+  function ensureFightWeekTwist(save) {
+    if (save.boutIndex >= STORY_BOUTS.length || save.boutIndex === 0) return;
+    if (save.twistRolledFor === save.boutIndex) return;
+    save.twistRolledFor = save.boutIndex;
+    save.pendingTwist = null;
+    // ~65% chance of a Fight Week Twist on story bouts #2..18 for dynamic variety!
+    var roll = Math.abs((save.storySeed * 1103515245 + save.boutIndex * 12345) % 100);
+    if (roll < 65) {
+      var tw = FIGHT_WEEK_TWISTS[roll % FIGHT_WEEK_TWISTS.length];
+      save.pendingTwist = { id: tw.id, resolved: false, acceptedShortNotice: false };
+    }
+    writeSave(save);
+  }
+
   function getCurrentBout(save) {
     if (save.boutIndex < STORY_BOUTS.length) {
       var raw = STORY_BOUTS[save.boutIndex];
-      var resolvedOppId = resolveOpponentForSave(raw.oppId, save);
+      var baseOpp = (raw.oppPool && raw.oppPool.length)
+        ? seededPick(save.storySeed, raw.idx, raw.oppPool, save)
+        : resolveOpponentForSave(raw.oppId, save);
+      var resolvedOppId = baseOpp;
+      var extraPurseMult = 1.0;
+      var oppHpAdj = 0;
+      var isShortNotice = false;
+
+      if (save.pendingTwist && save.pendingTwist.resolved) {
+        if (save.pendingTwist.acceptedShortNotice) {
+          isShortNotice = true;
+          extraPurseMult = 1.40;
+          resolvedOppId = resolveOpponentForSave(save.pendingTwist.replacementOppId || ((baseOpp % 28) + 1), save);
+          oppHpAdj += 6;
+        }
+        if (save.pendingTwist.oppHpDelta) {
+          oppHpAdj += save.pendingTwist.oppHpDelta;
+        }
+      }
+
       return {
         idx: raw.idx,
         act: raw.act,
-        title: raw.title,
+        title: isShortNotice ? (raw.title + " (SHORT NOTICE)") : raw.title,
         venue: raw.venue,
         oppId: resolvedOppId,
         oppName: getOpponentName(resolvedOppId),
         diff: raw.diff,
-        oppHp: raw.oppHp,
-        purse: raw.purse,
+        oppHp: Math.max(55, raw.oppHp + oppHpAdj),
+        purse: Math.round(raw.purse * extraPurseMult),
         isTitle: raw.isTitle,
+        isShortNotice: isShortNotice,
         trophy: raw.trophy,
+        actTrophy: raw.actTrophy,
         preScene: raw.preScene,
         winScene: raw.winScene
       };
     }
-    // Endless Champion Title Defenses — excludes your own fighter & resolves live edited names + custom fighters!
-    var poolIds = [17, 29, 30, 27, 28, 24, 21, 18, 16, 15, 20];
-    var pool = [];
-    for (var pi = 0; pi < poolIds.length; pi++) {
-      if (!isSameFighter(save.fighterId, poolIds[pi], save)) {
-        pool.push({ id: poolIds[pi], name: getOpponentName(poolIds[pi]) });
-      }
+
+    // ==================== POST-GAME CHAMPION SANDBOX ("CHAMPION'S REIGN") ====================
+    var eligible = getEligibleOpponents(save);
+    var pickedId = save.sandboxOppId;
+    if (!pickedId || isSameFighter(save.fighterId, pickedId, save)) {
+      pickedId = eligible.length ? eligible[0].id : 17;
+      save.sandboxOppId = pickedId;
     }
-    var cf = window.__CUSTOM_FIGHTERS__;
-    if (cf && Array.isArray(cf.custom)) {
-      cf.custom.forEach(function (c) {
-        if (c && c.id && (c.side === "p2" || c.side === "both") && !isSameFighter(save.fighterId, c.id, save)) {
-          pool.unshift({ id: Number(c.id), name: String(c.name || "CHALLENGER").toUpperCase() });
-        }
-      });
+
+    var mode = save.sandboxMode || "defense";
+    var venue = save.champVenue || "whitehouse";
+
+    // Active 3-Fight Ironman Gauntlet overrides opponent & title for Steps 1/3, 2/3, 3/3!
+    if (save.gauntlet && Array.isArray(save.gauntlet.opponents) && save.gauntlet.opponents.length) {
+      var gStep = save.gauntlet.step || 0;
+      var gOpp = save.gauntlet.opponents[Math.min(gStep, save.gauntlet.opponents.length - 1)];
+      return {
+        idx: save.boutIndex,
+        act: 6,
+        title: "IRONMAN GAUNTLET (" + (gStep + 1) + "/3)",
+        venue: save.gauntlet.venue || venue,
+        oppId: gOpp,
+        oppName: getOpponentName(gOpp),
+        diff: 3,
+        oppHp: 132 + gStep * 10,
+        purse: gStep === 2 ? 550000 : 180000,
+        isTitle: true,
+        isEndless: true,
+        sandboxMode: "gauntlet",
+        gauntletStep: gStep,
+        preScene: null,
+        winScene: gStep === 2 ? {
+          bg: "story_belt", speaker: "TERRY EARNS (COACH)",
+          text: "THREE FIGHTS! ONE NIGHT! ZERO DOUBT! YOU JUST CONQUERED THE IRONMAN GAUNTLET AND COLLECTED THE GRAND PRIZE JACKPOT!"
+        } : null
+      };
     }
-    var pick = pool[(save.defenses || 0) % pool.length];
+
+    var modeCfg = {
+      defense:  { title: "TITLE DEFENSE #" + ((save.defenses || 0) + 1), hp: 134, purse: 240000 + (save.defenses || 0) * 18000, koBounty: 0 },
+      boss:     { title: "BOSS SUPERFIGHT (2X PURSE)",                   hp: 164, purse: 480000, koBounty: 0 },
+      bounty:   { title: "KO BOUNTY GRUDGE CALLOUT",                     hp: 142, purse: 220000, koBounty: 90000 },
+      gauntlet: { title: "IRONMAN GAUNTLET (3-FIGHT TOURNEY)",           hp: 132, purse: 180000, koBounty: 0 }
+    }[mode] || { title: "TITLE DEFENSE", hp: 134, purse: 240000, koBounty: 0 };
+
     return {
       idx: save.boutIndex,
-      act: 5,
-      title: "TITLE DEFENSE #" + ((save.defenses || 0) + 1),
-      venue: save.champVenue || "whitehouse",
-      oppId: pick.id,
-      oppName: pick.name,
+      act: 6,
+      title: modeCfg.title,
+      venue: venue,
+      oppId: pickedId,
+      oppName: getOpponentName(pickedId),
       diff: 3,
-      oppHp: Math.min(138, 114 + (save.defenses || 0) * 3),
-      purse: 250000 + (save.defenses || 0) * 25000,
+      oppHp: modeCfg.hp,
+      purse: modeCfg.purse,
+      sandboxKoBounty: modeCfg.koBounty,
       isTitle: true,
       isEndless: true,
+      sandboxMode: mode,
       preScene: {
         bg: "story_press", speaker: "{OPP}", speakerRole: "opp",
-        text: "YOU HAVE HELD THAT BELT LONG ENOUGH, CHAMP! TONIGHT THE GOLD CHANGES HANDS!",
+        text: mode === "boss"
+          ? "YOU ASKED FOR THE HARDEST FIGHT ON EARTH, CHAMP! DOUBLE PURSE, MAXIMUM DANGER - LET US GO TO WAR!"
+          : "YOU CALLED ME OUT IN YOUR OWN SANDBOX, CHAMP! TONIGHT THE GOLD CHANGES HANDS!",
         choices: [
-          { label: "CALL FINISH (+35 HYPE, +$35K)", effect: { hype: 35, koBounty: 35000 } },
-          { label: "CHAMP POISE (+20 HP, +20% ALL)", effect: { tempHp: 20, tempPower: 0.20, tempKick: 0.20 } }
+          { label: "CALL FOR A FINISH (+35 HYPE, +$40K KO)", effect: { hype: 35, koBounty: 40000, showman: 12 } },
+          { label: "CHAMPION POISE (+20 HP, +18% ALL)", effect: { tempHp: 20, tempPower: 0.18, tempKick: 0.18, respect: 12 } }
         ]
       },
       winScene: {
         bg: "story_belt", speaker: "TERRY EARNS (COACH)",
-        text: "ANOTHER DOMINANT TITLE DEFENSE OVER {OPP}! THE RECORD BOOKS ARE YOURS, CHAMP!"
+        text: "ANOTHER DOMINANT VICTORY OVER {OPP}! YOUR HALL OF FAME LEGACY KEEPS GROWING, CHAMP!"
       }
     };
   }
@@ -501,16 +827,12 @@
     return ACTS.find(function (a) { return a.id === actId; }) || ACTS[0];
   }
 
-  function upgradeCost(level) {
-    return Math.round(900 * Math.pow(1.55, Math.max(0, level - 1)) / 100) * 100;
-  }
-
   function resolveBgUrl(key) {
     var rel = "./assets/" + key + ".png";
     if (window.__OFFLINE_DATA_URIS__ && window.__OFFLINE_DATA_URIS__[rel]) {
       return window.__OFFLINE_DATA_URIS__[rel];
     }
-    return rel + "?v=18";
+    return rel + "?v=22";
   }
 
   function getPortraitForId(isP1, id) {
@@ -522,9 +844,9 @@
       }
     }
     if (!isP1 && P2_TO_P1_ID[Number(id)]) {
-      return "./assets/portraits/p1_" + P2_TO_P1_ID[Number(id)] + ".png?v=21";
+      return "./assets/portraits/p1_" + P2_TO_P1_ID[Number(id)] + ".png?v=22";
     }
-    return "./assets/portraits/" + (isP1 ? "p1_" : "p2_") + id + ".png?v=21";
+    return "./assets/portraits/" + (isP1 ? "p1_" : "p2_") + id + ".png?v=22";
   }
 
   function fmtMoney(n) {
@@ -539,7 +861,6 @@
       .replace(/"/g, "&quot;");
   }
 
-  // Build a declarative native game bitmap-font span (hydrated via window.hydratePixelTexts)
   function pxSpan(text, fontId, scale, color, maxW, align) {
     var attrs = 'class="px-txt" data-font="' + (fontId || "80") + '" data-scale="' + (scale || 0.58) + '" data-text="' + escAttr(String(text || "").toUpperCase()) + '"';
     if (color) attrs += ' data-color="' + escAttr(color) + '"';
@@ -557,6 +878,7 @@
   // ==================== DOM & UI CONTROLLER ====================
   var overlay = null;
   var activeSubTab = "fight";
+  var activeTrophyFilter = "all"; // all | unlocked | locked
   var creatorP1Idx = 0;
   var creatorBgIdx = 0;
   var currentSave = null;
@@ -576,6 +898,7 @@
     if (!currentSave) {
       renderNewCareerScreen(root);
     } else {
+      ensureFightWeekTwist(currentSave);
       renderCareerHub(root, currentSave);
     }
   }
@@ -591,8 +914,8 @@
     var bgButtonsHtml = BACKGROUNDS.map(function (b, idx) {
       var active = idx === creatorBgIdx;
       return '<button type="button" class="career-bg-opt' + (active ? ' active' : '') + '" data-bgidx="' + idx + '">' +
-        pxSpan(b.name, "80", 0.58, active ? "#ffea52" : "#ffffff") +
-        pxSpan(b.desc, "80", 0.46, active ? "#4ade80" : "#9eb7de") +
+        pxSpan(b.name, "80", 0.56, active ? "#ffea52" : "#ffffff") +
+        pxSpan(b.desc, "80", 0.44, active ? "#4ade80" : "#9eb7de") +
       '</button>';
     }).join("");
 
@@ -601,26 +924,26 @@
         '<div class="bsb-header">' +
           '<div class="bsb-title-wrap">' + pxSpan("ROAD TO THE GOLD", "140", 0.27) + '</div>' +
           '<div style="display:flex;gap:8px;">' +
-            '<button id="cr-tut-btn" class="bsb-btn blue-btn" type="button" style="min-height:34px;padding:6px 14px;">' + pxSpan("TUTORIAL", "80", 0.62) + '</button>' +
-            '<button id="cr-exit-btn" class="bsb-btn" type="button" style="min-height:34px;padding:6px 14px;">' + pxSpan("BACK", "80", 0.65) + '</button>' +
+            '<button id="cr-tut-btn" class="bsb-btn blue-btn" type="button" style="min-height:34px;padding:6px 14px;">' + pxSpan("TUTORIAL", "80", 0.60) + '</button>' +
+            '<button id="cr-exit-btn" class="bsb-btn" type="button" style="min-height:34px;padding:6px 14px;">' + pxSpan("BACK", "80", 0.62) + '</button>' +
           '</div>' +
         '</div>' +
         '<div class="career-new-grid">' +
           '<div class="bsb-panel career-new-left">' +
-            pxSpan("SELECT YOUR FIGHTER", "80", 0.62, "#ffea52") +
+            pxSpan("SELECT YOUR FIGHTER", "80", 0.60, "#ffea52") +
             '<div class="career-portrait-pick">' +
               '<button id="cr-prev-f" class="bsb-arrow-btn" type="button"><img src="./assets/ui_arrow_left.png" alt="Prev"></button>' +
-              '<div class="bsb-portrait-frame" style="height:86px;width:86px;"><img class="px-img" src="' + pUrl + '" alt=""></div>' +
+              '<div class="bsb-portrait-frame" style="height:84px;width:84px;"><img class="px-img" src="' + pUrl + '" alt=""></div>' +
               '<button id="cr-next-f" class="bsb-arrow-btn" type="button"><img src="./assets/ui_arrow_left.png" class="flip-x" alt="Next"></button>' +
             '</div>' +
-            pxSpan((creatorP1Idx + 1) + "/" + roster.length + " - " + f.name, "80", 0.56, "#ffffff") +
+            pxSpan((creatorP1Idx + 1) + "/" + roster.length + " - " + f.name, "80", 0.54, "#ffffff") +
             '<input id="cr-custom-name" class="career-name-input" type="text" maxlength="20" value="' + escAttr(f.name) + '" placeholder="FIGHTER NAME" />' +
           '</div>' +
           '<div class="bsb-panel career-new-right">' +
-            pxSpan("FIGHTING BACKGROUND", "80", 0.62, "#ffea52") +
+            pxSpan("FIGHTING BACKGROUND", "80", 0.60, "#ffea52") +
             '<div class="career-bg-list">' + bgButtonsHtml + '</div>' +
             '<div class="career-story-blurb">' +
-              pxSpan("CLIMB FROM STREETBEEFS BACKYARD TO VEGAS, THE UFC OCTAGON, TOKYO DOME, AND THE WHITE HOUSE!", "80", 0.44, "#9cb6de", 560, "center") +
+              pxSpan("6-ACT 18-BOUT VARIABLE STORY, 8 TRAINABLE STATS, FIGHT WEEK TWISTS, 37 TROPHIES & POST-GAME CHAMPION SANDBOX!", "80", 0.42, "#9cb6de", 560, "center") +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -661,14 +984,16 @@
 
   // ---------- 2. MAIN CAREER HUB ----------
   function renderCareerHub(root, save) {
+    ensureFightWeekTwist(save);
     var bout = getCurrentBout(save);
     var act = getActInfo(bout.act);
     var sponsor = getSponsor(save.hype);
+    var persona = getPersonaLabel(save);
     var p1Url = getPortraitForId(true, save.fighterId);
     var p2Url = getPortraitForId(false, bout.oppId);
     var venueObj = (window.__VENUES__ || []).find(function (v) { return v.id === bout.venue; }) || { name: bout.venue.toUpperCase(), img: "./assets/venue_streetbeefs.png" };
     var hubBg = (activeSubTab === "camp") ? "story_gym" : (activeSubTab === "trophies" ? "story_belt" : "story_locker");
-    var isChamp = save.boutIndex >= 10;
+    var isPostGame = save.boutIndex >= STORY_BOUTS.length;
     var recStr = save.wins + "-" + save.losses + (save.draws ? "-" + save.draws : "") + " (" + save.kos + " KO)";
 
     root.innerHTML =
@@ -677,22 +1002,23 @@
           '<div class="career-hud-id">' +
             '<img class="px-img career-mini-ava" src="' + p1Url + '" alt="">' +
             '<div style="min-width:0;">' +
-              '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">' +
-                pxSpan(save.fighterName, "80", save.fighterName.length > 14 ? 0.50 : 0.60, "#ffffff") +
-                '<span class="career-act-pill" style="background:' + act.color + ';">' + pxSpan(act.badge, "80", 0.42, "#000000") + '</span>' +
+              '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                pxSpan(save.fighterName, "80", save.fighterName.length > 14 ? 0.48 : 0.56, "#ffffff") +
+                '<span class="career-act-pill" style="background:' + act.color + ';">' + pxSpan(act.badge, "80", 0.40, "#000000") + '</span>' +
               '</div>' +
               '<div class="career-hud-stats">' +
-                pxSpan("REC " + recStr, "80", 0.44, "#dbe7ff") +
-                pxSpan(fmtMoney(save.cash), "80", 0.46, "#4ade80") +
-                pxSpan("HYPE " + save.hype, "80", 0.46, "#ffea52") +
+                pxSpan("REC " + recStr, "80", 0.42, "#dbe7ff") +
+                pxSpan(fmtMoney(save.cash), "80", 0.44, "#4ade80") +
+                pxSpan("HYPE " + save.hype, "80", 0.42, "#ffea52") +
+                pxSpan(persona.name, "80", 0.38, persona.color) +
               '</div>' +
             '</div>' +
           '</div>' +
           '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-            '<button class="bsb-btn ' + (activeSubTab === "fight" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="fight" type="button">' + pxSpan("FIGHT", "80", 0.56) + '</button>' +
-            '<button class="bsb-btn ' + (activeSubTab === "camp" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="camp" type="button">' + pxSpan("CAMP (" + save.campActionsLeft + ")", "80", 0.54) + '</button>' +
-            '<button class="bsb-btn ' + (activeSubTab === "trophies" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="trophies" type="button">' + pxSpan("TROPHIES " + save.trophies.length + "/12", "80", 0.50) + '</button>' +
-            '<button id="ch-menu-btn" class="bsb-btn career-tab-btn" type="button">' + pxSpan("MENU", "80", 0.56) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "fight" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="fight" type="button">' + pxSpan(isPostGame ? "SANDBOX" : "FIGHT", "80", 0.52) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "camp" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="camp" type="button">' + pxSpan("CAMP (" + save.campActionsLeft + ")", "80", 0.50) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "trophies" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="trophies" type="button">' + pxSpan("TROPHIES " + save.trophies.length + "/" + TROPHIES.length, "80", 0.46) + '</button>' +
+            '<button id="ch-menu-btn" class="bsb-btn career-tab-btn" type="button">' + pxSpan("MENU", "80", 0.52) + '</button>' +
           '</div>' +
         '</div>' +
         '<div class="career-body" id="career-body-slot"></div>' +
@@ -708,7 +1034,7 @@
 
     var slot = document.getElementById("career-body-slot");
     if (activeSubTab === "fight") {
-      renderFightCardTab(slot, root, save, bout, act, sponsor, p1Url, p2Url, venueObj, isChamp);
+      renderFightCardTab(slot, root, save, bout, act, sponsor, p1Url, p2Url, venueObj, isPostGame);
     } else if (activeSubTab === "camp") {
       renderCampTab(slot, root, save);
     } else {
@@ -717,80 +1043,170 @@
     hydrate(root);
   }
 
-  function renderFightCardTab(slot, root, save, bout, act, sponsor, p1Url, p2Url, venueObj, isChamp) {
+  function renderFightCardTab(slot, root, save, bout, act, sponsor, p1Url, p2Url, venueObj, isPostGame) {
     var progressPct = Math.min(100, Math.round((Math.min(save.boutIndex, STORY_BOUTS.length) / STORY_BOUTS.length) * 100));
-    var venuePickerHtml = "";
-    if (isChamp) {
-      var venues = window.__VENUES__ || [];
-      venuePickerHtml = '<div class="career-venue-strip">' + venues.map(function (v) {
-        var isAct = v.id === bout.venue;
-        return '<button type="button" class="career-v-pill' + (isAct ? ' active' : '') + '" data-vid="' + v.id + '">' +
-          pxSpan(v.name, "80", 0.42, isAct ? "#000000" : "#dbe7ff") +
-        '</button>';
-      }).join("") + '</div>';
+    var diffLbl = bout.diff === 1 ? "EASY AI" : (bout.diff === 2 ? "PRO AI" : "CHAMPION AI");
+    var p1Meta = "PWR " + save.stats.power + "  KCK " + save.stats.kick + "  SPD " + save.stats.speed + "  HP " + (70 + save.stats.hp * 6);
+
+    // Fight Week Twist interactive banner (if unresolved for current story bout!)
+    var twistBannerHtml = "";
+    if (!isPostGame && save.pendingTwist && !save.pendingTwist.resolved) {
+      var twObj = FIGHT_WEEK_TWISTS.find(function (t) { return t.id === save.pendingTwist.id; });
+      if (twObj) {
+        twistBannerHtml =
+          '<div class="career-twist-banner">' +
+            pxSpan("* " + twObj.tag + " - RESOLVE BEFORE FIGHT NIGHT! *", "80", 0.44, "#ffea52") +
+            '<button id="cf-twist-btn" class="bsb-btn gold-btn" type="button" style="min-height:28px;padding:4px 12px;">' + pxSpan("VIEW EVENT", "80", 0.46) + '</button>' +
+          '</div>';
+      }
     }
 
-    var diffLbl = bout.diff === 1 ? "EASY AI" : (bout.diff === 2 ? "PRO AI" : "CHAMPION AI");
-    var p1Meta = "PWR " + save.stats.power + "  KCK " + save.stats.kick + "  CHN " + save.stats.chin + "  HP " + (70 + save.stats.hp * 6);
+    // Post-Game Champion Sandbox Controls (Pick ANY Opponent, ANY Venue, 4 Contract Modes!)
+    var bottomPanelHtml = "";
+    if (isPostGame && !save.gauntlet) {
+      var venues = window.__VENUES__ || [];
+      var eligibleOpps = getEligibleOpponents(save);
+      var modes = [
+        { id: "defense",  label: "TITLE DEFENSE" },
+        { id: "boss",     label: "BOSS 2X PURSE" },
+        { id: "bounty",   label: "KO BOUNTY" },
+        { id: "gauntlet", label: "3-FIGHT GAUNTLET" }
+      ];
+      bottomPanelHtml =
+        '<div class="career-sandbox-controls">' +
+          '<div class="csb-row">' +
+            '<div class="csb-pills">' +
+              modes.map(function (m) {
+                var actM = (save.sandboxMode || "defense") === m.id;
+                return '<button type="button" class="career-v-pill' + (actM ? ' active' : '') + '" data-sbmode="' + m.id + '">' +
+                  pxSpan(m.label, "80", 0.40, actM ? "#000000" : "#dbe7ff") +
+                '</button>';
+              }).join("") +
+            '</div>' +
+            '<div class="csb-pills">' +
+              venues.map(function (v) {
+                var actV = v.id === bout.venue;
+                return '<button type="button" class="career-v-pill' + (actV ? ' active' : '') + '" data-vid="' + v.id + '">' +
+                  pxSpan(v.name, "80", 0.38, actV ? "#000000" : "#9eb7de") +
+                '</button>';
+              }).join("") +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:8px;">' +
+            pxSpan("PICK OPP:", "80", 0.40, "#ffea52") +
+            '<div class="csb-opp-strip">' +
+              eligibleOpps.map(function (o) {
+                var actO = Number(o.id) === Number(bout.oppId);
+                return '<button type="button" class="csb-opp-btn' + (actO ? ' active' : '') + '" data-sbopp="' + o.id + '" title="' + escAttr(o.name) + '">' +
+                  '<img class="px-img" src="' + getPortraitForId(false, o.id) + '" alt="">' +
+                '</button>';
+              }).join("") +
+            '</div>' +
+            '<button id="cf-fight-btn" class="bsb-btn gold-btn" type="button" style="min-height:40px;padding:7px 18px;flex-shrink:0;">' +
+              pxSpan((save.sandboxMode === "gauntlet") ? "START GAUNTLET!" : "FIGHT NIGHT!", "140", 0.19) +
+            '</button>' +
+          '</div>' +
+        '</div>';
+    } else {
+      bottomPanelHtml =
+        '<div class="career-venue-row">' +
+          '<img class="px-img career-venue-thumb" src="' + venueObj.img + '" alt="">' +
+          '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">' +
+            pxSpan(save.gauntlet ? "IRONMAN GAUNTLET ARENA" : "FIGHT VENUE", "80", 0.42, "#8fa6c9") +
+            pxSpan(venueObj.name, "80", 0.56, "#ffffff") +
+          '</div>' +
+          '<button id="cf-fight-btn" class="bsb-btn gold-btn" type="button" style="min-height:42px;padding:9px 22px;">' +
+            pxSpan(save.gauntlet ? ("NEXT FIGHT " + ((save.gauntlet.step || 0) + 1) + "/3") : "FIGHT NIGHT!", "140", 0.20) +
+          '</button>' +
+        '</div>';
+    }
 
     slot.innerHTML =
       '<div class="career-fight-layout">' +
+        twistBannerHtml +
         '<div class="bsb-panel career-card-main">' +
           '<div class="career-act-banner">' +
-            pxSpan(act.title + " - BOUT " + (save.boutIndex + 1) + (bout.isEndless ? "" : "/" + STORY_BOUTS.length), "80", 0.50, "#8cc2ff") +
-            pxSpan(bout.isTitle ? "* CHAMPIONSHIP BOUT *" : "MAIN CARD", "80", 0.50, "#ffea52") +
+            pxSpan(isPostGame ? ("CHAMPION SANDBOX - " + (save.defenses || 0) + " DEFENSES") : (act.title + " - BOUT " + (save.boutIndex + 1) + "/" + STORY_BOUTS.length), "80", 0.48, "#8cc2ff") +
+            pxSpan(bout.isTitle ? "* CHAMPIONSHIP BOUT *" : "MAIN CARD", "80", 0.48, "#ffea52") +
           '</div>' +
           '<div class="career-matchup">' +
             '<div class="career-fighter-col">' +
-              '<div class="bsb-portrait-frame" style="height:82px;width:82px;"><img class="px-img" src="' + p1Url + '" alt=""></div>' +
-              pxSpan(save.fighterName, "80", save.fighterName.length > 14 ? 0.48 : 0.58, "#ffffff") +
-              pxSpan(p1Meta, "80", 0.42, "#9bb4d8") +
+              '<div class="bsb-portrait-frame" style="height:76px;width:76px;"><img class="px-img" src="' + p1Url + '" alt=""></div>' +
+              pxSpan(save.fighterName, "80", save.fighterName.length > 14 ? 0.46 : 0.54, "#ffffff") +
+              pxSpan(p1Meta, "80", 0.39, "#9bb4d8") +
             '</div>' +
             '<div class="career-vs-col">' +
-              pxSpan("VS", "140", 0.25) +
-              pxSpan(bout.title, "80", 0.54, "#ffea52", 340, "center") +
-              pxSpan("PURSE " + fmtMoney(bout.purse) + " + " + fmtMoney(sponsor.payout), "80", 0.44, "#4ade80") +
-              pxSpan("SPONSOR: " + sponsor.name, "80", 0.40, "#38bdf8") +
+              pxSpan("VS", "140", 0.23) +
+              pxSpan(bout.title, "80", 0.50, "#ffea52", 340, "center") +
+              pxSpan("PURSE " + fmtMoney(bout.purse) + " + " + fmtMoney(sponsor.payout), "80", 0.42, "#4ade80") +
+              pxSpan("SPONSOR: " + sponsor.name, "80", 0.38, "#38bdf8") +
             '</div>' +
             '<div class="career-fighter-col">' +
-              '<div class="bsb-portrait-frame" style="height:82px;width:82px;border-color:#ff1e42;"><img class="px-img" src="' + p2Url + '" alt=""></div>' +
-              pxSpan(bout.oppName, "80", bout.oppName.length > 14 ? 0.48 : 0.58, "#ff6b81") +
-              pxSpan("HP " + bout.oppHp + "  -  " + diffLbl, "80", 0.42, "#9bb4d8") +
+              '<div class="bsb-portrait-frame" style="height:76px;width:76px;border-color:#ff1e42;"><img class="px-img" src="' + p2Url + '" alt=""></div>' +
+              pxSpan(bout.oppName, "80", bout.oppName.length > 14 ? 0.46 : 0.54, "#ff6b81") +
+              pxSpan("HP " + bout.oppHp + "  -  " + diffLbl, "80", 0.39, "#9bb4d8") +
             '</div>' +
           '</div>' +
-          '<div class="career-venue-row">' +
-            '<img class="px-img career-venue-thumb" src="' + venueObj.img + '" alt="">' +
-            '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">' +
-              pxSpan("FIGHT VENUE", "80", 0.42, "#8fa6c9") +
-              pxSpan(venueObj.name, "80", 0.58, "#ffffff") +
-              venuePickerHtml +
-            '</div>' +
-            '<button id="cf-fight-btn" class="bsb-btn gold-btn" type="button" style="min-height:42px;padding:9px 22px;">' + pxSpan("FIGHT NIGHT!", "140", 0.21) + '</button>' +
-          '</div>' +
+          bottomPanelHtml +
         '</div>' +
         '<div class="career-progress-bar">' +
           '<div class="cpb-top">' +
-            pxSpan("STORY PROGRESS", "80", 0.44, "#9eb7de") +
-            pxSpan(progressPct + "% (" + Math.min(save.boutIndex, STORY_BOUTS.length) + "/" + STORY_BOUTS.length + " BOUTS)", "80", 0.44, "#ffea52") +
+            pxSpan(isPostGame ? ("HALL OF FAME EARNINGS: " + fmtMoney(save.totalEarnings || save.cash)) : "STORY CAMPAIGN PROGRESS", "80", 0.42, "#9eb7de") +
+            pxSpan(progressPct + "% (" + Math.min(save.boutIndex, STORY_BOUTS.length) + "/" + STORY_BOUTS.length + " BOUTS)", "80", 0.42, "#ffea52") +
           '</div>' +
           '<div class="cpb-track"><div class="cpb-fill" style="width:' + progressPct + '%;"></div></div>' +
         '</div>' +
       '</div>';
 
-    slot.querySelectorAll(".career-v-pill").forEach(function (btn) {
+    var twistBtn = document.getElementById("cf-twist-btn");
+    if (twistBtn) {
+      twistBtn.onclick = function () { openFightWeekTwistModal(root, save, bout); };
+    }
+
+    slot.querySelectorAll("[data-vid]").forEach(function (btn) {
       btn.onclick = function () {
         save.champVenue = btn.getAttribute("data-vid");
         writeSave(save);
         renderCareerHub(root, save);
       };
     });
+    slot.querySelectorAll("[data-sbmode]").forEach(function (btn) {
+      btn.onclick = function () {
+        save.sandboxMode = btn.getAttribute("data-sbmode");
+        writeSave(save);
+        renderCareerHub(root, save);
+      };
+    });
+    slot.querySelectorAll("[data-sbopp]").forEach(function (btn) {
+      btn.onclick = function () {
+        save.sandboxOppId = Number(btn.getAttribute("data-sbopp"));
+        writeSave(save);
+        renderCareerHub(root, save);
+      };
+    });
 
     document.getElementById("cf-fight-btn").onclick = function () {
+      // If starting a fresh 3-Fight Ironman Gauntlet in Post-Game Sandbox, build 3 unique challengers!
+      if (isPostGame && save.sandboxMode === "gauntlet" && !save.gauntlet) {
+        var pool = getEligibleOpponents(save).map(function (o) { return o.id; });
+        var gList = [bout.oppId];
+        for (var gi = pool.length - 1; gi > 0 && gList.length < 3; gi--) {
+          var rIdx = Math.floor(Math.random() * pool.length);
+          var cand = pool[rIdx];
+          if (gList.indexOf(cand) === -1) gList.push(cand);
+        }
+        while (gList.length < 3) gList.push(bout.oppId);
+        save.gauntlet = { step: 0, opponents: gList, venue: save.champVenue || "whitehouse" };
+        writeSave(save);
+        bout = getCurrentBout(save);
+      }
       activeBout = bout;
-      if (bout.preScene && save.preCutsceneDoneFor !== save.boutIndex) {
+      if (bout.preScene && save.preCutsceneDoneFor !== save.boutIndex && !save.gauntlet) {
         renderStoryCutscene(root, save, bout.preScene, true, function (chosenEffect) {
-          save.pendingChoice = chosenEffect || {};
+          save.pendingChoice = Object.assign({}, save.pendingChoice || {}, chosenEffect || {});
           if (chosenEffect && chosenEffect.hype) save.hype += chosenEffect.hype;
+          if (chosenEffect && chosenEffect.showman) save.showman = (save.showman || 0) + chosenEffect.showman;
+          if (chosenEffect && chosenEffect.respect) save.respect = (save.respect || 0) + chosenEffect.respect;
           save.preCutsceneDoneFor = save.boutIndex;
           writeSave(save);
           launchStoryBout(save, bout);
@@ -801,26 +1217,57 @@
     };
   }
 
-  // ---------- 3. TRAINING CAMP TAB ----------
-  function renderCampTab(slot, root, save) {
-    var drills = [
-      { key: "power", name: "HEAVY BAG POWER",   desc: "BOOSTS PUNCH DAMAGE IN THE OCTAGON",       icon: "PWR", color: "#ff1e42" },
-      { key: "kick",  name: "MUAY THAI KICKS",   desc: "BOOSTS KICK DMG & CUTS COOLDOWN",          icon: "KCK", color: "#f5b82e" },
-      { key: "chin",  name: "IRON CHIN DRILLS",  desc: "STUN RESISTANCE & FASTER GET-UPS",         icon: "CHN", color: "#38bdf8" },
-      { key: "hp",    name: "CARDIO & STAMINA",  desc: "INCREASES MAX HEALTH BAR (+6 HP / LV)",    icon: "HP+", color: "#22c55e" }
-    ];
+  function openFightWeekTwistModal(root, save, bout) {
+    var tw = FIGHT_WEEK_TWISTS.find(function (t) { return t.id === save.pendingTwist.id; });
+    if (!tw) return;
+    var scene = {
+      bg: "story_press",
+      speaker: tw.tag,
+      speakerRole: "coach",
+      text: tw.text,
+      choices: [
+        { label: tw.optA.label, effect: tw.optA },
+        { label: tw.optB.label, effect: tw.optB }
+      ]
+    };
+    activeBout = bout;
+    renderStoryCutscene(root, save, scene, true, function (eff) {
+      eff = eff || {};
+      save.pendingTwist.resolved = true;
+      if (eff.kind === "short_notice") {
+        save.pendingTwist.acceptedShortNotice = true;
+        var elig = getEligibleOpponents(save).filter(function (o) { return o.id !== bout.oppId; });
+        var rep = elig.length ? elig[Math.floor(Math.random() * elig.length)].id : ((bout.oppId % 28) + 1);
+        save.pendingTwist.replacementOppId = rep;
+      }
+      if (eff.cash) { save.cash += eff.cash; save.totalEarnings = (save.totalEarnings || 0) + eff.cash; }
+      if (eff.hype) save.hype += eff.hype;
+      if (eff.showman) save.showman = (save.showman || 0) + eff.showman;
+      if (eff.respect) save.respect = (save.respect || 0) + eff.respect;
+      if (eff.freeCamp) save.campActionsLeft += eff.freeCamp;
+      if (eff.oppHpDelta) save.pendingTwist.oppHpDelta = eff.oppHpDelta;
+      if (eff.tempPower || eff.tempKick || eff.tempHp || eff.tempChin || eff.koBounty) {
+        save.pendingChoice = Object.assign({}, save.pendingChoice || {}, eff);
+      }
+      writeSave(save);
+      renderCareerHub(root, save);
+    });
+  }
 
+  // ---------- 3. EXPANDED 8-STAT TRAINING CAMP TAB ----------
+  function renderCampTab(slot, root, save) {
+    var hasDiscount = (save.respect || 0) >= 25 && (save.respect || 0) >= (save.showman || 0);
     var html = '<div class="career-camp-wrap">' +
       '<div class="career-camp-top">' +
-        pxSpan("FREE CAMP SESSIONS LEFT: " + save.campActionsLeft + " (OR BUY WITH CASH)", "80", 0.48, "#dbe7ff") +
-        pxSpan("BANK: " + fmtMoney(save.cash), "80", 0.52, "#4ade80") +
+        pxSpan("FREE CAMP: " + save.campActionsLeft + (hasDiscount ? "  -  MARTIAL ARTIST -15% DISCOUNT!" : "  (8 STATS - SCROLL TO VIEW ALL)"), "80", 0.44, "#dbe7ff") +
+        pxSpan("BANK: " + fmtMoney(save.cash), "80", 0.50, "#4ade80") +
       '</div>' +
       '<div class="career-drills-grid">';
 
-    drills.forEach(function (d) {
+    DRILLS.forEach(function (d) {
       var lv = save.stats[d.key] || 1;
       var maxed = lv >= 10;
-      var cost = upgradeCost(lv);
+      var cost = upgradeCost(lv, save);
       var canFree = !maxed && save.campActionsLeft > 0;
       var canCash = !maxed && save.cash >= cost;
       var bars = "";
@@ -830,19 +1277,19 @@
       html +=
         '<div class="bsb-panel career-drill-card">' +
           '<div class="cdc-head">' +
-            '<span class="cdc-badge" style="background:' + d.color + ';">' + pxSpan(d.icon, "80", 0.48, "#000000") + '</span>' +
-            '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">' +
-              pxSpan(d.name, "80", 0.54, "#ffffff") +
-              pxSpan(d.desc, "80", 0.40, "#9ab3d9") +
+            '<span class="cdc-badge" style="background:' + d.color + ';">' + pxSpan(d.icon, "80", 0.46, "#000000") + '</span>' +
+            '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">' +
+              pxSpan(d.name, "80", 0.50, "#ffffff") +
+              pxSpan(d.desc, "80", 0.37, "#9ab3d9") +
             '</div>' +
-            pxSpan("LV " + lv + "/10", "80", 0.50, "#ffea52") +
+            pxSpan("LV " + lv + "/10", "80", 0.48, "#ffea52") +
           '</div>' +
           '<div class="drill-pips">' + bars + '</div>' +
           '<div class="cdc-actions">' +
             (maxed
-              ? '<div class="cdc-max">' + pxSpan("MAX LEVEL MASTERED", "80", 0.54, "#4ade80") + '</div>'
-              : '<button type="button" class="bsb-btn blue-btn cdc-btn" data-free="' + d.key + '" ' + (canFree ? '' : 'disabled') + '>' + pxSpan("FREE CAMP (+1)", "80", 0.50) + '</button>' +
-                '<button type="button" class="bsb-btn gold-btn cdc-btn" data-buy="' + d.key + '" ' + (canCash ? '' : 'disabled') + '>' + pxSpan("BUY " + fmtMoney(cost), "80", 0.50) + '</button>') +
+              ? '<div class="cdc-max">' + pxSpan("MAX LEVEL MASTERED", "80", 0.50, "#4ade80") + '</div>'
+              : '<button type="button" class="bsb-btn blue-btn cdc-btn" data-free="' + d.key + '" ' + (canFree ? '' : 'disabled') + '>' + pxSpan("FREE (+1)", "80", 0.48) + '</button>' +
+                '<button type="button" class="bsb-btn gold-btn cdc-btn" data-buy="' + d.key + '" ' + (canCash ? '' : 'disabled') + '>' + pxSpan("BUY " + fmtMoney(cost), "80", 0.46) + '</button>') +
           '</div>' +
         '</div>';
     });
@@ -850,12 +1297,21 @@
     html += '</div></div>';
     slot.innerHTML = html;
 
+    function checkStatTrophies() {
+      var maxedCount = 0;
+      DRILLS.forEach(function (dr) { if ((save.stats[dr.key] || 1) >= 10) maxedCount++; });
+      if (maxedCount >= 1 && save.trophies.indexOf("max_one_stat") === -1) save.trophies.push("max_one_stat");
+      if (maxedCount >= 4 && save.trophies.indexOf("max_four_stats") === -1) save.trophies.push("max_four_stats");
+      if (maxedCount >= DRILLS.length && save.trophies.indexOf("max_all_stats") === -1) save.trophies.push("max_all_stats");
+    }
+
     slot.querySelectorAll("[data-free]").forEach(function (b) {
       b.onclick = function () {
         var k = b.getAttribute("data-free");
         if (save.campActionsLeft <= 0 || save.stats[k] >= 10) return;
         save.campActionsLeft--;
         save.stats[k]++;
+        checkStatTrophies();
         writeSave(save);
         renderCareerHub(root, save);
       };
@@ -863,42 +1319,77 @@
     slot.querySelectorAll("[data-buy]").forEach(function (b) {
       b.onclick = function () {
         var k = b.getAttribute("data-buy");
-        var cost = upgradeCost(save.stats[k]);
+        var cost = upgradeCost(save.stats[k], save);
         if (save.cash < cost || save.stats[k] >= 10) return;
         save.cash -= cost;
         save.stats[k]++;
+        checkStatTrophies();
         writeSave(save);
         renderCareerHub(root, save);
       };
     });
   }
 
-  // ---------- 4. TROPHIES & LEGACY TAB ----------
+  // ---------- 4. 37 TROPHIES & LEGACY TAB ----------
   function renderTrophiesTab(slot, root, save) {
-    var cards = TROPHIES.map(function (t) {
+    var filtered = TROPHIES.filter(function (t) {
+      var unlocked = save.trophies.indexOf(t.id) !== -1;
+      if (activeTrophyFilter === "unlocked") return unlocked;
+      if (activeTrophyFilter === "locked") return !unlocked;
+      if (activeTrophyFilter === "story") return t.cat === "story";
+      if (activeTrophyFilter === "combat") return t.cat === "combat";
+      return true;
+    });
+
+    var cards = filtered.map(function (t) {
       var unlocked = save.trophies.indexOf(t.id) !== -1;
       var resolvedDesc = resolveDynamicText(t.desc, 17, save);
       return '<div class="career-trophy-card' + (unlocked ? ' unlocked' : '') + '">' +
-        '<div class="ct-icon">' + pxSpan(unlocked ? "*" : "-", "80", 0.62, unlocked ? "#000000" : "#64748b") + '</div>' +
-        '<div style="min-width:0;display:flex;flex-direction:column;gap:3px;">' +
-          pxSpan(t.name, "80", 0.46, unlocked ? "#ffea52" : "#ffffff") +
-          pxSpan(resolvedDesc, "80", 0.38, "#9ab3d9", 290, "left") +
+        '<div class="ct-icon">' + pxSpan(unlocked ? "*" : "-", "80", 0.58, unlocked ? "#000000" : "#64748b") + '</div>' +
+        '<div style="min-width:0;display:flex;flex-direction:column;gap:2px;">' +
+          pxSpan(t.name, "80", 0.44, unlocked ? "#ffea52" : "#ffffff") +
+          pxSpan(resolvedDesc, "80", 0.36, "#9ab3d9", 290, "left") +
         '</div>' +
       '</div>';
     }).join("");
 
+    var filters = [
+      { id: "all",      lbl: "ALL (" + TROPHIES.length + ")" },
+      { id: "story",    lbl: "STORY" },
+      { id: "combat",   lbl: "COMBAT & SKILL" },
+      { id: "unlocked", lbl: "UNLOCKED (" + save.trophies.length + ")" },
+      { id: "locked",   lbl: "LOCKED" }
+    ];
+
     slot.innerHTML =
       '<div class="career-trophy-wrap">' +
+        '<div class="trophy-filter-bar">' +
+          '<div class="csb-pills">' +
+            filters.map(function (fl) {
+              var actF = activeTrophyFilter === fl.id;
+              return '<button type="button" class="career-v-pill' + (actF ? ' active' : '') + '" data-tf="' + fl.id + '">' +
+                pxSpan(fl.lbl, "80", 0.40, actF ? "#000000" : "#dbe7ff") +
+              '</button>';
+            }).join("") +
+          '</div>' +
+          pxSpan("SHOWMAN " + (save.showman || 0) + " / RESPECT " + (save.respect || 0), "80", 0.40, "#ffea52") +
+        '</div>' +
         '<div class="career-trophy-grid">' + cards + '</div>' +
         '<div class="career-trophy-foot">' +
-          pxSpan("BEST STREAK: " + (save.bestStreak || 0) + "  -  TITLE DEFENSES: " + (save.defenses || 0), "80", 0.48, "#dbe7ff") +
+          pxSpan("BEST STREAK: " + (save.bestStreak || 0) + " - DEFENSES: " + (save.defenses || 0) + " - EARNED: " + fmtMoney(save.totalEarnings || save.cash), "80", 0.44, "#dbe7ff") +
           '<div style="display:flex;gap:8px;">' +
-            '<button id="cr-play-tut" class="bsb-btn blue-btn" type="button" style="min-height:32px;padding:5px 12px;">' + pxSpan("REPLAY TUTORIAL", "80", 0.50) + '</button>' +
-            '<button id="cr-reset-save" class="bsb-btn" type="button" style="min-height:32px;padding:5px 12px;">' + pxSpan("NEW CAREER", "80", 0.50) + '</button>' +
+            '<button id="cr-play-tut" class="bsb-btn blue-btn" type="button" style="min-height:30px;padding:4px 10px;">' + pxSpan("TUTORIAL", "80", 0.46) + '</button>' +
+            '<button id="cr-reset-save" class="bsb-btn" type="button" style="min-height:30px;padding:4px 10px;">' + pxSpan("NEW CAREER", "80", 0.46) + '</button>' +
           '</div>' +
         '</div>' +
       '</div>';
 
+    slot.querySelectorAll("[data-tf]").forEach(function (b) {
+      b.onclick = function () {
+        activeTrophyFilter = b.getAttribute("data-tf");
+        renderCareerHub(root, save);
+      };
+    });
     document.getElementById("cr-play-tut").onclick = function () {
       window.closeCareerMode();
       if (typeof window.startTutorialScene === "function") window.startTutorialScene(save.fighterId);
@@ -925,26 +1416,26 @@
     if (scene.choices && scene.choices.length) {
       choicesHtml = '<div class="cutscene-choices">' + scene.choices.map(function (c, i) {
         return '<button type="button" class="bsb-btn ' + (i === 0 ? 'gold-btn' : 'blue-btn') + ' cs-choice-btn" data-cidx="' + i + '">' +
-          pxSpan(c.label, "80", 0.52) +
+          pxSpan(resolveDynamicText(c.label, boutOppId, save), "80", 0.48) +
         '</button>';
       }).join("") + '</div>';
     } else {
       choicesHtml = '<div class="cutscene-choices"><button type="button" id="cs-cont-btn" class="bsb-btn gold-btn cs-choice-btn">' +
-        pxSpan("CONTINUE TO CAREER HUB", "80", 0.56) +
+        pxSpan("CONTINUE TO CAREER HUB", "80", 0.54) +
       '</button></div>';
     }
 
     root.innerHTML =
       '<div class="bsb-screen career-cutscene" style="background-image:linear-gradient(rgba(6,10,20,0.32),rgba(6,10,20,0.92)),url(\'' + resolveBgUrl(scene.bg || "story_press") + '\');">' +
         '<div class="cs-top-tag">' +
-          pxSpan((isPreFight ? "PRE-FIGHT STORY" : "POST-FIGHT STORY") + " - " + (activeBout ? activeBout.title : ""), "80", 0.52, "#ffea52") +
+          pxSpan((isPreFight ? "PRE-FIGHT STORY" : "POST-FIGHT STORY") + " - " + (activeBout ? activeBout.title : ""), "80", 0.50, "#ffea52") +
         '</div>' +
         '<div class="cs-spacer"></div>' +
         '<div class="cs-dialogue-box">' +
           '<div class="cs-avatar"><img class="px-img" src="' + speakerImg + '" alt=""></div>' +
           '<div class="cs-content">' +
-            pxSpan(resolvedSpeaker, "80", 0.58, "#ffea52") +
-            pxSpan('"' + resolvedText + '"', "80", 0.48, "#ffffff", 740, "left") +
+            pxSpan(resolvedSpeaker, "80", 0.56, "#ffea52") +
+            pxSpan('"' + resolvedText + '"', "80", 0.46, "#ffffff", 740, "left") +
             choicesHtml +
           '</div>' +
         '</div>' +
@@ -968,24 +1459,24 @@
     var titleCol = res.won ? "#ffea52" : "#ff4d6d";
     var rows = summary.lines.map(function (ln) {
       return '<div class="pf-row">' +
-        pxSpan(ln[0], "80", 0.50, "#dbe7ff") +
-        pxSpan(ln[1], "80", 0.52, "#4ade80") +
+        pxSpan(ln[0], "80", 0.48, "#dbe7ff") +
+        pxSpan(ln[1], "80", 0.50, "#4ade80") +
       '</div>';
     }).join("");
     var trophyHtml = summary.newTrophies.length
-      ? '<div class="pf-trophies">' + pxSpan("* TROPHY UNLOCKED: " + summary.newTrophies.join(" / ") + " *", "80", 0.48, "#ffea52", 680, "center") + '</div>'
+      ? '<div class="pf-trophies">' + pxSpan("* TROPHY UNLOCKED: " + summary.newTrophies.join(" / ") + " *", "80", 0.44, "#ffea52", 680, "center") + '</div>'
       : '';
 
     root.innerHTML =
       '<div class="bsb-screen career-cutscene" style="background-image:linear-gradient(rgba(6,10,20,0.68),rgba(6,10,20,0.92)),url(\'' + resolveBgUrl(res.won && bout.isTitle ? "story_belt" : "story_locker") + '\');">' +
         '<div class="bsb-panel pf-card">' +
           '<div class="pf-title-wrap">' + pxSpan(titleStr, "140", 0.24, titleCol) + '</div>' +
-          '<div class="pf-sub-wrap">' + pxSpan(save.fighterName + " VS " + bout.oppName + " - RD " + (res.round || 1) + " (" + res.method + ")", "80", 0.48, "#9eb7de") + '</div>' +
+          '<div class="pf-sub-wrap">' + pxSpan(save.fighterName + " VS " + bout.oppName + " - RD " + (res.round || 1) + " (" + res.method + ")", "80", 0.46, "#9eb7de") + '</div>' +
           trophyHtml +
           '<div class="pf-ledger">' + rows + '</div>' +
           '<div class="pf-total">' +
-            pxSpan("TOTAL EARNED", "80", 0.56, "#ffea52") +
-            pxSpan(fmtMoney(summary.totalCash) + "  +" + summary.hypeGain + " HYPE", "80", 0.56, "#4ade80") +
+            pxSpan("TOTAL EARNED", "80", 0.54, "#ffea52") +
+            pxSpan(fmtMoney(summary.totalCash) + "  +" + summary.hypeGain + " HYPE", "80", 0.54, "#4ade80") +
           '</div>' +
           '<div style="display:flex;justify-content:center;margin-top:6px;">' +
             '<button id="pf-next-btn" class="bsb-btn gold-btn" type="button" style="min-height:40px;padding:8px 30px;">' + pxSpan("CONTINUE", "140", 0.21) + '</button>' +
@@ -1001,10 +1492,14 @@
   function launchStoryBout(save, bout) {
     var eff = save.pendingChoice || {};
     var maxHp = 70 + (save.stats.hp * 6) + (eff.tempHp || 0);
-    var pwrMult = 0.90 + (save.stats.power * 0.085) + (eff.tempPower || 0);
-    var kickMult = 0.92 + (save.stats.kick * 0.085) + (eff.tempKick || 0);
-    var kickCdBonus = Math.min(240, (save.stats.kick - 1) * 26);
+    var pwrMult = 0.88 + (save.stats.power * 0.08) + (eff.tempPower || 0);
+    var kickMult = 0.90 + (save.stats.kick * 0.08) + (eff.tempKick || 0);
+    var kickCdBonus = Math.min(280, ((save.stats.speed || 1) - 1) * 30);
     var chinVal = Math.min(12, save.stats.chin + (eff.tempChin || 0));
+    var heartVal = save.stats.heart || 1;
+    var guardVal = save.stats.guard || 1;
+    var guardReduce = Math.min(0.45, (guardVal - 1) * 0.05);
+    var clutchBonus = Math.min(0.18, ((save.stats.clutch || 1) - 1) * 0.02);
 
     window.__STORY_CAREER_OPEN__ = false;
     var root = ensureOverlay();
@@ -1018,7 +1513,11 @@
         powerMult: pwrMult,
         kickMult: kickMult,
         kickCdBonus: kickCdBonus,
-        chin: chinVal
+        chin: chinVal,
+        heart: heartVal,
+        guard: guardVal,
+        guardReduce: guardReduce,
+        clutchBonus: clutchBonus
       }
     };
 
@@ -1055,7 +1554,7 @@
       }
     }
 
-    var showPurse = resVal(result.won ? bout.purse : Math.round(bout.purse * 0.35));
+    var showPurse = resVal(result.won ? bout.purse : Math.round(bout.purse * 0.30));
     totalCash += showPurse;
     lines.push([result.won ? "FIGHT PURSE (WIN)" : "SHOW PURSE", fmtMoney(showPurse)]);
     totalCash += sponsor.payout;
@@ -1066,60 +1565,117 @@
       save.streak++;
       if (save.streak > (save.bestStreak || 0)) save.bestStreak = save.streak;
       hypeGain += 12 + (bout.isTitle ? 18 : 0);
+
+      // Showman Persona PPV Bonus (+25% win purse!)
+      if ((save.showman || 0) >= 25 && (save.showman || 0) > (save.respect || 0)) {
+        var ppvB = Math.round(showPurse * 0.25);
+        totalCash += ppvB;
+        lines.push(["SHOWMAN PPV GATE (+25%)", fmtMoney(ppvB)]);
+      }
+
+      // Track venues won for GLOBAL ICON achievement
+      if (bout.venue && save.venuesWon.indexOf(bout.venue) === -1) {
+        save.venuesWon.push(bout.venue);
+      }
+      if (save.venuesWon.length >= 5) unlock("world_tour");
+
       unlock("first_win");
       if (save.streak >= 5) unlock("streak_5");
+      if (save.streak >= 10) unlock("streak_10");
+      if (bout.isShortNotice) unlock("short_notice");
+
+      // Flawless vs Comeback achievements
+      var p1Kds = Number(result.p1Knockdowns || 0);
+      if (p1Kds === 0) unlock("flawless_win");
+      if (p1Kds >= 1) unlock("comeback_king");
 
       if (result.method === "KO") {
         save.kos++;
-        var koBonus = Math.round(bout.purse * 0.35);
+        var koBonus = Math.round(bout.purse * 0.30);
         totalCash += koBonus;
         hypeGain += 12;
         lines.push(["KNOCKOUT BONUS", fmtMoney(koBonus)]);
         unlock("first_ko");
+        if (save.kos >= 5) unlock("ko_artist_5");
+        if (save.kos >= 15) unlock("ko_artist_15");
+
         if (result.kickFinish) {
           var viralBonus = Math.max(1500, Math.round(bout.purse * 0.25));
           totalCash += viralBonus;
           hypeGain += 18;
           lines.push(["VIRAL KICK KO BONUS!", fmtMoney(viralBonus)]);
           unlock("kick_ko");
+          if (result.koKickKind === "high") unlock("head_kick_ko");
+          if (result.koKickKind === "low") unlock("leg_kick_ko");
         }
-        if (eff.koBounty) {
-          totalCash += eff.koBounty;
-          lines.push(["PRESS CONF KO BOUNTY!", fmtMoney(eff.koBounty)]);
+        var totalBounty = (eff.koBounty || 0) + (bout.sandboxKoBounty || 0);
+        if (totalBounty > 0) {
+          totalCash += totalBounty;
+          lines.push(["KO BOUNTY COLLECTED!", fmtMoney(totalBounty)]);
         }
+      } else {
+        save.decisions = (save.decisions || 0) + 1;
+        if (save.decisions >= 3) unlock("decision_master");
       }
+
       if ((result.round || 1) === 1) {
-        var r1b = Math.max(1000, Math.round(bout.purse * 0.2));
+        save.r1Finishes = (save.r1Finishes || 0) + 1;
+        var r1b = Math.max(1000, Math.round(bout.purse * 0.18));
         totalCash += r1b;
         hypeGain += 10;
         lines.push(["ROUND 1 FINISH BONUS", fmtMoney(r1b)]);
         unlock("r1_finish");
+        if (save.r1Finishes >= 5) unlock("r1_demon");
       }
       if (eff.bonusCash) {
         totalCash += eff.bonusCash;
         lines.push(["HYPE GATE BONUS", fmtMoney(eff.bonusCash)]);
       }
       if (bout.trophy) unlock(bout.trophy);
+      if (bout.actTrophy) unlock(bout.actTrophy);
 
-      if (bout.isEndless) {
+      // Advance Story OR Post-Game Ironman Gauntlet / Title Defenses!
+      if (save.gauntlet) {
+        if ((save.gauntlet.step || 0) >= 2) {
+          unlock("gauntlet_champ");
+          save.defenses = (save.defenses || 0) + 1;
+          save.gauntlet = null;
+        } else {
+          save.gauntlet.step = (save.gauntlet.step || 0) + 1;
+        }
+      } else if (bout.isEndless) {
         save.defenses = (save.defenses || 0) + 1;
       } else {
         save.boutIndex++;
       }
+
+      if ((save.defenses || 0) >= 3) unlock("defenses_3");
+      if ((save.defenses || 0) >= 10) unlock("defenses_10");
     } else if (result.draw) {
       save.draws = (save.draws || 0) + 1;
       hypeGain += 4;
+      save.gauntlet = null;
     } else {
       save.losses++;
       save.streak = 0;
       hypeGain += 3;
+      save.gauntlet = null;
     }
 
     save.cash += totalCash;
+    save.totalEarnings = (save.totalEarnings || 0) + totalCash;
     save.hype += hypeGain;
-    save.campActionsLeft = 2;
-    save.pendingChoice = null;
-    save.preCutsceneDoneFor = -1;
+    if ((save.totalEarnings || 0) >= 1000000) unlock("millionaire");
+    if ((save.showman || 0) >= 45) unlock("showman_star");
+    if ((save.respect || 0) >= 45) unlock("martial_master");
+
+    // 1 Free Camp session per fight (harder progression!)
+    if (!save.gauntlet) {
+      save.campActionsLeft = 1;
+      save.pendingChoice = null;
+      save.pendingTwist = null;
+      save.preCutsceneDoneFor = -1;
+    }
     writeSave(save);
 
     var root = ensureOverlay();
@@ -1130,13 +1686,13 @@
     renderPostFightModal(root, save, bout, result, { lines: lines, totalCash: totalCash, hypeGain: hypeGain, newTrophies: newTrophies }, function () {
       if (result.won && bout.winScene) {
         renderStoryCutscene(root, save, bout.winScene, false, function () {
-          activeSubTab = "camp";
+          activeSubTab = save.gauntlet ? "fight" : "camp";
           renderCareerHub(root, save);
         });
       } else if (!result.won) {
         renderStoryCutscene(root, save, {
           bg: "story_gym", speaker: "TERRY EARNS (COACH)", speakerRole: "coach",
-          text: "SHAKE IT OFF, KID! EVERY GREAT CHAMPION HAS A SETBACK. HIT THE CAMP, UPGRADE YOUR POWER AND CHIN, AND RUN IT RIGHT BACK!"
+          text: "SHAKE IT OFF, KID! EVERY GREAT CHAMPION HAS A SETBACK. HIT THE CAMP, UPGRADE YOUR WEAK SPOTS, AND RUN IT RIGHT BACK!"
         }, false, function () {
           activeSubTab = "camp";
           renderCareerHub(root, save);
