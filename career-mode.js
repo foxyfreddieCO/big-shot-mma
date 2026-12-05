@@ -932,9 +932,9 @@
           '<div class="bsb-panel career-new-left">' +
             pxSpan("SELECT YOUR FIGHTER", "80", 0.60, "#ffea52") +
             '<div class="career-portrait-pick">' +
-              '<button id="cr-prev-f" class="bsb-arrow-btn" type="button"><img src="./assets/ui_arrow_left.png" alt="Prev"></button>' +
+              '<button id="cr-prev-f" class="bsb-arrow-btn left" type="button"><img class="px-img" src="./assets/ui_arrow_left.png" alt="Prev"></button>' +
               '<div class="bsb-portrait-frame" style="height:84px;width:84px;"><img class="px-img" src="' + pUrl + '" alt=""></div>' +
-              '<button id="cr-next-f" class="bsb-arrow-btn" type="button"><img src="./assets/ui_arrow_left.png" class="flip-x" alt="Next"></button>' +
+              '<button id="cr-next-f" class="bsb-arrow-btn right" type="button"><img class="px-img" src="./assets/ui_arrow_left.png" alt="Next"></button>' +
             '</div>' +
             pxSpan((creatorP1Idx + 1) + "/" + roster.length + " - " + f.name, "80", 0.54, "#ffffff") +
             '<input id="cr-custom-name" class="career-name-input" type="text" maxlength="20" value="' + escAttr(f.name) + '" placeholder="FIGHTER NAME" />' +
