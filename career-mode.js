@@ -37,7 +37,7 @@
     { id: "top_10_ranked",  cat: "story",  name: "TOP 10 CONTENDER",  desc: "BREAK INTO THE UFC TOP 10" },
     { id: "rival_crushed",  cat: "story",  name: "GRUDGE SETTLED",    desc: "DEFEAT RIVAL {OPP_16}" },
     { id: "tokyo_legend",   cat: "story",  name: "TOKYO HEADLINER",   desc: "DEFEAT {OPP_27} IN TOKYO DOME" },
-    { id: "world_tour",     cat: "story",  name: "GLOBAL ICON",       desc: "WIN CAREER BOUTS IN ALL 5 VENUES" },
+    { id: "world_tour",     cat: "story",  name: "GLOBAL ICON",       desc: "WIN CAREER BOUTS IN ALL 7 VENUES" },
     { id: "world_champ",    cat: "story",  name: "UNDISPUTED CHAMP",  desc: "DETHRONE {OPP_17} FOR THE BELT" },
     { id: "double_belt",    cat: "story",  name: "DEFENDED THE CROWN",desc: "WIN YOUR FIRST WORLD TITLE DEFENSE" },
     { id: "freedom_250",    cat: "story",  name: "FREEDOM 250 HERO",  desc: "WIN AT THE WHITE HOUSE FREEDOM 250" },
@@ -332,21 +332,21 @@
       }
     },
 
-    // --- ACT IV: WORLD TOUR (3 Bouts) ---
+    // --- ACT IV: WORLD TOUR (3 Bouts — PRIDE FC, TOKYO DOME & #1 CONTENDER) ---
     {
-      idx: 9, act: 4, title: "SIN CITY CO-MAIN EVENT", venue: "vegas",
+      idx: 9, act: 4, title: "PRIDE FC GRAND PRIX", venue: "pride",
       oppId: 18, oppPool: [18, 24, 28], diff: 3, oppHp: 112, purse: 65000, isTitle: false,
       preScene: {
         bg: "story_press", speaker: "{OPP}", speakerRole: "opp",
-        text: "VEGAS PAY-PER-VIEW CO-MAIN! YOU THINK A BACKYARD KID CAN HANG WITH TOP-5 ROYALTY? LET US FIND OUT!",
+        text: "WELCOME TO THE PRIDE FC WHITE RING IN JAPAN! NO CAGE TO HIDE BEHIND - JUST ROPES, SPOTLIGHTS, AND PURE VIOLENCE!",
         choices: [
-          { label: "SELL THE PPV (+18 SHOWMAN, +$16K)", effect: { hype: 28, bonusCash: 16000, showman: 18 } },
-          { label: "CHAMPIONSHIP PACE (+18 RESPECT, +18 HP)", effect: { tempHp: 18, tempChin: 2, respect: 18 } }
+          { label: "BOW TO PRIDE CROWD (+18 RESPECT, +18 HP)", effect: { tempHp: 18, tempChin: 2, respect: 18 } },
+          { label: "CALL FOR A RING KO (+18 SHOWMAN, +$16K)", effect: { hype: 28, bonusCash: 16000, showman: 18 } }
         ]
       },
       winScene: {
         bg: "story_locker", speaker: "TERRY EARNS (COACH)",
-        text: "HUGE PPV WIN! NEXT STOP: FIFTY THOUSAND FANS IN TOKYO DOME!"
+        text: "WHAT A WAR IN THE PRIDE FC RING!! JAPAN LOVES YOU! NEXT STOP: FIFTY THOUSAND FANS IN TOKYO DOME!"
       }
     },
     {
@@ -432,21 +432,21 @@
       }
     },
 
-    // --- ACT VI: IMMORTAL LEGACY (3 Bouts) ---
+    // --- ACT VI: IMMORTAL LEGACY (3 Bouts — ROMAN COLOSSEUM, TOKYO & WHITE HOUSE GOAT) ---
     {
-      idx: 15, act: 6, title: "CROSS-DIVISION SUPERFIGHT", venue: "vegas",
+      idx: 15, act: 6, title: "ROMAN COLOSSEUM SUPERFIGHT", venue: "colosseum",
       oppId: 18, oppPool: [18, 26, 20], diff: 3, oppHp: 136, purse: 280000, isTitle: true, trophy: "superfight_win",
       preScene: {
         bg: "story_press", speaker: "{OPP}", speakerRole: "opp",
-        text: "CHAMPION VS CHAMPION ON THE LAS VEGAS STRIP! BIGGEST PAY-PER-VIEW IN COMBAT SPORTS HISTORY!",
+        text: "TORCHLIGHT, ANCIENT STONE, AND SAND UNDER OUR FEET! TONIGHT WE FIGHT LIKE GLADIATORS IN THE ROMAN COLOSSEUM!",
         choices: [
-          { label: "BREAK PPV RECORDS (+25 SHOWMAN, +$50K)", effect: { hype: 50, bonusCash: 50000, showman: 25 } },
-          { label: "STEEL COMPOSURE (+25 RESPECT, +22% ALL)", effect: { tempPower: 0.22, tempKick: 0.22, respect: 25 } }
+          { label: "ARE YOU NOT ENTERTAINED?! (+25 SHOWMAN, +$50K)", effect: { hype: 50, bonusCash: 50000, showman: 25 } },
+          { label: "GLADIATOR FOCUS (+25 RESPECT, +22% ALL)", effect: { tempPower: 0.22, tempKick: 0.22, respect: 25 } }
         ]
       },
       winScene: {
         bg: "story_belt", speaker: "TERRY EARNS (COACH)",
-        text: "TWO-DIVISION SUPERFIGHT KING!! TWO MORE WARS AND YOUR STATUE GOES OUTSIDE THE ARENA FOREVER!"
+        text: "CONQUEROR OF THE ROMAN COLOSSEUM!! TWO MORE WARS AND YOUR STATUE GOES OUTSIDE THE ARENA FOREVER!"
       }
     },
     {
@@ -604,6 +604,8 @@
       },
       trophies: [],
       history: [],
+      socialPosts: [],
+      socialPostUsedFor: -1,
       pendingChoice: null,
       pendingTwist: null,
       twistRolledFor: -1,
@@ -624,6 +626,8 @@
     if (s.showman === undefined) s.showman = 0;
     if (s.respect === undefined) s.respect = 0;
     if (!Array.isArray(s.venuesWon)) s.venuesWon = [];
+    if (!Array.isArray(s.socialPosts)) s.socialPosts = [];
+    if (s.socialPostUsedFor === undefined) s.socialPostUsedFor = -1;
     if (!s.sandboxOppId) s.sandboxOppId = resolveOpponentForSave(17, s);
     if (!s.sandboxMode) s.sandboxMode = "defense";
     if (s.twistRolledFor === undefined) s.twistRolledFor = -1;
@@ -862,11 +866,168 @@
   }
 
   function pxSpan(text, fontId, scale, color, maxW, align) {
-    var attrs = 'class="px-txt" data-font="' + (fontId || "80") + '" data-scale="' + (scale || 0.58) + '" data-text="' + escAttr(String(text || "").toUpperCase()) + '"';
+    // Global readability boost: keep all Career Mode bitmap text big, bold & effortless to read!
+    var fid = fontId || "80";
+    var rawSc = Number(scale) || 0.65;
+    var boosted = (fid === "140")
+      ? Math.max(0.24, Math.min(0.36, rawSc * 1.15))
+      : Math.max(0.58, Math.min(0.92, rawSc * 1.38));
+    var attrs = 'class="px-txt" data-font="' + fid + '" data-scale="' + boosted.toFixed(2) + '" data-text="' + escAttr(String(text || "").toUpperCase()) + '"';
     if (color) attrs += ' data-color="' + escAttr(color) + '"';
     if (maxW) attrs += ' data-maxw="' + Math.round(maxW) + '"';
     if (align) attrs += ' data-align="' + escAttr(align) + '"';
     return "<span " + attrs + "></span>";
+  }
+
+  // ==================== FAKE SOCIAL MEDIA FEED ("CAGEGRAM") ====================
+  function makeHandle(name) {
+    return "@" + String(name || "FIGHTER").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 16);
+  }
+
+  function seedInitialSocialFeed(save) {
+    if (save.socialPosts && save.socialPosts.length) return;
+    var bout = getCurrentBout(save);
+    save.socialPosts = [
+      {
+        id: "init_1", isRival: true, author: makeHandle(bout.oppName), badge: "OPPONENT",
+        text: "WHO EVEN IS " + save.fighterName + "?! EASY MONEY THIS WEEKEND. DONT BLINK!",
+        likes: 142, acted: false, reply: ""
+      },
+      {
+        id: "init_2", isRival: false, author: "@COACH_TERRY", badge: "COACH",
+        text: "BIG CAMP WITH " + save.fighterName + " TODAY. HANDS LOOK SHARP AND KICKS ARE SNAPPING!",
+        likes: 88, acted: false, reply: ""
+      },
+      {
+        id: "init_3", isRival: false, author: "@CAGE_INSIDER", badge: "MEDIA",
+        text: "WORD FROM STREETBEEFS: NEW PROSPECT " + save.fighterName + " IS MAKING NOISE. WATCH THIS DEBUT!",
+        likes: 310, acted: false, reply: ""
+      }
+    ];
+    writeSave(save);
+  }
+
+  function pushPostFightSocial(save, bout, result) {
+    var nextBout = getCurrentBout(save);
+    var ts = Date.now();
+    var newPosts = [];
+    if (result.won) {
+      var headline = result.method === "KO"
+        ? (result.koKickKind === "high"
+            ? "OHHH!! " + save.fighterName + " JUST SLEPT " + bout.oppName + " WITH A VIRAL HEAD KICK KO!!"
+            : (result.koKickKind === "low"
+                ? "BRUTAL! " + save.fighterName + " CHOPPED " + bout.oppName + " DOWN WITH LEG KICKS!"
+                : "LIGHTS OUT! " + save.fighterName + " KNOCKED OUT " + bout.oppName + " IN ROUND " + (result.round || 1) + "!"))
+        : save.fighterName + " OUTCLASSED " + bout.oppName + " TO TAKE THE DECISION VICTORY!";
+      newPosts.push({
+        id: "pf_m_" + ts, isRival: false, author: "@ARIEL_MMA", badge: "VERIFIED MEDIA",
+        text: headline + " RECORD NOW " + save.wins + "-" + save.losses + "!",
+        likes: 450 + save.hype * 12, acted: false, reply: ""
+      });
+      if (nextBout && nextBout.oppName) {
+        newPosts.push({
+          id: "pf_r_" + ts, isRival: true, author: makeHandle(nextBout.oppName), badge: "NEXT OPPONENT",
+          text: "NICE WIN " + save.fighterName + ", BUT YOU HAVENT FOUGHT ANYBODY LIKE ME YET. SEE YOU SOON!",
+          likes: 280 + save.hype * 6, acted: false, reply: ""
+        });
+      }
+    } else {
+      newPosts.push({
+        id: "pf_l_" + ts, isRival: true, author: makeHandle(bout.oppName), badge: "RIVAL",
+        text: "TOLD EVERYBODY " + save.fighterName + " WAS ALL HYPE! RUN IT BACK IF YOU WANT ANOTHER LESSON!",
+        likes: 520, acted: false, reply: ""
+      });
+      newPosts.push({
+        id: "pf_f_" + ts, isRival: false, author: "@MMA_SUPERFAN", badge: "FAN",
+        text: "KEEP YOUR HEAD UP " + save.fighterName + "! HIT THE CAMP AND COME BACK STRONGER!",
+        likes: 195, acted: false, reply: ""
+      });
+    }
+    save.socialPosts = newPosts.concat(save.socialPosts || []).slice(0, 14);
+  }
+
+  function renderFeedTab(slot, root, save) {
+    seedInitialSocialFeed(save);
+    var bout = getCurrentBout(save);
+    var canPost = save.socialPostUsedFor !== save.boutIndex;
+
+    var postsHtml = (save.socialPosts || []).map(function (p) {
+      var replyHtml = p.reply
+        ? '<div class="social-reply-box">' + pxSpan(p.reply, "80", 0.46, "#ffea52", 680, "left") + '</div>'
+        : '';
+      var actionsHtml = p.acted
+        ? pxSpan("INTERACTED  -  " + p.likes + " LIKES", "80", 0.44, "#4ade80")
+        : '<div class="social-post-actions">' +
+            '<button type="button" class="bsb-btn blue-btn" data-sact="like" data-sid="' + p.id + '" style="min-height:30px;padding:4px 10px;">' + pxSpan("LIKE (+2 HYPE)", "80", 0.44) + '</button>' +
+            '<button type="button" class="bsb-btn" data-sact="trash" data-sid="' + p.id + '" style="min-height:30px;padding:4px 10px;">' + pxSpan("CLAP BACK (+8 HYPE)", "80", 0.44) + '</button>' +
+            '<button type="button" class="bsb-btn gold-btn" data-sact="respect" data-sid="' + p.id + '" style="min-height:30px;padding:4px 10px;">' + pxSpan("RESPECT (+5 HYPE)", "80", 0.44) + '</button>' +
+          '</div>';
+      return '<div class="social-post-card' + (p.isRival ? ' rival-post' : '') + '">' +
+        '<div class="social-post-head">' +
+          pxSpan(p.author + "  [" + p.badge + "]", "80", 0.50, p.isRival ? "#ff6b81" : "#38bdf8") +
+          pxSpan(p.likes + " LIKES", "80", 0.42, "#9eb7de") +
+        '</div>' +
+        pxSpan(p.text, "80", 0.48, "#ffffff", 700, "left") +
+        replyHtml +
+        actionsHtml +
+      '</div>';
+    }).join("");
+
+    slot.innerHTML =
+      '<div class="career-feed-wrap">' +
+        '<div class="career-feed-top">' +
+          pxSpan("CAGEGRAM FEED - INTERACT TO GAIN HYPE & PERSONA!", "80", 0.48, "#ffea52") +
+          '<button id="cf-new-post" class="bsb-btn gold-btn" type="button" style="min-height:32px;padding:5px 12px;" ' + (canPost ? '' : 'disabled') + '>' +
+            pxSpan(canPost ? ("CALL OUT " + bout.oppName.slice(0, 12) + " (+10 HYPE)") : "POSTED THIS WEEK", "80", 0.44) +
+          '</button>' +
+        '</div>' +
+        '<div class="career-feed-list">' + postsHtml + '</div>' +
+      '</div>';
+
+    var postBtn = document.getElementById("cf-new-post");
+    if (postBtn && canPost) {
+      postBtn.onclick = function () {
+        save.socialPostUsedFor = save.boutIndex;
+        save.hype += 10;
+        save.showman = (save.showman || 0) + 6;
+        save.socialPosts.unshift({
+          id: "me_" + Date.now(), isRival: false, author: makeHandle(save.fighterName), badge: "YOU",
+          text: "HEY " + makeHandle(bout.oppName) + " - SIGN THE CONTRACT AND SHOW UP READY. IM TAKING YOUR SPOT!",
+          likes: 340 + save.hype * 8, acted: true,
+          reply: makeHandle(bout.oppName) + " REPLIED: CAREFUL WHAT YOU WISH FOR! SEE YOU IN THE CAGE!"
+        });
+        writeSave(save);
+        renderCareerHub(root, save);
+      };
+    }
+
+    slot.querySelectorAll("[data-sact]").forEach(function (b) {
+      b.onclick = function () {
+        var act = b.getAttribute("data-sact");
+        var sid = b.getAttribute("data-sid");
+        var post = (save.socialPosts || []).find(function (x) { return x.id === sid; });
+        if (!post || post.acted) return;
+        post.acted = true;
+        if (act === "like") {
+          post.likes += 1;
+          save.hype += 2;
+          save.respect = (save.respect || 0) + 2;
+          post.reply = "YOU LIKED THIS POST (+2 HYPE, +2 RESPECT)";
+        } else if (act === "trash") {
+          post.likes += 48;
+          save.hype += 8;
+          save.showman = (save.showman || 0) + 6;
+          post.reply = makeHandle(save.fighterName) + ": ALL TALK! WATCH WHAT HAPPENS WHEN THE CAGE DOOR LOCKS! (+8 HYPE, +6 SHOWMAN)";
+        } else {
+          post.likes += 32;
+          save.hype += 5;
+          save.respect = (save.respect || 0) + 6;
+          post.reply = makeHandle(save.fighterName) + ": NOTHING BUT RESPECT. LET THE BEST FIGHTER WIN! (+5 HYPE, +6 RESPECT)";
+        }
+        writeSave(save);
+        renderCareerHub(root, save);
+      };
+    });
   }
 
   function hydrate(root) {
@@ -1015,10 +1176,11 @@
             '</div>' +
           '</div>' +
           '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-            '<button class="bsb-btn ' + (activeSubTab === "fight" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="fight" type="button">' + pxSpan(isPostGame ? "SANDBOX" : "FIGHT", "80", 0.52) + '</button>' +
-            '<button class="bsb-btn ' + (activeSubTab === "camp" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="camp" type="button">' + pxSpan("CAMP (" + save.campActionsLeft + ")", "80", 0.50) + '</button>' +
-            '<button class="bsb-btn ' + (activeSubTab === "trophies" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="trophies" type="button">' + pxSpan("TROPHIES " + save.trophies.length + "/" + TROPHIES.length, "80", 0.46) + '</button>' +
-            '<button id="ch-menu-btn" class="bsb-btn career-tab-btn" type="button">' + pxSpan("MENU", "80", 0.52) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "fight" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="fight" type="button">' + pxSpan(isPostGame ? "SANDBOX" : "FIGHT", "80", 0.50) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "camp" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="camp" type="button">' + pxSpan("CAMP (" + save.campActionsLeft + ")", "80", 0.48) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "feed" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="feed" type="button">' + pxSpan("FEED", "80", 0.50) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "trophies" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="trophies" type="button">' + pxSpan("TROPHIES " + save.trophies.length + "/" + TROPHIES.length, "80", 0.44) + '</button>' +
+            '<button id="ch-menu-btn" class="bsb-btn career-tab-btn" type="button">' + pxSpan("MENU", "80", 0.50) + '</button>' +
           '</div>' +
         '</div>' +
         '<div class="career-body" id="career-body-slot"></div>' +
@@ -1037,6 +1199,8 @@
       renderFightCardTab(slot, root, save, bout, act, sponsor, p1Url, p2Url, venueObj, isPostGame);
     } else if (activeSubTab === "camp") {
       renderCampTab(slot, root, save);
+    } else if (activeSubTab === "feed") {
+      renderFeedTab(slot, root, save);
     } else {
       renderTrophiesTab(slot, root, save);
     }
@@ -1573,11 +1737,11 @@
         lines.push(["SHOWMAN PPV GATE (+25%)", fmtMoney(ppvB)]);
       }
 
-      // Track venues won for GLOBAL ICON achievement
+      // Track venues won for GLOBAL ICON achievement (all 7 venues!)
       if (bout.venue && save.venuesWon.indexOf(bout.venue) === -1) {
         save.venuesWon.push(bout.venue);
       }
-      if (save.venuesWon.length >= 5) unlock("world_tour");
+      if (save.venuesWon.length >= 7) unlock("world_tour");
 
       unlock("first_win");
       if (save.streak >= 5) unlock("streak_5");
@@ -1676,6 +1840,7 @@
       save.pendingTwist = null;
       save.preCutsceneDoneFor = -1;
     }
+    pushPostFightSocial(save, bout, result);
     writeSave(save);
 
     var root = ensureOverlay();

@@ -20,7 +20,7 @@
 	<!-- Direct file:// Offline Asset Bundle (only loaded when opened locally via file://; skipped on Vercel/web!) -->
 	<script>
 		if (window.location && window.location.protocol === "file:") {
-			document.write('<script type="text/javascript" src="./assets/offline-bundle.js?v=9"><\/script>');
+			document.write('<script type="text/javascript" src="./assets/offline-bundle.js?v=10"><\/script>');
 		}
 	</script>
 	<script type="text/javascript" src="./poki-sdk.js?v=17"></script>
@@ -28,8 +28,8 @@
 	<script type="text/javascript" src="./assets/custom_fighters.js?v=21"></script>
 	<script type="text/javascript" src="./assets/mod_overrides.js?v=21"></script>
 	<script type="text/javascript" src="./BoxingPoki_customPreloader.js?v=17"></script>
-	<script type="text/javascript" src="./career-mode.js?v=23"></script>
-	<script type="text/javascript" src="./streetbeefs-mod.js?v=22"></script>
+	<script type="text/javascript" src="./career-mode.js?v=24"></script>
+	<script type="text/javascript" src="./streetbeefs-mod.js?v=25"></script>
 
 	<script>
 		window.addEventListener("touchmove", function (event) { event.preventDefault(); }, { capture: false, passive: false });
@@ -1046,6 +1046,35 @@
 			border-radius: 4px;
 			padding: 5px 10px;
 		}
+		/* Fake Social Media Feed ("CAGEGRAM") */
+		.career-feed-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+		.career-feed-top {
+			display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+			background: rgba(7,13,27,0.92); padding: 7px 12px; border-radius: 4px; border: 2px solid #000;
+		}
+		.career-feed-list {
+			flex: 1; min-height: 0; overflow-y: auto;
+			display: flex; flex-direction: column; gap: 8px; padding-right: 2px;
+		}
+		.social-post-card {
+			background: rgba(8,14,28,0.92);
+			border: 2px solid #000;
+			box-shadow: inset 0 0 0 1px #243b63;
+			border-radius: 5px;
+			padding: 9px 12px;
+			display: flex;
+			flex-direction: column;
+			gap: 7px;
+		}
+		.social-post-card.rival-post { box-shadow: inset 0 0 0 1px #ff1e42; }
+		.social-post-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+		.social-post-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+		.social-reply-box {
+			background: rgba(245, 184, 46, 0.14);
+			border-left: 3px solid #f5b82e;
+			padding: 5px 9px;
+			border-radius: 3px;
+		}
 	</style>
 </head>
 
@@ -1231,7 +1260,7 @@
 	</div>
 
 	<script type="text/javascript">
-		var ASSET_VER = "21";
+		var ASSET_VER = "22";
 
 		// ==================== NATIVE GAME BITMAP FONT RENDERER ====================
 		var FONT_IMAGES = {};
@@ -1386,13 +1415,15 @@
 			FONT_IMAGES[fid] = im;
 		});
 
-		// ==================== 5 VENUES (FIGHT NOW & CAREER CHAMPION) ====================
+		// ==================== 7 VENUES (FIGHT NOW & CAREER CHAMPION) ====================
 		var VENUES = [
 			{ id: "streetbeefs", name: "STREETBEEFS",     img: "./assets/venue_streetbeefs.png?v=" + ASSET_VER },
 			{ id: "ufc",         name: "UFC OCTAGON",     img: "./assets/venue_ufc.png?v=" + ASSET_VER },
 			{ id: "whitehouse",  name: "WHITE HOUSE 250", img: "./assets/venue_whitehouse.png?v=" + ASSET_VER },
 			{ id: "tokyo",       name: "TOKYO ARENA",     img: "./assets/venue_tokyo.png?v=" + ASSET_VER },
-			{ id: "vegas",       name: "VEGAS ROOFTOP",   img: "./assets/venue_vegas.png?v=" + ASSET_VER }
+			{ id: "vegas",       name: "VEGAS ROOFTOP",   img: "./assets/venue_vegas.png?v=" + ASSET_VER },
+			{ id: "pride",       name: "PRIDE FC RING",   img: "./assets/venue_pride.png?v=" + ASSET_VER },
+			{ id: "colosseum",   name: "ROMAN COLOSSEUM", img: "./assets/venue_colosseum.png?v=" + ASSET_VER }
 		];
 
 		function getVenueById(id) {

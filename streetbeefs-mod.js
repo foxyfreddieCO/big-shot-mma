@@ -181,8 +181,8 @@
     return out;
   }
 
-  // ==================== 5-VENUE & CAREER CHAMPION LOGIC ====================
-  var VALID_VENUES = { streetbeefs: 1, ufc: 1, whitehouse: 1, tokyo: 1, vegas: 1 };
+  // ==================== 7-VENUE & CAREER CHAMPION LOGIC ====================
+  var VALID_VENUES = { streetbeefs: 1, ufc: 1, whitehouse: 1, tokyo: 1, vegas: 1, pride: 1, colosseum: 1 };
 
   function readSavedChampVenue() {
     try {
@@ -296,7 +296,7 @@
         } catch (e) {}
       };
       var dataUri = window.__OFFLINE_DATA_URIS__ && window.__OFFLINE_DATA_URIS__[url];
-      img.src = dataUri ? dataUri : (url + "?v=7");
+      img.src = dataUri ? dataUri : (url + "?v=8");
     } catch (e) {}
   }
 
@@ -311,6 +311,10 @@
     loadPngBitmap(BitmapData, "ring:tokyo",       "./assets/ring_tokyo.png",        600, 194);
     loadPngBitmap(BitmapData, "bg:vegas",         "./assets/bg_vegas.png",          600, 256);
     loadPngBitmap(BitmapData, "ring:vegas",       "./assets/ring_vegas.png",        600, 194);
+    loadPngBitmap(BitmapData, "bg:pride",         "./assets/bg_pride.png",          600, 256);
+    loadPngBitmap(BitmapData, "ring:pride",       "./assets/ring_pride.png",        600, 194);
+    loadPngBitmap(BitmapData, "bg:colosseum",     "./assets/bg_colosseum.png",      600, 256);
+    loadPngBitmap(BitmapData, "ring:colosseum",   "./assets/ring_colosseum.png",    600, 194);
     // STUN!-style pixel-art impact callout sprites
     loadPngBitmap(BitmapData, "callout:headkick", "./assets/callout_headkick.png",  124, 50);
     loadPngBitmap(BitmapData, "callout:lowkick",  "./assets/callout_lowkick.png",   120, 50);
@@ -1622,7 +1626,7 @@
         var venue = getActiveVenue(Engine, Script);
         var refKey = (venue === "streetbeefs") ? "ref:sb" :
                      (venue === "whitehouse")  ? "ref:whitehouse" :
-                     (venue === "vegas")       ? "ref:vegas" : "ref:ufc";
+                     (venue === "vegas" || venue === "colosseum") ? "ref:vegas" : "ref:ufc";
         // Swap the actor's own BitmapData (NOT whenDrawing!) so Referee (ActorEvents_138) stays on top!
         swapActorToKeyOrRestore(this.actor, refKey, "ref:ani1");
         return res;

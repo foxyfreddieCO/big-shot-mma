@@ -24,6 +24,18 @@
         "skinHex": "#6c3a25",
         "shortsHex": "#333f4b",
         "trimHex": "#ffffff"
+      },
+      "8": {
+        "name": "ILIA TOPURIA",
+        "maxHp": 90,
+        "power": 1.75,
+        "chin": 6,
+        "speed": 7,
+        "kickChance": 20,
+        "aggressive": true,
+        "skinHex": "#e4905e",
+        "shortsHex": "#d80d1b",
+        "trimHex": "#121212"
       }
     },
     "p2": {
@@ -50,6 +62,18 @@
         "skinHex": "#6c3a25",
         "shortsHex": "#333f4b",
         "trimHex": "#ffffff"
+      },
+      "13": {
+        "name": "ILIA TOPURIA",
+        "maxHp": 90,
+        "power": 1.75,
+        "chin": 6,
+        "speed": 7,
+        "kickChance": 20,
+        "aggressive": true,
+        "skinHex": "#e4905e",
+        "shortsHex": "#d80d1b",
+        "trimHex": "#121212"
       }
     }
   },
