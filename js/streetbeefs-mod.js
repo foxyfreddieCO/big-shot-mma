@@ -1641,6 +1641,9 @@
                      (venue === "colosseum")   ? "ref:colosseum" : "ref:ufc";
         // Swap the actor's own BitmapData (NOT whenDrawing!) so Referee (ActorEvents_138) stays on top!
         swapActorToKeyOrRestore(this.actor, refKey, "ref:ani1");
+        if (typeof window.syncMobileKickControls === "function") {
+          window.syncMobileKickControls();
+        }
         return res;
       };
     }
@@ -2897,6 +2900,9 @@
       var origDraw = targetClass.prototype._event_Drawing;
       targetClass.prototype._event_Drawing = function (g) {
         var res = origDraw ? origDraw.apply(this, arguments) : null;
+        if (typeof window.syncMobileKickControls === "function") {
+          window.syncMobileKickControls();
+        }
         var ga = Engine.engine;
         if (!ga || !g) return res;
         var p1Out = !!ga.getGameAttribute("P1out");
@@ -3590,7 +3596,8 @@
     performP1Kick(kind, Script, Engine);
   };
 
-  // Sync on-screen mobile kick buttons with fight state
+  // Sync on-screen mobile kick buttons frame-for-frame with native CROSS & JAB mobile buttons!
+  var lastMobileKickShow = null;
   window.syncMobileKickControls = function (force) {
     var el = document.getElementById("mobile-kick-container");
     if (!el) return;
@@ -3600,9 +3607,15 @@
     var ga = Engine ? Engine.engine : null;
 
     var isFight = !!(Script && isFightScene(Script));
-    var fightOver = !!(ga && (ga.getGameAttribute("fightOver") || ga.getGameAttribute("RoundOver") || ga.getGameAttribute("P1out") || ga.getGameAttribute("p2out") || ga.getGameAttribute("2player")));
+    var is2P = !!(ga && ga.getGameAttribute("2player"));
+    var roundOver = !!(ga && ga.getGameAttribute("RoundOver"));
     var isPaused = !!(ga && typeof ga.isPaused === "function" && ga.isPaused());
     var modalOpen = !!(window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__);
+
+    // Match native CROSS / JAB buttons 1:1: stay visible during knockdown fall until the Ref Count
+    // screen (ActorType 94) actually appears, and hide on post-fight Continue (ActorType 42) or pause!
+    var refScreenUp = isFight && !!getFirstActor(Script, 94);
+    var continueUp = isFight && !!getFirstActor(Script, 42);
 
     var isTouch = ("ontouchstart" in window) ||
                   (navigator.maxTouchPoints > 0) ||
@@ -3610,8 +3623,11 @@
                   (ga && !!ga.getGameAttribute("RunningOnMobile")) ||
                   !!window.__SHOW_MOBILE_CONTROLS__;
 
-    var show = !modalOpen && isFight && !fightOver && !isPaused && (force !== undefined ? !!force : isTouch);
-    el.style.display = show ? "block" : "none";
+    var show = !modalOpen && isFight && !is2P && !roundOver && !refScreenUp && !continueUp && !isPaused && (force !== undefined ? !!force : isTouch);
+    if (show !== lastMobileKickShow) {
+      lastMobileKickShow = show;
+      el.style.display = show ? "block" : "none";
+    }
   };
 
   // Sync pixel-exact Main Menu GRAND PRIX button directly under FIGHT NOW!
