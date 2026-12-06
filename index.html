@@ -20,16 +20,17 @@
 	<!-- Direct file:// Offline Asset Bundle (only loaded when opened locally via file://; skipped on Vercel/web!) -->
 	<script>
 		if (window.location && window.location.protocol === "file:") {
-			document.write('<script type="text/javascript" src="./assets/offline-bundle.js?v=10"><\/script>');
+			document.write('<script type="text/javascript" src="./assets/offline-bundle.js?v=13"><\/script>');
 		}
 	</script>
-	<script type="text/javascript" src="./poki-sdk.js?v=17"></script>
+	<script type="text/javascript" src="./js/poki-sdk.js?v=18"></script>
 	<script type="text/javascript" src="./assets/game-fonts.js?v=17"></script>
 	<script type="text/javascript" src="./assets/custom_fighters.js?v=21"></script>
 	<script type="text/javascript" src="./assets/mod_overrides.js?v=21"></script>
-	<script type="text/javascript" src="./BoxingPoki_customPreloader.js?v=17"></script>
-	<script type="text/javascript" src="./career-mode.js?v=24"></script>
-	<script type="text/javascript" src="./streetbeefs-mod.js?v=25"></script>
+	<script type="text/javascript" src="./js/BoxingPoki_customPreloader.js?v=18"></script>
+	<script type="text/javascript" src="./js/career-mode.js?v=25"></script>
+	<script type="text/javascript" src="./js/grandprix-mode.js?v=3"></script>
+	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=28"></script>
 
 	<script>
 		window.addEventListener("touchmove", function (event) { event.preventDefault(); }, { capture: false, passive: false });
@@ -1075,6 +1076,452 @@
 			padding: 5px 9px;
 			border-radius: 3px;
 		}
+
+		/* ==================== MAIN MENU GRAND PRIX BUTTON (1:1 NATIVE TWIN OF CAREER & FIGHT NOW) ==================== */
+		#main-gp-btn {
+			position: absolute;
+			z-index: 820;
+			display: none;
+			padding: 0;
+			margin: 0;
+			border: none;
+			background: transparent;
+			cursor: pointer;
+			outline: none;
+			transform-origin: center center;
+			transition: transform 0.06s linear;
+			-webkit-tap-highlight-color: transparent;
+		}
+		#main-gp-btn img {
+			display: block;
+			width: 100%;
+			height: 100%;
+			image-rendering: pixelated;
+			pointer-events: none;
+		}
+		#main-gp-btn:hover,
+		#main-gp-btn.gp-kb-selected {
+			transform: scale(1.07);
+		}
+		#main-gp-btn.gp-pressed {
+			transform: scale(0.99);
+		}
+
+		/* ==================== PRIDE GRAND PRIX MODAL & SPINNING WHEEL ==================== */
+		#mma-gp-menu {
+			position: absolute;
+			inset: 0;
+			z-index: 999;
+			display: none;
+			align-items: center;
+			justify-content: center;
+			background: rgba(0, 0, 0, 0.88);
+		}
+		.gp-titles-pill {
+			background: rgba(255, 201, 43, 0.16);
+			border: 2px solid #ffc92b;
+			border-radius: 3px;
+			padding: 2px 8px;
+			display: inline-flex;
+			align-items: center;
+		}
+		.gp-select-grid {
+			flex: 1;
+			min-height: 0;
+			display: grid;
+			grid-template-columns: 1.05fr 1fr;
+			gap: 2.4%;
+			align-items: stretch;
+		}
+		.gp-info-panel {
+			display: flex;
+			flex-direction: column;
+			gap: 7px;
+			justify-content: space-between;
+		}
+		.gp-top-controls {
+			display: grid;
+			grid-template-columns: 1.15fr 0.85fr;
+			gap: 8px;
+			align-items: center;
+		}
+		.gp-venue-box .bsb-venue-stage {
+			width: 100%;
+			max-width: 175px;
+		}
+		.gp-diff-box {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 5px;
+		}
+		.gp-diff-box .bsb-diff-row {
+			display: flex;
+			gap: 4px;
+			flex-wrap: wrap;
+			justify-content: center;
+		}
+		.gp-ladder {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			background: rgba(6, 17, 36, 0.72);
+			border: 2px solid #000;
+			padding: 6px 8px;
+			border-radius: 3px;
+		}
+		.gp-ladder-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 3px 6px;
+			background: rgba(255, 255, 255, 0.05);
+			border-left: 3px solid #ffc92b;
+		}
+		.gp-rule-banner {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 3px;
+			background: rgba(168, 12, 42, 0.34);
+			border: 2px solid #ff2947;
+			padding: 5px 8px;
+			border-radius: 3px;
+			text-align: center;
+		}
+
+		/* Bracket Progress Bar */
+		.gp-bracket-bar {
+			display: flex;
+			align-items: center;
+			gap: 4px;
+		}
+		.gp-brk-step {
+			display: inline-flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 1px;
+			background: rgba(10, 26, 54, 0.85);
+			border: 2px solid #2b548f;
+			padding: 2px 6px;
+			border-radius: 3px;
+		}
+		.gp-brk-step.done {
+			border-color: #3ee87a;
+			background: rgba(20, 82, 46, 0.55);
+		}
+		.gp-brk-step.current {
+			border-color: #ffc92b;
+			background: rgba(180, 128, 10, 0.35);
+			box-shadow: 0 0 8px rgba(255, 201, 43, 0.5);
+		}
+		.gp-brk-arrow {
+			color: #7fa4d6;
+			font-family: monospace;
+			font-weight: 900;
+			font-size: 12px;
+		}
+
+		/* Wheel Screen 3-Column Layout */
+		.gp-wheel-layout {
+			flex: 1;
+			min-height: 0;
+			display: grid;
+			grid-template-columns: 0.92fr 1.25fr 0.92fr;
+			gap: 1.8%;
+			align-items: stretch;
+		}
+		.gp-fighter-card {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: space-between;
+			padding: 7px 8px;
+			gap: 4px;
+		}
+		.gp-opp-card.locked-flash {
+			border-color: #ffc92b;
+			box-shadow: inset 0 0 0 2px #3ee87a, 0 0 16px rgba(255, 201, 43, 0.65);
+		}
+		.gp-card-tag {
+			width: 100%;
+			text-align: center;
+			padding-bottom: 2px;
+			border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+		}
+		.gp-mini-portrait-wrap {
+			position: relative;
+			width: min(86px, 14vh);
+			height: min(84px, 13.6vh);
+			border: 3px solid #000;
+			box-shadow: inset 0 0 0 2px #ffc92b;
+			background: #0d254a;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			overflow: hidden;
+		}
+		.gp-mini-portrait-wrap.p2-wrap {
+			box-shadow: inset 0 0 0 2px #ff3b5c;
+		}
+		.gp-mini-portrait-wrap img {
+			width: 100%;
+			height: 100%;
+			object-fit: contain;
+		}
+		.gp-face-pill {
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			background: rgba(0, 0, 0, 0.84);
+			border-top: 2px solid #3ee87a;
+			text-align: center;
+			padding: 1px 2px;
+		}
+		.gp-card-name {
+			width: 100%;
+			background: rgba(7, 17, 36, 0.85);
+			border: 2px solid #000;
+			padding: 3px 4px;
+			text-align: center;
+		}
+		.gp-stat-bars {
+			width: 100%;
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+		}
+		.gp-stat-row {
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+		}
+		.gp-stat-lbl {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+		}
+		.gp-bar-track {
+			width: 100%;
+			height: 7px;
+			background: #071124;
+			border: 1px solid #000;
+			overflow: hidden;
+		}
+		.gp-bar-fill {
+			height: 100%;
+			transition: width 0.25s ease;
+		}
+		.gp-damage-meter {
+			width: 100%;
+			text-align: center;
+			background: rgba(0, 0, 0, 0.55);
+			border: 1px solid rgba(255, 255, 255, 0.16);
+			padding: 3px 4px;
+		}
+
+		.gp-wheel-center {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			min-height: 0;
+			gap: 4px;
+		}
+		.gp-wheel-canvas-wrap {
+			flex: 1;
+			min-height: 0;
+			width: 100%;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		#gp-wheel-canvas {
+			max-width: 100%;
+			max-height: 100%;
+			aspect-ratio: 1 / 1;
+			display: block;
+		}
+		.gp-wheel-status {
+			background: rgba(7, 17, 36, 0.88);
+			border: 2px solid #000;
+			box-shadow: inset 0 0 0 1px #3c78c8;
+			padding: 3px 10px;
+			text-align: center;
+		}
+		.gp-pulse-ready {
+			animation: gpReadyPulse 0.9s infinite alternate ease-in-out;
+		}
+		@keyframes gpReadyPulse {
+			from { box-shadow: inset 0 -3px 0 #8a0820, 0 3px 0 #000, 0 0 6px rgba(255, 201, 43, 0.45); }
+			to   { box-shadow: inset 0 -3px 0 #8a0820, 0 3px 0 #000, 0 0 20px rgba(255, 201, 43, 0.95); }
+		}
+
+		/* Eliminated Screen */
+		.gp-elim-body {
+			flex: 1;
+			min-height: 0;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.gp-elim-card {
+			width: 92%;
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+			padding: 14px 16px;
+		}
+		.gp-elim-hero {
+			display: flex;
+			align-items: center;
+			gap: 16px;
+		}
+		.gp-elim-meta {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+		}
+		.gp-elim-history {
+			display: grid;
+			grid-template-columns: repeat(2, 1fr);
+			gap: 8px;
+		}
+		.gp-hist-pill {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			background: rgba(7, 17, 36, 0.85);
+			border: 2px solid #2b548f;
+			padding: 5px 8px;
+		}
+		.gp-hist-pill.win  { border-color: #3ee87a; }
+		.gp-hist-pill.loss { border-color: #ff2947; }
+		.gp-hist-pill img {
+			width: 36px;
+			height: 36px;
+			object-fit: contain;
+			border: 1px solid #000;
+			background: #0d254a;
+		}
+		.gp-hist-pill > div {
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+		}
+
+		/* PRIDE GRAND PRIX CHAMPION TROPHY SCREEN */
+		.gp-trophy-screen {
+			position: relative;
+			padding: 0 !important;
+			overflow: hidden;
+			background: #060c1a !important;
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+		}
+		.gp-trophy-art {
+			position: absolute;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			z-index: 1;
+		}
+		.gp-trophy-vignette {
+			position: absolute;
+			inset: 0;
+			z-index: 2;
+			background: linear-gradient(
+				to bottom,
+				rgba(5, 10, 24, 0.86) 0%,
+				rgba(5, 10, 24, 0.12) 24%,
+				rgba(5, 10, 24, 0.08) 66%,
+				rgba(5, 10, 24, 0.92) 100%
+			);
+			pointer-events: none;
+		}
+		.gp-trophy-top {
+			position: relative;
+			z-index: 3;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 4px;
+			padding: 10px 16px 4px;
+			text-align: center;
+		}
+		.gp-trophy-banner {
+			background: rgba(12, 22, 48, 0.78);
+			border: 2px solid #ffc92b;
+			box-shadow: 0 3px 0 #000, 0 0 16px rgba(255, 201, 43, 0.55);
+			padding: 4px 14px;
+		}
+		.gp-trophy-sub {
+			background: rgba(0, 0, 0, 0.72);
+			padding: 2px 10px;
+			border-radius: 2px;
+		}
+		.gp-trophy-bottom {
+			position: relative;
+			z-index: 3;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			padding: 8px 14px 10px;
+		}
+		.gp-champ-strip {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			background: rgba(8, 18, 38, 0.86);
+			border: 2px solid #ffc92b;
+			padding: 5px 8px;
+		}
+		.gp-champ-hero {
+			display: flex;
+			align-items: center;
+			gap: 7px;
+			padding-right: 8px;
+			border-right: 2px solid rgba(255, 201, 43, 0.35);
+		}
+		.gp-champ-hero img {
+			width: 44px;
+			height: 43px;
+			object-fit: contain;
+			border: 2px solid #ffc92b;
+			background: #0d254a;
+		}
+		.gp-champ-meta {
+			display: flex;
+			flex-direction: column;
+			gap: 3px;
+		}
+		.gp-defeated-row {
+			display: flex;
+			align-items: center;
+			gap: 5px;
+		}
+		.gp-defeated-chip {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 2px;
+		}
+		.gp-defeated-chip img {
+			width: 30px;
+			height: 30px;
+			object-fit: contain;
+			border: 1px solid #3ee87a;
+			background: #0d254a;
+		}
+		.gp-trophy-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
 	</style>
 </head>
 
@@ -1084,6 +1531,14 @@
 
 		<!-- Revamped Story Career Mode Modal -->
 		<div id="story-career-modal"></div>
+
+		<!-- Pixel-Exact Main Menu GRAND PRIX Button (directly under FIGHT NOW!) -->
+		<button id="main-gp-btn" type="button" aria-label="Grand Prix Mode" title="PRIDE Grand Prix 4-Fight Tournament">
+			<img id="main-gp-btn-img" src="./assets/btn_grandprix.png?v=23" alt="GRAND PRIX" />
+		</button>
+
+		<!-- PRIDE Grand Prix Mode Modal -->
+		<div id="mma-gp-menu"></div>
 
 		<!-- Mobile / Touch On-Screen Kick Buttons (1:1 Native Match directly above CROSS & JAB!) -->
 		<div id="mobile-kick-container" style="display:none;">
@@ -1260,7 +1715,8 @@
 	</div>
 
 	<script type="text/javascript">
-		var ASSET_VER = "22";
+		var ASSET_VER = "23";
+		window.__ASSET_VER__ = ASSET_VER;
 
 		// ==================== NATIVE GAME BITMAP FONT RENDERER ====================
 		var FONT_IMAGES = {};
@@ -1539,6 +1995,13 @@
 			}
 			return "./assets/portraits/" + prefix + "_" + f.id + ".png?v=" + ASSET_VER;
 		}
+
+		// Expose shared live rosters, venues & portrait resolver for Grand Prix Mode & Career Mode
+		window.getP1Roster = function () { return P1_ROSTER; };
+		window.getP2Roster = function () { return P2_ROSTER; };
+		window.getVenuesList = function () { return VENUES; };
+		window.getFighterPortraitUrl = getFighterPortraitSrc;
+		window.renderBitmapText = renderBitmapText;
 
 		var p1Idx = 0;
 		var p2Idx = 16; // Gerard Steele default opponent
@@ -1923,9 +2386,57 @@
 		setupMobileKickButton("btn-lo-kick", "low");
 		setupMobileKickButton("btn-hi-kick", "high");
 
+		// Wire Main Menu GRAND PRIX pixel-exact button (under FIGHT NOW)
+		(function setupMainGrandPrixBtn() {
+			var btn = document.getElementById("main-gp-btn");
+			var img = document.getElementById("main-gp-btn-img");
+			if (!btn || !img) return;
+			var upRel = "./assets/btn_grandprix.png";
+			var dnRel = "./assets/btn_grandprix_down.png";
+			var upSrc = (window.__OFFLINE_DATA_URIS__ && window.__OFFLINE_DATA_URIS__[upRel]) ? window.__OFFLINE_DATA_URIS__[upRel] : (upRel + "?v=" + ASSET_VER);
+			var dnSrc = (window.__OFFLINE_DATA_URIS__ && window.__OFFLINE_DATA_URIS__[dnRel]) ? window.__OFFLINE_DATA_URIS__[dnRel] : (dnRel + "?v=" + ASSET_VER);
+			img.src = upSrc;
+
+			btn.addEventListener("mouseenter", function () {
+				if (typeof window.selectGrandPrixMenuHover === "function") window.selectGrandPrixMenuHover(true);
+			});
+			btn.addEventListener("mouseleave", function () {
+				btn.classList.remove("gp-pressed");
+				img.src = upSrc;
+				if (typeof window.selectGrandPrixMenuHover === "function") window.selectGrandPrixMenuHover(false);
+			});
+			btn.addEventListener("mousedown", function () {
+				btn.classList.add("gp-pressed");
+				img.src = dnSrc;
+			});
+			btn.addEventListener("touchstart", function () {
+				btn.classList.add("gp-pressed");
+				img.src = dnSrc;
+			}, { passive: true });
+			btn.addEventListener("click", function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__GRAND_PRIX_OPEN__) return;
+				btn.classList.add("gp-pressed");
+				img.src = dnSrc;
+				try {
+					var HX = window.__SB_HX__;
+					var Script = HX && HX["com.stencyl.behavior.Script"];
+					if (Script) Script.playSound(Script.getSound(214));
+				} catch (err) {}
+				setTimeout(function () {
+					btn.classList.remove("gp-pressed");
+					img.src = upSrc;
+					if (typeof window.openGrandPrixMode === "function") {
+						window.openGrandPrixMode();
+					}
+				}, 75);
+			});
+		})();
+
 		// Mobile tap to advance Tutorial or Post-Fight "PRESS SPACE TO CONTINUE" (ActorType 42)
 		window.addEventListener("touchend", function (e) {
-			if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__) return;
+			if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__) return;
 			var HX = window.__SB_HX__;
 			var Script = HX ? HX["com.stencyl.behavior.Script"] : null;
 			if (!Script) return;
