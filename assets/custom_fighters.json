@@ -48,6 +48,18 @@
         "skinHex": "#c98a57",
         "shortsHex": "#1c1c1c",
         "trimHex": "#141414"
+      },
+      "5": {
+        "name": "DEATH SENTENCE",
+        "maxHp": 55,
+        "power": 0.9,
+        "chin": 4,
+        "speed": 7,
+        "kickChance": 60,
+        "aggressive": true,
+        "skinHex": "#6c3a25",
+        "shortsHex": "#333f4b",
+        "trimHex": "#ffffff"
       }
     },
     "p2": {
@@ -98,6 +110,18 @@
         "skinHex": "#c98a57",
         "shortsHex": "#1c1c1c",
         "trimHex": "#141414"
+      },
+      "5": {
+        "name": "DEATH SENTENCE",
+        "maxHp": 55,
+        "power": 0.9,
+        "chin": 4,
+        "speed": 7,
+        "kickChance": 60,
+        "aggressive": true,
+        "skinHex": "#6c3a25",
+        "shortsHex": "#333f4b",
+        "trimHex": "#ffffff"
       }
     }
   },

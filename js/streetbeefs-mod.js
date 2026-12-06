@@ -724,6 +724,391 @@
     return bmp;
   }
 
+  // ==================== 16-BIT PIXEL-ART UFC 5 BROADCAST HUD RENDERER ====================
+  var HUD_FONT_5X7 = {
+    "A": ["01110","10001","10001","11111","10001","10001","10001"],
+    "B": ["11110","10001","10001","11110","10001","10001","11110"],
+    "C": ["01111","10000","10000","10000","10000","10000","01111"],
+    "D": ["11110","10001","10001","10001","10001","10001","11110"],
+    "E": ["11111","10000","10000","11110","10000","10000","11111"],
+    "F": ["11111","10000","10000","11110","10000","10000","10000"],
+    "G": ["01111","10000","10000","10111","10001","10001","01110"],
+    "H": ["10001","10001","10001","11111","10001","10001","10001"],
+    "I": ["11111","00100","00100","00100","00100","00100","11111"],
+    "J": ["00111","00010","00010","00010","10010","10010","01100"],
+    "K": ["10001","10010","10100","11000","10100","10010","10001"],
+    "L": ["10000","10000","10000","10000","10000","10000","11111"],
+    "M": ["10001","11011","10101","10101","10001","10001","10001"],
+    "N": ["10001","11001","10101","10011","10001","10001","10001"],
+    "O": ["01110","10001","10001","10001","10001","10001","01110"],
+    "P": ["11110","10001","10001","11110","10000","10000","10000"],
+    "Q": ["01110","10001","10001","10001","10101","10010","01101"],
+    "R": ["11110","10001","10001","11110","10100","10010","10001"],
+    "S": ["01111","10000","10000","01110","00001","00001","11110"],
+    "T": ["11111","00100","00100","00100","00100","00100","00100"],
+    "U": ["10001","10001","10001","10001","10001","10001","01110"],
+    "V": ["10001","10001","10001","10001","10001","01010","00100"],
+    "W": ["10001","10001","10001","10101","10101","11011","10001"],
+    "X": ["10001","10001","01010","00100","01010","10001","10001"],
+    "Y": ["10001","10001","01010","00100","00100","00100","00100"],
+    "Z": ["11111","00001","00010","00100","01000","10000","11111"],
+    "0": ["01110","10011","10101","10101","11001","10001","01110"],
+    "1": ["00100","01100","00100","00100","00100","00100","01110"],
+    "2": ["01110","10001","00001","00110","01000","10000","11111"],
+    "3": ["11110","00001","00001","01110","00001","00001","11110"],
+    "4": ["00010","00110","01010","10010","11111","00010","00010"],
+    "5": ["11111","10000","11110","00001","00001","10001","01110"],
+    "6": ["01110","10000","11110","10001","10001","10001","01110"],
+    "7": ["11111","00001","00010","00100","01000","01000","01000"],
+    "8": ["01110","10001","10001","01110","10001","10001","01110"],
+    "9": ["01110","10001","10001","01111","00001","00010","01100"],
+    ":": ["00","00","11","00","11","00","00"],
+    "/": ["00001","00010","00010","00100","01000","01000","10000"],
+    "-": ["0000","0000","0000","1111","0000","0000","0000"],
+    ".": ["00","00","00","00","00","11","11"],
+    "'": ["11","11","00","00","00","00","00"],
+    "!": ["11","11","11","11","11","00","11"],
+    " ": ["000","000","000","000","000","000","000"]
+  };
+
+  var hudTextCache = Object.create(null);
+  var hudTextCacheCount = 0;
+
+  function getHudTextBitmap(BitmapData, text, rgbHex, scale, outlineHex) {
+    var str = String(text || "").toUpperCase();
+    var sc = Math.max(1, scale | 0);
+    var outHex = (outlineHex === undefined) ? 0x000000 : outlineHex;
+    var key = str + "|" + rgbHex + "|" + sc + "|" + outHex;
+    if (hudTextCache[key]) return hudTextCache[key];
+    if (hudTextCacheCount > 180) {
+      hudTextCache = Object.create(null);
+      hudTextCacheCount = 0;
+    }
+
+    var spacing = 1;
+    var rawW = 0;
+    for (var i = 0; i < str.length; i++) {
+      var gl = HUD_FONT_5X7[str[i]] || HUD_FONT_5X7[" "];
+      rawW += gl[0].length + (i < str.length - 1 ? spacing : 0);
+    }
+    var pad = (outHex !== null) ? 1 : 0;
+    var W = Math.max(1, rawW * sc + pad * 2);
+    var H = 7 * sc + pad * 2;
+    var bmp = new BitmapData(W, H, true, 0);
+
+    var fgCol = argb(255, (rgbHex >> 16) & 255, (rgbHex >> 8) & 255, rgbHex & 255);
+    var olCol = (outHex !== null) ? argb(255, (outHex >> 16) & 255, (outHex >> 8) & 255, outHex & 255) : 0;
+
+    // Pass 1: 1px crisp pixel outline (4-way + bottom-right drop shadow)
+    if (outHex !== null) {
+      var cx1 = 0;
+      for (var i1 = 0; i1 < str.length; i1++) {
+        var g1 = HUD_FONT_5X7[str[i1]] || HUD_FONT_5X7[" "];
+        for (var gy = 0; gy < 7; gy++) {
+          var row = g1[gy];
+          for (var gx = 0; gx < row.length; gx++) {
+            if (row[gx] === "1") {
+              var bx = pad + (cx1 + gx) * sc;
+              var by = pad + gy * sc;
+              for (var sy = 0; sy < sc; sy++) {
+                for (var sx = 0; sx < sc; sx++) {
+                  var px = bx + sx, py = by + sy;
+                  if (px - 1 >= 0) bmp.setPixel32(px - 1, py, olCol);
+                  if (px + 1 < W)  bmp.setPixel32(px + 1, py, olCol);
+                  if (py - 1 >= 0) bmp.setPixel32(px, py - 1, olCol);
+                  if (py + 1 < H)  bmp.setPixel32(px, py + 1, olCol);
+                  if (px + 1 < W && py + 1 < H) bmp.setPixel32(px + 1, py + 1, olCol);
+                }
+              }
+            }
+          }
+        }
+        cx1 += g1[0].length + spacing;
+      }
+    }
+
+    // Pass 2: crisp foreground glyph pixels
+    var cx2 = 0;
+    for (var i2 = 0; i2 < str.length; i2++) {
+      var g2 = HUD_FONT_5X7[str[i2]] || HUD_FONT_5X7[" "];
+      for (var gy2 = 0; gy2 < 7; gy2++) {
+        var row2 = g2[gy2];
+        for (var gx2 = 0; gx2 < row2.length; gx2++) {
+          if (row2[gx2] === "1") {
+            var bx2 = pad + (cx2 + gx2) * sc;
+            var by2 = pad + gy2 * sc;
+            for (var sy2 = 0; sy2 < sc; sy2++) {
+              for (var sx2 = 0; sx2 < sc; sx2++) {
+                bmp.setPixel32(bx2 + sx2, by2 + sy2, fgCol);
+              }
+            }
+          }
+        }
+      }
+      cx2 += g2[0].length + spacing;
+    }
+
+    hudTextCache[key] = bmp;
+    hudTextCacheCount++;
+    return bmp;
+  }
+
+  function getPillRowInset(rowIdx, h, r) {
+    var d = Math.min(rowIdx, h - 1 - rowIdx);
+    if (r >= 5) {
+      if (d === 0) return 4;
+      if (d === 1) return 2;
+      if (d === 2) return 1;
+      if (d === 3) return 1;
+      return 0;
+    }
+    if (r >= 3) {
+      if (d === 0) return 2;
+      if (d === 1) return 1;
+      return 0;
+    }
+    if (r >= 2) {
+      return d === 0 ? 1 : 0;
+    }
+    return 0;
+  }
+
+  // Draws a true 16-bit integer-stepped rounded pill with 1px black border, inner bevel rim, and dark trough
+  function drawPixelPillShell(g, x, y, w, h, r, bgCol, borderCol, rimCol) {
+    g.drawActor = false;
+    g.actor = null;
+    g.x = 0;
+    g.y = 0;
+    g.alpha = 1;
+    g.strokeSize = 0;
+
+    // Outer 1px black pixel silhouette
+    g.fillColor = borderCol;
+    for (var row = 0; row < h; row++) {
+      var ins = getPillRowInset(row, h, r);
+      g.fillRect(x + ins, y + row, Math.max(0, w - ins * 2), 1);
+    }
+
+    // Inner 1px metallic rim (inset by 1px vertically & horizontally)
+    if (rimCol !== null && h > 4 && w > 4) {
+      g.fillColor = rimCol;
+      var ih = h - 2;
+      var ir = Math.max(1, r - 1);
+      for (var r2 = 0; r2 < ih; r2++) {
+        var ins2 = getPillRowInset(r2, ih, ir);
+        g.fillRect(x + 1 + ins2, y + 1 + r2, Math.max(0, w - 2 - ins2 * 2), 1);
+      }
+    }
+
+    // Deep obsidian trough (inset by 2px)
+    var pad = (rimCol !== null) ? 2 : 1;
+    if (h > pad * 2 && w > pad * 2) {
+      g.fillColor = bgCol;
+      var th = h - pad * 2;
+      var tr = Math.max(1, r - pad);
+      for (var r3 = 0; r3 < th; r3++) {
+        var ins3 = getPillRowInset(r3, th, tr);
+        g.fillRect(x + pad + ins3, y + pad + r3, Math.max(0, w - pad * 2 - ins3 * 2), 1);
+      }
+    }
+  }
+
+  // Draws a rounded health fill strictly clipped to the pill's stepped interior rows!
+  function drawPixelPillFill(g, x, y, w, h, r, pad, fillLeft, fillRight, hiCol, midCol, loCol) {
+    var th = h - pad * 2;
+    var tr = Math.max(1, r - pad);
+    var minX = x + pad;
+    var maxX = x + w - pad;
+    var fl = Math.max(minX, Math.round(fillLeft));
+    var fr = Math.min(maxX, Math.round(fillRight));
+    if (fr <= fl) return;
+
+    g.drawActor = false;
+    g.actor = null;
+    g.x = 0;
+    g.y = 0;
+    g.alpha = 1;
+    g.strokeSize = 0;
+
+    for (var row = 0; row < th; row++) {
+      var ins = getPillRowInset(row, th, tr);
+      var rowL = Math.max(fl, minX + ins);
+      var rowR = Math.min(fr, maxX - ins);
+      if (rowR <= rowL) continue;
+      if (row <= 1) g.fillColor = hiCol;
+      else if (row >= th - 2) g.fillColor = loCol;
+      else g.fillColor = midCol;
+      g.fillRect(rowL, y + pad + row, rowR - rowL, 1);
+    }
+  }
+
+  function getDisplayFighterName(isP1, Engine) {
+    try {
+      if (!isP1) {
+        if (window.__GRAND_PRIX_FIGHT__ && window.__GRAND_PRIX_FIGHT__.oppName) {
+          return String(window.__GRAND_PRIX_FIGHT__.oppName).toUpperCase();
+        }
+        if (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.bout && window.__STORY_FIGHT_ACTIVE__.bout.oppName) {
+          return String(window.__STORY_FIGHT_ACTIVE__.bout.oppName).toUpperCase();
+        }
+      }
+      var cfg = getFighterConfig(isP1, Engine);
+      if (cfg && cfg.name) return String(cfg.name).toUpperCase();
+      var ga = Engine && Engine.engine;
+      if (ga) {
+        var cid = Number(ga.getGameAttribute(isP1 ? "Player1Character" : "player2Character") || 1);
+        var table = isP1 ? DEFAULT_P1_NAMES : DEFAULT_P2_NAMES;
+        if (table[cid] && table[cid][0]) return String(table[cid][0]).toUpperCase();
+      }
+    } catch (e) {}
+    return isP1 ? "PLAYER 1" : "OPPONENT";
+  }
+
+  function drawUfcHealthBar(g, BitmapData, opts) {
+    var x = opts.x, y = opts.y, w = opts.w, h = opts.h;
+    var alignRight = !!opts.alignRight;
+    var pct = Math.max(0, Math.min(1, opts.pct));
+    var capPct = (typeof opts.capPct === "number") ? Math.max(0, Math.min(1, opts.capPct)) : 1;
+    var cornerCol = alignRight ? 0x2563eb : 0xe11d38; // Red Corner (P1) vs Blue Corner (P2)
+    var cornerHi  = alignRight ? 0x60a5fa : 0xff4d6d;
+    var cornerLo  = alignRight ? 0x1d4ed8 : 0x9f1239;
+
+    // 1. 16-bit rounded broadcast capsule
+    drawPixelPillShell(g, x, y, w, h, 5, 0x0b101a, 0x000000, 0x5b677a);
+
+    // 2. Inner bar region (leaving a crisp 7px UFC corner tape pip on the outer edge!)
+    var pad = 2;
+    var pipW = 7;
+    var innerL = alignRight ? (x + pad) : (x + pad + pipW + 1);
+    var innerR = alignRight ? (x + w - pad - pipW - 1) : (x + w - pad);
+    var innerW = Math.max(1, innerR - innerL);
+
+    // Corner tape pip (Red for P1 left, Blue for P2 right)
+    if (!alignRight) {
+      drawPixelPillFill(g, x, y, w, h, 5, pad, x + pad, x + pad + pipW, cornerHi, cornerCol, cornerLo);
+    } else {
+      drawPixelPillFill(g, x, y, w, h, 5, pad, x + w - pad - pipW, x + w - pad, cornerHi, cornerCol, cornerLo);
+    }
+
+    // 3. Health fill with UFC 5 dynamic color states (Green -> Amber -> Critical Pulsing Red)
+    var hiCol, midCol, loCol;
+    if (pct > 0.50) {
+      hiCol = 0x5eead4; midCol = 0x22c55e; loCol = 0x15803d;
+    } else if (pct > 0.25) {
+      hiCol = 0xfef08a; midCol = 0xf59e0b; loCol = 0xb45309;
+    } else {
+      var pulse = (Math.floor(Date.now() / 160) % 2 === 0);
+      hiCol = pulse ? 0xfca5a5 : 0xf87171;
+      midCol = pulse ? 0xff2947 : 0xdc2626;
+      loCol = 0x7f1d1d;
+    }
+
+    var fillW = Math.round(innerW * pct);
+    if (fillW > 0) {
+      if (!alignRight) {
+        drawPixelPillFill(g, x, y, w, h, 5, pad, innerL, innerL + fillW, hiCol, midCol, loCol);
+      } else {
+        drawPixelPillFill(g, x, y, w, h, 5, pad, innerR - fillW, innerR, hiCol, midCol, loCol);
+      }
+    }
+
+    // 4. Grand Prix fatigue wear-cap locked zone (if P1 max HP is reduced below base max)
+    if (!alignRight && capPct < 0.999) {
+      var capX = innerL + Math.round(innerW * capPct);
+      drawPixelPillFill(g, x, y, w, h, 5, pad, capX, innerR, 0x5a1020, 0x3b0814, 0x24040c);
+      g.fillColor = 0xff2947;
+      g.fillRect(capX, y + pad + 1, 2, h - pad * 2 - 2);
+    }
+
+    // 5. Fighter Name INSIDE the rounded health bar (crisp 16-bit outlined pixel text!)
+    if (BitmapData && opts.name) {
+      var nm = String(opts.name).trim();
+      if (nm.length > 18) nm = nm.slice(0, 18);
+      var txtBmp = getHudTextBitmap(BitmapData, nm, 0xffffff, 1, 0x000000);
+      if (txtBmp) {
+        var tx = alignRight ? (innerR - txtBmp.width - 5) : (innerL + 5);
+        var ty = Math.round(y + (h - txtBmp.height) / 2);
+        g.alpha = 1;
+        g.drawImage(txtBmp, tx, ty, 0);
+      }
+    }
+  }
+
+  function drawUfcMiniPill(g, BitmapData, x, y, w, h, pct, alignRight, hiCol, midCol, loCol, labelText, labelCol) {
+    drawPixelPillShell(g, x, y, w, h, 3, 0x0b101a, 0x000000, 0x475569);
+    var pad = 2;
+    var innerW = Math.max(1, w - pad * 2);
+    var fillW = Math.round(innerW * Math.max(0, Math.min(1, pct)));
+    if (fillW > 0) {
+      if (!alignRight) {
+        drawPixelPillFill(g, x, y, w, h, 3, pad, x + pad, x + pad + fillW, hiCol, midCol, loCol);
+      } else {
+        drawPixelPillFill(g, x, y, w, h, 3, pad, x + w - pad - fillW, x + w - pad, hiCol, midCol, loCol);
+      }
+    }
+    if (BitmapData && labelText) {
+      var lb = getHudTextBitmap(BitmapData, labelText, labelCol || 0xffffff, 1, 0x000000);
+      if (lb) {
+        g.alpha = 1;
+        g.drawImage(lb, Math.round(x + (w - lb.width) / 2), Math.round(y + (h - lb.height) / 2), 0);
+      }
+    }
+  }
+
+  function drawUfcBroadcastClock(g, BitmapData, sw, roundNum, timerSec, venue, gpHud) {
+    var w = 114;
+    var h = 35;
+    var x = Math.round((sw - w) / 2);
+    var y = 1;
+
+    // 1. Dark UFC Broadcast Scoreboard Plate (covers vanilla red box completely!)
+    drawPixelPillShell(g, x, y, w, h, 5, 0x0d121c, 0x000000, 0x64748b);
+
+    // Subtle dark-slate top header strip inside plate
+    g.strokeSize = 0;
+    g.fillColor = 0x161f30;
+    g.fillRect(x + 4, y + 2, w - 8, 12);
+
+    // UFC signature crimson bottom accent stripe
+    g.fillColor = 0xd20a0a;
+    g.fillRect(x + 6, y + h - 4, w - 12, 2);
+
+    // 2. Top-left Crimson Round Pill ("R1", "R2", "R3", "R4")
+    var rNum = Math.max(1, Math.round(Number(roundNum) || 1));
+    drawPixelPillShell(g, x + 6, y + 3, 26, 11, 2, 0xd20a0a, 0x000000, null);
+    if (BitmapData) {
+      var rBmp = getHudTextBitmap(BitmapData, "R" + rNum, 0xffffff, 1, 0x000000);
+      if (rBmp) g.drawImage(rBmp, x + 6 + Math.round((26 - rBmp.width) / 2), y + 4, 0);
+    }
+
+    // 3. Top-right Broadcast Promotion Tag ("GP 2/4" / "PRIDE" / "UFC" / "ROME" / "MMA")
+    var tag = gpHud ? ("GP " + gpHud.boutNumber + "/4")
+            : (venue === "pride") ? "PRIDE"
+            : (venue === "colosseum") ? "ROME"
+            : (venue === "streetbeefs") ? "BEEFS"
+            : "UFC";
+    var tagCol = gpHud ? 0xffc92b : (venue === "pride" ? 0x60a5fa : 0xe2e8f0);
+    if (BitmapData) {
+      var tBmp = getHudTextBitmap(BitmapData, tag, tagCol, 1, 0x000000);
+      if (tBmp) g.drawImage(tBmp, x + w - tBmp.width - 7, y + 4, 0);
+    }
+
+    // 4. Bold 16-bit UFC Broadcast Fight Clock ("1:00", "0:48", "0:09" — flashes red <= 10s!)
+    var sec = Math.max(0, Math.ceil(Number(timerSec) || 0));
+    var mins = Math.floor(sec / 60);
+    var rem = sec % 60;
+    var clockStr = mins + ":" + (rem < 10 ? "0" + rem : String(rem));
+    var lowTime = (sec <= 10 && sec > 0);
+    var clkCol = lowTime ? ((Math.floor(Date.now() / 220) % 2 === 0) ? 0xff3048 : 0xffffff) : 0xffffff;
+    if (BitmapData) {
+      var cBmp = getHudTextBitmap(BitmapData, clockStr, clkCol, 2, 0x000000);
+      if (cBmp) {
+        g.alpha = 1;
+        g.drawImage(cBmp, Math.round(x + (w - cBmp.width) / 2), y + 15, 0);
+      }
+    }
+  }
+
   // ==================== STATE MANAGEMENT ====================
   var state = {
     p1Body: null,
@@ -2093,70 +2478,31 @@
         AE6.prototype._event_Drawing = function (g) {
           var ga = Engine.engine;
           var sn = Script.getCurrentSceneName();
-          var showBars = this.wrapper && this.wrapper.enabled && (sn === "ring" || sn === "Exhibition") && !ga.getGameAttribute("RoundOver") && g;
-          if (showBars) {
-            try {
-              var barW = 2 * (this._Barend || 75) + 4;
-              g.drawActor = false;
-              g.actor = null;
-              g.x = 0;
-              g.y = 0;
-              g.alpha = 1;
-              g.strokeSize = 0;
-              g.fillColor = 0x000000;
-              // Solid black backing behind P1 Health Bar + white outline
-              g.fillRect(0, 0, barW + 6, 25);
-            } catch (e) {}
-          }
-          // Suppress vanilla y=23 stun bar so we draw it cleanly BELOW the Kick Cooldown Bar (y=41)!
-          var savedStun = this._stunCount;
-          this._stunCount = 0;
-          var res;
+          var refUp = !!getFirstActor(Script, 94);
+          var showBars = this.wrapper && this.wrapper.enabled && (sn === "ring" || sn === "Exhibition") && !ga.getGameAttribute("RoundOver") && !refUp && g;
+          if (!showBars) return;
           try {
-            res = origP1HeadDraw.apply(this, arguments);
-          } finally {
-            this._stunCount = savedStun;
-          }
-          // Grand Prix Mode: visually mark the missing "fatigue wear cap" zone on P1's HP bar!
-          if (showBars && window.__GRAND_PRIX_FIGHT__) {
+            var p1hp = Math.max(0, Number(ga.getGameAttribute("P1HP")) || 0);
             var gpBar = window.__GRAND_PRIX_FIGHT__;
-            if (gpBar.p1MaxHp < gpBar.baseMaxHp) {
-              try {
-                var capX = 5 + 2 * gpBar.p1MaxHp;
-                var lostW = 2 * (gpBar.baseMaxHp - gpBar.p1MaxHp);
-                g.drawActor = false;
-                g.actor = null;
-                g.x = 0;
-                g.y = 0;
-                g.alpha = 0.72;
-                g.strokeSize = 0;
-                g.fillColor = 0x550816;
-                g.fillRect(capX, 5, lostW, 15);
-                g.alpha = 1;
-                g.fillColor = 0xff2947;
-                g.fillRect(capX, 5, 2, 15);
-              } catch (e) {}
+            var fullMax = gpBar ? Math.max(1, gpBar.baseMaxHp) : Math.max(1, this._Barend || Number(ga.getGameAttribute("P1MaxHP")) || 75);
+            var capPct = gpBar ? (gpBar.p1MaxHp / fullMax) : 1;
+            var pct = p1hp / fullMax;
+            drawUfcHealthBar(g, BitmapData, {
+              x: 6, y: 5, w: 228, h: 21,
+              alignRight: false,
+              pct: pct,
+              capPct: capPct,
+              name: getDisplayFighterName(true, Engine)
+            });
+            // Rounded 16-bit ROCKED / Stun Pill neatly below the Kick Cooldown Pill (y=38)
+            if (this._stunCount > 0) {
+              var sPct = Math.min(1, this._stunCount / 3.5);
+              var sFlash = (Math.floor(Date.now() / 140) % 2 === 0);
+              drawUfcMiniPill(g, BitmapData, 10, 38, 86, 11, sPct, false,
+                0xfef08a, sFlash ? 0xfacc15 : 0xf59e0b, 0xb45309,
+                "ROCKED!", 0xffffff);
             }
-          }
-          if (showBars && savedStun > 0) {
-            try {
-              g.drawActor = false;
-              g.actor = null;
-              g.x = 0;
-              g.y = 0;
-              g.alpha = 1;
-              g.strokeSize = 0;
-              g.fillColor = 0x000000;
-              g.fillRect(0, 38, 50, 25);
-              g.strokeColor = 0xffffff;
-              g.strokeSize = 4;
-              g.drawRect(3, 41, 44, 19);
-              g.strokeSize = 0;
-              g.fillColor = 0xffff00;
-              g.fillRect(5, 43, Math.min(40, Math.round(10 * savedStun)), 15);
-            } catch (e) {}
-          }
-          return res;
+          } catch (e) {}
         };
       }
     }
@@ -2404,54 +2750,33 @@
           if (!this._Barend || this._Barend < targetBar) {
             this._Barend = targetBar;
           }
-          if (p2hp < 0) ga.gameAttributes.h.P2HP = 0;
-          var showBars = this.wrapper && this.wrapper.enabled && !ga.getGameAttribute("RoundOver") && g;
-          var sw = Script.getScreenWidth();
-          if (showBars && Script.getCurrentSceneName() !== "Tutorial") {
-            try {
-              g.drawActor = false;
-              g.actor = null;
-              g.x = 0;
-              g.y = 0;
-              g.alpha = 1;
-              g.strokeSize = 0;
-              g.fillColor = 0x000000;
-              // Solid black backing behind P2 Health Bar + white outline
-              var barW = 2 * (this._Barend || 75) + 4;
-              g.fillRect(sw - barW - 6, 0, barW + 6, 25);
-            } catch (e) {}
+          if (p2hp < 0) {
+            ga.gameAttributes.h.P2HP = 0;
+            p2hp = 0;
           }
-          var savedStun = this._stunCount;
-          this._stunCount = 0;
-          var res;
+          var refUp = !!getFirstActor(Script, 94);
+          var showBars = this.wrapper && this.wrapper.enabled && !ga.getGameAttribute("RoundOver") && !refUp && g && Script.getCurrentSceneName() !== "Tutorial";
+          if (!showBars) return;
+          var sw = Script.getScreenWidth() || 600;
           try {
-            res = origP2HeadDraw.apply(this, arguments);
-          } finally {
-            this._stunCount = savedStun;
-          }
-          if (showBars && savedStun > 0) {
-            try {
+            var fullMax = Math.max(1, this._Barend || 75);
+            drawUfcHealthBar(g, BitmapData, {
+              x: sw - 234, y: 5, w: 228, h: 21,
+              alignRight: true,
+              pct: p2hp / fullMax,
+              capPct: 1,
+              name: getDisplayFighterName(false, Engine)
+            });
+            if (this._stunCount > 0) {
               var is2P = !!ga.getGameAttribute("2player");
-              // Snug below P2 Cooldown Bar (y=41) in 2P mode, or snug below P2 Health Bar (y=26) in 1P mode!
-              var stunY = is2P ? 41 : 26;
-              var fillW = Math.min(40, Math.round(10 * savedStun));
-              g.drawActor = false;
-              g.actor = null;
-              g.x = 0;
-              g.y = 0;
-              g.alpha = 1;
-              g.strokeSize = 0;
-              g.fillColor = 0x000000;
-              g.fillRect(sw - 50, stunY - 3, 50, 25);
-              g.strokeColor = 0xffffff;
-              g.strokeSize = 4;
-              g.drawRect(sw - 47, stunY, 44, 19);
-              g.strokeSize = 0;
-              g.fillColor = 0xffff00;
-              g.fillRect(sw - 5 - fillW, stunY + 2, fillW, 15);
-            } catch (e) {}
-          }
-          return res;
+              var stunY = is2P ? 38 : 28;
+              var sPct = Math.min(1, this._stunCount / 3.5);
+              var sFlash = (Math.floor(Date.now() / 140) % 2 === 0);
+              drawUfcMiniPill(g, BitmapData, sw - 96, stunY, 86, 11, sPct, true,
+                0xfef08a, sFlash ? 0xfacc15 : 0xf59e0b, 0xb45309,
+                "ROCKED!", 0xffffff);
+            }
+          } catch (e) {}
         };
       }
     }
@@ -2913,45 +3238,37 @@
         try {
           var font80 = Script.getFont(80);
           if (font80) g.setFont(font80);
+          var refUpHud = !!getFirstActor(Script, 94);
+          var roundOverHud = !!ga.getGameAttribute("RoundOver");
 
-          // 0. PRIDE Grand Prix Broadcast Chyron Badge (bottom-center on ring apron, exact text width!)
-          if (window.__GRAND_PRIX_FIGHT__ && !fightOver && !ga.getGameAttribute("RoundOver")) {
+          // 0a. 16-Bit Pixel-Art UFC Broadcast Fight Clock (top-center, cleanly replaces vanilla red box!)
+          if (!roundOverHud && !refUpHud && Script.getCurrentSceneName() !== "Tutorial") {
+            drawUfcBroadcastClock(
+              g, BitmapData,
+              Script.getScreenWidth() || 600,
+              ga.getGameAttribute("Round"),
+              ga.getGameAttribute("Timer"),
+              getActiveVenue(Engine, Script),
+              window.__GRAND_PRIX_FIGHT__
+            );
+          }
+
+          // 0b. PRIDE Grand Prix Broadcast Chyron Badge (bottom-center on ring apron, crisp pixel font!)
+          if (window.__GRAND_PRIX_FIGHT__ && !fightOver && !roundOverHud && !refUpHud) {
             var gpHud = window.__GRAND_PRIX_FIGHT__;
             var swGp = Script.getScreenWidth() || 600;
             var shGp = Script.getScreenHeight() || 338;
-            var gpLbl = "GRAND PRIX BOUT " + gpHud.boutNumber + "/4";
-            var textW = 0;
-            try {
-              if (font80 && typeof font80.getTextWidth === "function") {
-                textW = font80.getTextWidth(gpLbl);
-              }
-            } catch (e) {}
-            if (!textW || textW < 80) textW = gpLbl.length * 13;
-            var textH = 14;
-            try {
-              if (font80 && typeof font80.getHeight === "function") {
-                var fh = font80.getHeight();
-                if (fh > 6 && fh < 30) textH = fh;
-              }
-            } catch (e) {}
-            var boxW = Math.min(swGp - 16, Math.round(textW + 24));
-            var boxH = Math.max(20, Math.round(textH + 6));
-            var boxX = Math.round((swGp - boxW) / 2);
-            var boxY = shGp - boxH - 2;
-            g.drawActor = false;
-            g.actor = null;
-            g.x = 0;
-            g.y = 0;
-            g.alpha = 0.84;
-            g.strokeSize = 0;
-            g.fillColor = 0x000000;
-            g.fillRect(boxX, boxY, boxW, boxH);
-            g.alpha = 1;
-            g.strokeColor = 0xffc92b;
-            g.strokeSize = 2;
-            g.drawRect(boxX, boxY, boxW, boxH);
-            g.strokeSize = 0;
-            g.drawString(gpLbl, Math.round((swGp - textW) / 2), Math.round(boxY + (boxH - textH) / 2));
+            var gpLbl = "GRAND PRIX  -  BOUT " + gpHud.boutNumber + "/4";
+            var gpBmp = getHudTextBitmap(BitmapData, gpLbl, 0xffc92b, 1, 0x000000);
+            if (gpBmp) {
+              var boxW = gpBmp.width + 18;
+              var boxH = 15;
+              var boxX = Math.round((swGp - boxW) / 2);
+              var boxY = shGp - boxH - 2;
+              drawPixelPillShell(g, boxX, boxY, boxW, boxH, 3, 0x0d121c, 0x000000, 0xffc92b);
+              g.alpha = 1;
+              g.drawImage(gpBmp, Math.round((swGp - gpBmp.width) / 2), Math.round(boxY + (boxH - gpBmp.height) / 2), 0);
+            }
           }
 
           // 1. STUN!-Style Floating Pixel-Art Impact Callouts (exact -5 velocity upward float!)
@@ -2985,47 +3302,30 @@
             g.alpha = 1;
           }
 
-          // 2. Crisp Kick Cooldown Bar snug directly BELOW the Health Bar (y=28), with Stun Bar below it when stunned!
-          if (!p1Out && !p2Out && !fightOver && !ga.getGameAttribute("RoundOver")) {
+          // 2. Sleek 16-bit UFC 5 Rounded Kick Stamina Pill directly below Health Bar (y=28), with ROCKED! Pill below it!
+          if (!p1Out && !p2Out && !fightOver && !roundOverHud && !refUpHud) {
             var nowM = Date.now();
             var rem1 = Math.max(0, (state.p1KickReadyAt || 0) - nowM);
             var tot1 = state.p1KickCooldownTotal || 700;
             var pct1 = rem1 <= 0 ? 1 : Math.max(0, 1 - rem1 / tot1);
-            g.drawActor = false;
-            g.actor = null;
-            g.x = 0;
-            g.y = 0;
-            g.alpha = 1;
-            // P1 Kick Cooldown Bar: solid black outer backing -> white stroke -> solid black trough -> fill
-            g.strokeSize = 0;
-            g.fillColor = 0x000000;
-            g.fillRect(0, 25, 72, 13);
-            g.strokeColor = 0xffffff;
-            g.strokeSize = 2;
-            g.drawRect(3, 28, 66, 7);
-            g.strokeSize = 0;
-            g.fillColor = 0x000000;
-            g.fillRect(4, 29, 64, 5);
-            g.fillColor = (pct1 >= 1) ? 0x00fefd : 0xf5b82e;
-            if (pct1 > 0) g.fillRect(4, 29, Math.round(64 * pct1), 5);
+            var rdy1 = (pct1 >= 1);
+            drawUfcMiniPill(g, BitmapData, 10, 28, 86, 8, pct1, false,
+              rdy1 ? 0x67e8f9 : 0xfef08a,
+              rdy1 ? 0x06b6d4 : 0xf59e0b,
+              rdy1 ? 0x0e7490 : 0xb45309,
+              null, null);
 
             if (is2P) {
-              var sw2 = Script.getScreenWidth();
+              var sw2 = Script.getScreenWidth() || 600;
               var rem2 = Math.max(0, (state.p2KickReadyAt || 0) - nowM);
               var tot2 = state.p2KickCooldownTotal || 700;
               var pct2 = rem2 <= 0 ? 1 : Math.max(0, 1 - rem2 / tot2);
-              var fill2 = Math.round(64 * pct2);
-              g.strokeSize = 0;
-              g.fillColor = 0x000000;
-              g.fillRect(sw2 - 72, 25, 72, 13);
-              g.strokeColor = 0xffffff;
-              g.strokeSize = 2;
-              g.drawRect(sw2 - 69, 28, 66, 7);
-              g.strokeSize = 0;
-              g.fillColor = 0x000000;
-              g.fillRect(sw2 - 68, 29, 64, 5);
-              g.fillColor = (pct2 >= 1) ? 0x00fefd : 0xf5b82e;
-              if (fill2 > 0) g.fillRect(sw2 - 4 - fill2, 29, fill2, 5);
+              var rdy2 = (pct2 >= 1);
+              drawUfcMiniPill(g, BitmapData, sw2 - 96, 28, 86, 8, pct2, true,
+                rdy2 ? 0x67e8f9 : 0xfef08a,
+                rdy2 ? 0x06b6d4 : 0xf59e0b,
+                rdy2 ? 0x0e7490 : 0xb45309,
+                null, null);
             }
             g.alpha = 1;
           }
