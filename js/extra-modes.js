@@ -67,6 +67,7 @@
     screen: "hub",       // "hub" | "setup" | "intermission" | "bossladder" | "result"
     mode: null,          // "survival" | "oneshot" | "kicksonly" | "bossrush"
     p1Idx: 0,
+    sparOppIdx: 0,
     venueIdx: 1,         // UFC Octagon default
     diff: 2,
     active: false,
@@ -87,16 +88,17 @@
   };
 
   function loadRecords() {
+    var def = { survivalBest: 0, oneshotBest: 0, kicksonlyBest: 0, boxingBest: 0, ironmanBest: 0, turboBest: 0, bossClears: 0 };
     try {
       var raw = localStorage.getItem(RECORDS_KEY);
       if (raw) {
         var d = JSON.parse(raw);
         if (d && typeof d === "object") {
-          return Object.assign({ survivalBest: 0, oneshotBest: 0, kicksonlyBest: 0, boxingBest: 0, bossClears: 0 }, d);
+          return Object.assign(def, d);
         }
       }
     } catch (e) {}
-    return { survivalBest: 0, oneshotBest: 0, kicksonlyBest: 0, boxingBest: 0, bossClears: 0 };
+    return def;
   }
 
   function saveRecords(patch) {
@@ -265,6 +267,30 @@
         stat: "BEST STREAK: " + (rec.boxingBest || 0)
       },
       {
+        id: "ironman",
+        name: "IRONMAN WAR",
+        badge: "150 HP SLUGFEST",
+        accent: "#cbd5e1",
+        desc: "DOUBLE HEALTH (150 HP) & +3 IRON CHIN FOR BOTH FIGHTERS! EPIC CHAMPIONSHIP WARS!",
+        stat: "BEST STREAK: " + (rec.ironmanBest || 0)
+      },
+      {
+        id: "turbo",
+        name: "TURBO HYPER",
+        badge: "HIGH OCTANE",
+        accent: "#c084fc",
+        desc: "45% FASTER KICKS, +35% STRIKE POWER FOR BOTH FIGHTERS & NON-STOP ARCADE CHAOS!",
+        stat: "BEST STREAK: " + (rec.turboBest || 0)
+      },
+      {
+        id: "sparring",
+        name: "SPARRING LAB",
+        badge: "PRACTICE MODE",
+        accent: "#14b8a6",
+        desc: "INFINITE HP & TIMER! PICK ANY PARTNER TO PRACTICE COUNTERS, HEAD KICKS & COMBOS!",
+        stat: "LIVE TELEMETRY HUD"
+      },
+      {
         id: "bossrush",
         name: "BOSS RUSH: 5 LEGENDS",
         badge: "CHAMPIONSHIP LADDER",
@@ -280,9 +306,14 @@
           '<div class="bsb-title-wrap">' +
             pxSpan("EXTRA GAME MODES", "140", 0.28, "#ffc92b") +
           '</div>' +
-          '<button id="em-hub-back" class="bsb-btn blue-btn" type="button">' +
-            pxSpan("BACK", "80", 0.70) +
-          '</button>' +
+          '<div style="display:flex;gap:8px;align-items:center;">' +
+            '<button id="em-hub-trophies" class="bsb-btn gold-btn" type="button">' +
+              pxSpan("TROPHIES", "80", 0.60) +
+            '</button>' +
+            '<button id="em-hub-back" class="bsb-btn blue-btn" type="button">' +
+              pxSpan("BACK", "80", 0.70) +
+            '</button>' +
+          '</div>' +
         '</div>' +
 
         '<div class="em-hub-grid">' +
@@ -314,6 +345,13 @@
       playUiClick();
       window.closeModesHub();
     };
+    var trophyBtn = document.getElementById("em-hub-trophies");
+    if (trophyBtn) {
+      trophyBtn.onclick = function () {
+        playUiClick();
+        renderTrophiesScreen();
+      };
+    }
 
     modal.querySelectorAll(".em-mode-card").forEach(function (card) {
       card.onclick = function () {
@@ -381,6 +419,42 @@
         "PURE BOXING — KICKS DISABLED FOR BOTH FIGHTERS!",
         "SWAPS ANY ARENA TO A CLASSIC RED/WHITE/BLUE BOXING RING!",
         "BOTH FIGHTERS LACE UP ORIGINAL BIG SHOT BOXING GLOVES!"
+      ]
+    };
+    if (modeId === "ironman") return {
+      title: "IRONMAN WAR",
+      accent: "#cbd5e1",
+      cta: "START THE WAR!",
+      showVenue: true,
+      showDiff: true,
+      rules: [
+        "BOTH FIGHTERS START WITH 150 HP (DOUBLE DURABILITY!)",
+        "+3 IRON CHIN FOR BOTH FIGHTERS — NO EASY KNOCKOUTS!",
+        "TEST YOUR CARDIO, COMBOS & COUNTERS IN A REAL SLUGFEST!"
+      ]
+    };
+    if (modeId === "turbo") return {
+      title: "TURBO HYPER",
+      accent: "#c084fc",
+      cta: "UNLEASH TURBO!",
+      showVenue: true,
+      showDiff: true,
+      rules: [
+        "45% FASTER KICK COOLDOWNS & +35% POWER FOR BOTH FIGHTERS!",
+        "NON-STOP HIGH-OCTANE EXCHANGES & MASSIVE COMBOS!",
+        "FASTEST ARCADE CHAOS IN BIG SHOT MMA — BUILD A STREAK!"
+      ]
+    };
+    if (modeId === "sparring") return {
+      title: "SPARRING LAB",
+      accent: "#14b8a6",
+      cta: "ENTER THE LAB!",
+      showVenue: true,
+      showDiff: true,
+      rules: [
+        "INFINITE HP (AUTO-REGENS) & INFINITE CLOCK — ZERO KNOCKOUTS!",
+        "LIVE TELEMETRY BAR: LAST HIT DMG, MAX COMBO, COUNTERS & KICKS!",
+        "BLOCK THEN STRIKE WITHIN 650MS TO PRACTICE COUNTER-STRIKES!"
       ]
     };
     return {
@@ -480,6 +554,10 @@
               '<button id="em-p1-next" class="bsb-arrow-btn right" type="button"><img class="px-img" src="' + arrowSrc + '" alt="Next" /></button>' +
             '</div>' +
             '<div class="bsb-nameplate"><span id="em-p1-name">' + pxSpan(f.name, "80", f.name.length > 14 ? 0.64 : 0.78) + '</span></div>' +
+            (typeof window.getFighterArchetype === "function" ? (function () {
+              var a = window.getFighterArchetype(true, f.id);
+              return '<div id="em-p1-arch" style="text-align:center;margin-top:2px;">' + pxSpan("STYLE: " + a.name + " (" + a.perk + ")", "80", 0.36, a.color) + '</div>';
+            })() : '') +
             '<div id="em-p1-strip" class="bsb-strip"></div>' +
           '</div>' +
 
@@ -576,6 +654,12 @@
     if (port) port.src = getPortrait(f, "p1");
     var nm = document.getElementById("em-p1-name");
     if (nm) { nm.innerHTML = pxSpan(f.name, "80", f.name.length > 14 ? 0.64 : 0.78); hydrateFonts(nm); }
+    var archEl = document.getElementById("em-p1-arch");
+    if (archEl && typeof window.getFighterArchetype === "function") {
+      var a = window.getFighterArchetype(true, f.id);
+      archEl.innerHTML = pxSpan("STYLE: " + a.name + " (" + a.perk + ")", "80", 0.36, a.color);
+      hydrateFonts(archEl);
+    }
     var cnt = document.getElementById("em-p1-counter");
     if (cnt) { cnt.innerHTML = pxSpan(pad2(st.p1Idx + 1) + "/" + pad2(p1Roster.length), "80", 0.60); hydrateFonts(cnt); }
     document.querySelectorAll("#em-p1-strip .bsb-thumb").forEach(function (t, i) {
@@ -671,6 +755,30 @@
       payload.boxingMode = true;
       payload.hudTag = "BOX";
       payload.chyronText = "CLASSIC BOXING  -  STREAK " + st.wins;
+    } else if (st.mode === "ironman") {
+      opp = pickNextOpponent();
+      p1StartHp = 150;
+      p2MaxHp = 150;
+      payload.p1MaxHp = 150;
+      payload.ironman = true;
+      payload.chinDelta = 3;
+      payload.p2ChinDelta = 3;
+      payload.hudTag = "IRON";
+      payload.chyronText = "IRONMAN WAR 150HP  -  STREAK " + st.wins;
+    } else if (st.mode === "turbo") {
+      opp = pickNextOpponent();
+      payload.turbo = true;
+      payload.powerScale = 1.35;
+      payload.p2PowerScale = 1.35;
+      payload.kickCdMult = 0.55;
+      payload.kickPowerBonus = 1.25;
+      payload.hudTag = "TURBO";
+      payload.chyronText = "TURBO HYPER  -  STREAK " + st.wins;
+    } else if (st.mode === "sparring") {
+      opp = pickNextOpponent();
+      payload.sparring = true;
+      payload.hudTag = "LAB";
+      payload.chyronText = "SPARRING LAB";
     } else if (st.mode === "bossrush") {
       var boss = BOSS_LADDER[Math.min(BOSS_LADDER.length - 1, st.bossIdx)];
       opp = findP2ById(boss.oppId, boss.fallbackName);
@@ -691,9 +799,10 @@
 
     if (typeof window.startCustomFight === "function") {
       window.startCustomFight(st.p1Fighter.id, opp.id, diff, venueId, false, {
-        p1MaxHp: p1StartHp,
+        p1MaxHp: payload.p1MaxHp || p1StartHp,
         p2MaxHp: p2MaxHp,
-        extraMode: payload
+        extraMode: payload,
+        _skipTape: st.mode === "sparring"
       });
     }
   }
@@ -733,6 +842,14 @@
         saveRecords({ boxingBest: st.wins });
         st.wave += 1;
         renderStreakContinueScreen("BOXING VICTORY!", "#ef4444");
+      } else if (st.mode === "ironman") {
+        saveRecords({ ironmanBest: st.wins });
+        st.wave += 1;
+        renderStreakContinueScreen("IRONMAN WAR VICTORY!", "#cbd5e1");
+      } else if (st.mode === "turbo") {
+        saveRecords({ turboBest: st.wins });
+        st.wave += 1;
+        renderStreakContinueScreen("TURBO HYPER VICTORY!", "#c084fc");
       } else if (st.mode === "bossrush") {
         if (st.bossIdx >= BOSS_LADDER.length - 1) {
           var rec = loadRecords();
@@ -830,7 +947,11 @@
     var modal = getModalEl();
     if (!modal) return;
     var rec = loadRecords();
-    var best = st.mode === "oneshot" ? rec.oneshotBest : (st.mode === "boxing" ? (rec.boxingBest || 0) : rec.kicksonlyBest);
+    var best = st.mode === "oneshot" ? rec.oneshotBest
+             : st.mode === "boxing"  ? (rec.boxingBest || 0)
+             : st.mode === "ironman" ? (rec.ironmanBest || 0)
+             : st.mode === "turbo"   ? (rec.turboBest || 0)
+             : rec.kicksonlyBest;
 
     modal.innerHTML =
       '<div class="bsb-screen em-screen">' +
@@ -938,10 +1059,12 @@
     if (!modal) return;
     var meta = getModeMeta(st.mode);
     var rec = loadRecords();
-    var bestLine = st.mode === "survival" ? ("BEST STREAK: " + rec.survivalBest)
-                 : st.mode === "oneshot"  ? ("BEST STREAK: " + rec.oneshotBest)
+    var bestLine = st.mode === "survival"  ? ("BEST STREAK: " + rec.survivalBest)
+                 : st.mode === "oneshot"   ? ("BEST STREAK: " + rec.oneshotBest)
                  : st.mode === "kicksonly" ? ("BEST STREAK: " + rec.kicksonlyBest)
-                 : st.mode === "boxing"   ? ("BEST STREAK: " + (rec.boxingBest || 0))
+                 : st.mode === "boxing"    ? ("BEST STREAK: " + (rec.boxingBest || 0))
+                 : st.mode === "ironman"   ? ("BEST STREAK: " + (rec.ironmanBest || 0))
+                 : st.mode === "turbo"     ? ("BEST STREAK: " + (rec.turboBest || 0))
                  : ("REACHED BOSS " + (st.bossIdx + 1) + "/5");
 
     modal.innerHTML =
@@ -969,6 +1092,73 @@
     document.getElementById("em-go-modes").onclick = function () { playUiClick(); renderModesHub(); };
     document.getElementById("em-go-change").onclick = function () { playUiClick(); renderModeSetupScreen(); };
     document.getElementById("em-go-retry").onclick = function () { playUiClick(); startExtraModeRun(); };
+  }
+
+  // ==================== TROPHY CASE & LIFETIME STATS ====================
+  function renderTrophiesScreen() {
+    st.screen = "trophies";
+    var modal = getModalEl();
+    if (!modal) return;
+    var rec = loadRecords();
+    var gpTitles = getGpWinsCount();
+    var life = (typeof window.getLifetimeStats === "function")
+      ? window.getLifetimeStats()
+      : { fights: 0, wins: 0, kos: 0, headKickKos: 0, counters: 0, bestCombo: 0 };
+
+    var trophies = [
+      { name: "FIRST BLOOD",       desc: "WIN YOUR FIRST FIGHT",               done: life.wins >= 1,               prog: Math.min(1, life.wins) + "/1" },
+      { name: "KNOCKOUT ARTIST",   desc: "SCORE 5 KNOCKOUT VICTORIES",         done: life.kos >= 5,                prog: Math.min(5, life.kos) + "/5" },
+      { name: "HEAD KICK SNIPER",  desc: "FINISH A FOE WITH A HEAD KICK KO",   done: life.headKickKos >= 1,        prog: Math.min(1, life.headKickKos) + "/1" },
+      { name: "COUNTER KING",      desc: "LAND 10 BLOCK COUNTER-STRIKES",      done: life.counters >= 10,          prog: Math.min(10, life.counters) + "/10" },
+      { name: "COMBO MACHINE",     desc: "LAND A 5-HIT COMBO IN COMBAT",       done: life.bestCombo >= 5,          prog: Math.min(5, life.bestCombo) + "/5" },
+      { name: "SWEET SCIENCE",     desc: "WIN 3 STREAK IN CLASSIC BOXING",     done: (rec.boxingBest || 0) >= 3,   prog: Math.min(3, rec.boxingBest || 0) + "/3" },
+      { name: "PRIDE CHAMPION",    desc: "WIN THE PRIDE GRAND PRIX TROPHY",    done: gpTitles >= 1,                prog: Math.min(1, gpTitles) + "/1" },
+      { name: "LEGEND SLAYER",     desc: "CONQUER BOSS RUSH: 5 LEGENDS",       done: (rec.bossClears || 0) >= 1,   prog: Math.min(1, rec.bossClears || 0) + "/1" }
+    ];
+    var unlockedCount = trophies.filter(function (t) { return t.done; }).length;
+
+    modal.innerHTML =
+      '<div class="bsb-screen em-screen">' +
+        '<div class="bsb-header">' +
+          '<div class="bsb-title-wrap">' +
+            pxSpan("TROPHIES & LIFETIME STATS (" + unlockedCount + "/8)", "140", 0.22, "#ffc92b") +
+          '</div>' +
+          '<button id="em-tr-back" class="bsb-btn blue-btn" type="button">' + pxSpan("ALL MODES", "80", 0.58) + '</button>' +
+        '</div>' +
+
+        '<div class="em-intermission-status">' +
+          '<div class="em-int-pill">' + pxSpan("WINS: " + life.wins + "/" + life.fights, "80", 0.46, "#3ee87a") + '</div>' +
+          '<div class="em-int-pill">' + pxSpan("KOS: " + life.kos, "80", 0.46, "#ff4b64") + '</div>' +
+          '<div class="em-int-pill">' + pxSpan("COUNTERS: " + life.counters, "80", 0.46, "#38bdf8") + '</div>' +
+          '<div class="em-int-pill">' + pxSpan("BEST COMBO: " + life.bestCombo, "80", 0.46, "#ffc92b") + '</div>' +
+        '</div>' +
+
+        '<div class="em-hub-grid">' +
+          trophies.map(function (t) {
+            var borderCol = t.done ? "#ffc92b" : "#334155";
+            var bgStyle = t.done ? "background:rgba(46,34,10,0.88);" : "opacity:0.78;";
+            return (
+              '<div class="em-mode-card" style="cursor:default;border-color:' + borderCol + ';' + bgStyle + '">' +
+                '<div class="em-card-head">' +
+                  pxSpan((t.done ? "★ " : "○ ") + t.name, "80", 0.50, t.done ? "#ffc92b" : "#cbd5e1") +
+                  '<span class="em-card-badge" style="border-color:' + borderCol + ';">' + pxSpan(t.done ? "UNLOCKED" : t.prog, "80", 0.36, t.done ? "#3ee87a" : "#94a3b8") + '</span>' +
+                '</div>' +
+                '<div class="em-card-desc">' + pxSpan(t.desc, "80", 0.38, t.done ? "#fef08a" : "#94a3b8") + '</div>' +
+              '</div>'
+            );
+          }).join("") +
+        '</div>' +
+
+        '<div class="bsb-footer">' +
+          pxSpan("STATS & TROPHIES TRACK AUTOMATICALLY ACROSS ALL MODES!", "80", 0.48, "#93c5fd") +
+        '</div>' +
+      '</div>';
+
+    hydrateFonts(modal);
+    document.getElementById("em-tr-back").onclick = function () {
+      playUiClick();
+      renderModesHub();
+    };
   }
 
   // ==================== PUBLIC API & ANTI-CHEAT ABORT ====================
@@ -1009,7 +1199,7 @@
     if (!window.__MODES_HUB_OPEN__) return;
     if (e.key === "Escape") {
       e.preventDefault();
-      if (st.screen === "setup") renderModesHub();
+      if (st.screen === "setup" || st.screen === "trophies") renderModesHub();
       else window.closeModesHub();
     }
   }, true);

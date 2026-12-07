@@ -705,10 +705,16 @@
     if (save.twistRolledFor === save.boutIndex) return;
     save.twistRolledFor = save.boutIndex;
     save.pendingTwist = null;
-    // ~65% chance of a Fight Week Twist on story bouts #2..18 for dynamic variety!
-    var roll = Math.abs((save.storySeed * 1103515245 + save.boutIndex * 12345) % 100);
-    if (roll < 65) {
-      var tw = FIGHT_WEEK_TWISTS[roll % FIGHT_WEEK_TWISTS.length];
+    // ~70% chance of a Fight Week Twist on story bouts #2..18 using a well-mixed hash so ALL 5 twists appear evenly!
+    var h = Math.imul(((save.storySeed || 1) + save.boutIndex * 374761393) | 0, 668265263) >>> 0;
+    h = (h ^ (h >>> 13)) >>> 0;
+    if ((h % 100) < 70) {
+      var idx = ((h >>> 7) + save.boutIndex) % FIGHT_WEEK_TWISTS.length;
+      if (FIGHT_WEEK_TWISTS[idx].id === save.lastTwistId) {
+        idx = (idx + 1) % FIGHT_WEEK_TWISTS.length;
+      }
+      var tw = FIGHT_WEEK_TWISTS[idx];
+      save.lastTwistId = tw.id;
       save.pendingTwist = { id: tw.id, resolved: false, acceptedShortNotice: false };
     }
     writeSave(save);
@@ -1665,6 +1671,11 @@
     });
 
     document.getElementById("cf-fight-btn").onclick = function () {
+      // Force resolving any pending Fight Week Twist before stepping into the cage!
+      if (!isPostGame && save.pendingTwist && !save.pendingTwist.resolved) {
+        openFightWeekTwistModal(root, save, bout);
+        return;
+      }
       // If starting a fresh 3-Fight Ironman Gauntlet in Post-Game Sandbox, build 3 unique challengers!
       if (isPostGame && save.sandboxMode === "gauntlet" && !save.gauntlet) {
         var pool = getEligibleOpponents(save).map(function (o) { return o.id; });
@@ -1985,15 +1996,43 @@
     var root = ensureOverlay();
     if (root) root.style.display = "none";
 
+    var isWorldChamp = !!(save.boutIndex >= 13 || (save.trophies && save.trophies.indexOf("world_champ") !== -1));
+    var p1Rank = "UR";
+    var p2Rank = bout.isTitle ? "C" : "UR";
+    if (isWorldChamp) {
+      p1Rank = "C";
+      p2Rank = bout.isTitle ? "1" : String(Math.max(1, Math.min(5, ((save.boutIndex || 13) % 4) + 1)));
+    } else if (save.boutIndex === 12) {
+      p1Rank = "1"; p2Rank = "C";
+    } else if (save.boutIndex === 11) {
+      p1Rank = "3"; p2Rank = "2";
+    } else if (save.boutIndex === 10) {
+      p1Rank = "5"; p2Rank = "4";
+    } else if (save.boutIndex === 9) {
+      p1Rank = "7"; p2Rank = "6";
+    } else if (save.boutIndex === 8) {
+      p1Rank = "10"; p2Rank = "8";
+    } else if (save.boutIndex === 7) {
+      p1Rank = "12"; p2Rank = "10";
+    } else if (save.boutIndex === 6) {
+      p1Rank = "15"; p2Rank = "12";
+    }
+    var p1RecordStr = (save.wins || 0) + "-" + (save.losses || 0) + (save.draws ? ("-" + save.draws) : "");
+
     window.__STORY_FIGHT_ACTIVE__ = {
       bout: bout,
       p1Stats: {
         name: save.fighterName,
+        record: p1RecordStr,
+        rank: p1Rank,
+        oppRank: p2Rank,
+        isChamp: isWorldChamp,
         maxHp: maxHp,
         powerMult: pwrMult,
         kickMult: kickMult,
         kickCdBonus: kickCdBonus,
         chin: chinVal,
+        speed: Math.min(10, Math.max(1, Math.round(save.stats.speed || 1))),
         heart: heartVal,
         guard: guardVal,
         guardReduce: guardReduce,

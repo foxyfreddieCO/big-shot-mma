@@ -28,10 +28,11 @@
 	<script type="text/javascript" src="./assets/custom_fighters.js?v=21"></script>
 	<script type="text/javascript" src="./assets/mod_overrides.js?v=21"></script>
 	<script type="text/javascript" src="./js/BoxingPoki_customPreloader.js?v=18"></script>
-	<script type="text/javascript" src="./js/career-mode.js?v=26"></script>
+	<script type="text/javascript" src="./js/career-mode.js?v=28"></script>
 	<script type="text/javascript" src="./js/grandprix-mode.js?v=3"></script>
-	<script type="text/javascript" src="./js/extra-modes.js?v=2"></script>
-	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=33"></script>
+	<script type="text/javascript" src="./js/extra-modes.js?v=4"></script>
+	<script type="text/javascript" src="./js/tale-of-the-tape.js?v=18"></script>
+	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=40"></script>
 
 	<script>
 		window.addEventListener("touchmove", function (event) { event.preventDefault(); }, { capture: false, passive: false });
@@ -1540,7 +1541,7 @@
 			display: grid;
 			grid-template-columns: repeat(2, 1fr);
 			gap: 10px;
-			align-content: center;
+			align-content: start;
 			padding: 4px 2px;
 			overflow-y: auto;
 		}
@@ -1716,6 +1717,1486 @@
 			background: #0d254a;
 			border: 2px solid #000;
 		}
+
+		/* ==================== BROADCAST-ACCURATE 1280x720 TALE OF THE TAPE ==================== */
+		#mma-scene-curtain {
+			position: absolute;
+			inset: 0;
+			z-index: 1045;
+			background: #000000;
+			opacity: 0;
+			pointer-events: none;
+			transition: opacity 0.22s ease;
+		}
+		#mma-scene-curtain.active {
+			opacity: 1;
+			pointer-events: auto;
+		}
+		#mma-scene-curtain.instant {
+			transition: none !important;
+		}
+		#mma-tale-overlay {
+			position: absolute;
+			inset: 0;
+			z-index: 1050;
+			display: none;
+			align-items: center;
+			justify-content: center;
+			background: #000000;
+			overflow: hidden;
+			transition: opacity 0.18s ease;
+		}
+		#mma-tale-overlay.tot-fade-out { opacity: 0; }
+
+		/* Fixed 1280x720 Virtual Broadcast Stage — auto-scaled to fit ANY screen 1:1 */
+		.tot-stage {
+			position: relative;
+			width: 1280px;
+			height: 720px;
+			flex-shrink: 0;
+			overflow: hidden;
+			background: #05070c;
+			transform-origin: center center;
+			font-family: "Helvetica Neue", "Arial Narrow", Arial, sans-serif;
+			user-select: none;
+			-webkit-font-smoothing: antialiased;
+		}
+		.tot-venue-bg {
+			position: absolute;
+			inset: 0;
+			width: 1280px;
+			height: 720px;
+			object-fit: cover;
+			z-index: 0;
+			image-rendering: pixelated;
+			filter: brightness(0.68) contrast(1.08);
+		}
+		.tot-venue-tint {
+			position: absolute;
+			inset: 0;
+			z-index: 1;
+			pointer-events: none;
+			background: linear-gradient(
+				180deg,
+				rgba(0, 0, 0, 0.30) 0%,
+				rgba(0, 0, 0, 0.12) 48%,
+				rgba(0, 0, 0, 0.86) 100%
+			);
+		}
+		.tot-skip-btn {
+			position: absolute;
+			top: 20px;
+			right: 26px;
+			z-index: 40;
+			background: rgba(12, 14, 20, 0.86);
+			color: #ffffff;
+			border: 2px solid rgba(255, 255, 255, 0.85);
+			border-radius: 4px;
+			padding: 7px 18px;
+			font-family: Impact, "Arial Black", sans-serif;
+			font-size: 16px;
+			letter-spacing: 2px;
+			cursor: pointer;
+			box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+			transition: transform 0.08s ease, background-color 0.08s ease;
+		}
+		.tot-skip-btn:hover { background: #c8102e; border-color: #eab308; transform: scale(1.05); }
+
+		.tot-mini-flag {
+			display: inline-block;
+			width: 34px;
+			height: 22px;
+			border: 1px solid rgba(255, 255, 255, 0.55);
+			flex-shrink: 0;
+			background:
+				linear-gradient(90deg, #0b2254 0 42%, transparent 42%),
+				repeating-linear-gradient(180deg, #c8102e 0 3px, #f5f5f5 3px 6px);
+		}
+
+		.tot-prog-track {
+			width: 100%;
+			height: 4px;
+			background: rgba(255, 255, 255, 0.15);
+			overflow: hidden;
+		}
+		.tot-prog-fill {
+			height: 100%;
+			width: 0%;
+			background: #d4af37;
+			animation: totProgressRun 4.5s linear forwards;
+		}
+
+		/* =====================================================================================
+		   LAYOUT 1: AUTHENTIC UFC PPV BROADCAST (Matches UFC 273 Volkanovski vs Korean Zombie)
+		   ===================================================================================== */
+		.tot-ufc-layout {
+			position: relative;
+			z-index: 5;
+			width: 1280px;
+			height: 720px;
+		}
+
+		/* Center Broadcast Tower + Vertical Gold Ticker Rails */
+		.tot-ufc-tower-wrap {
+			position: absolute;
+			top: 0;
+			left: 416px;
+			width: 448px;
+			height: 638px;
+			display: grid;
+			grid-template-columns: 32px 384px 32px;
+			box-shadow: 0 14px 44px rgba(0, 0, 0, 0.92);
+			animation: totTowerDrop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+			z-index: 12;
+		}
+		.tot-ufc-rail {
+			background: linear-gradient(180deg, #f3d778 0%, #c89d2c 52%, #7d5b12 100%);
+			overflow: hidden;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			position: relative;
+		}
+		.tot-ufc-rail span {
+			writing-mode: vertical-rl;
+			text-orientation: mixed;
+			white-space: nowrap;
+			font-family: "Helvetica Neue", Arial, sans-serif;
+			font-weight: 800;
+			font-size: 13px;
+			letter-spacing: 3px;
+			color: rgba(28, 20, 4, 0.82);
+			animation: totRailScroll 10s linear infinite;
+		}
+		.tot-ufc-rail.left span { transform: rotate(180deg); }
+
+		.tot-ufc-tower {
+			background: linear-gradient(180deg, #25272c 0%, #17191d 55%, #0e1013 100%);
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			box-shadow: 0 0 24px rgba(0, 0, 0, 0.85);
+			position: relative;
+			z-index: 2;
+		}
+		.tot-ufc-crest {
+			width: 184px;
+			height: 112px;
+			margin: 0 auto;
+			background: linear-gradient(180deg, #ebd06e 0%, #c69a2c 55%, #a87f1e 100%);
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 2px;
+			box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+		}
+		.tot-ufc-crest-top {
+			font-family: Impact, "Arial Black", sans-serif;
+			font-style: italic;
+			font-size: 46px;
+			line-height: 0.92;
+			color: #ffffff;
+			letter-spacing: 2px;
+			text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+		}
+		.tot-ufc-crest-line {
+			width: 96px;
+			height: 2px;
+			background: rgba(255, 255, 255, 0.65);
+			margin: 2px 0;
+		}
+		.tot-ufc-crest-sub {
+			font-family: "Helvetica Neue", Arial, sans-serif;
+			font-style: italic;
+			font-weight: 700;
+			font-size: 24px;
+			line-height: 1;
+			color: #ffffff;
+			letter-spacing: 3px;
+		}
+
+		.tot-ufc-head {
+			padding: 18px 14px 14px;
+			text-align: center;
+			border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+		}
+		.tot-ufc-div {
+			font-family: Impact, "Arial Black", sans-serif;
+			font-size: 32px;
+			letter-spacing: 1.5px;
+			color: #ffffff;
+			line-height: 1.05;
+		}
+		.tot-ufc-sub {
+			margin-top: 4px;
+			font-size: 16px;
+			font-style: italic;
+			letter-spacing: 4px;
+			color: #cfd5df;
+			font-weight: 600;
+		}
+
+		.tot-ufc-rows {
+			flex: 1;
+			display: flex;
+			flex-direction: column;
+		}
+		.tot-ufc-row {
+			flex: 1;
+			display: grid;
+			grid-template-columns: 118px 1fr 118px;
+			align-items: center;
+			padding: 0 12px;
+			border-bottom: 1px solid rgba(255, 255, 255, 0.13);
+			animation: totRowReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+		}
+		.tot-ufc-row:nth-child(even) { background: rgba(255, 255, 255, 0.04); }
+		.tot-ufc-val {
+			text-align: center;
+			font-size: 34px;
+			font-weight: 600;
+			color: #f8fafc;
+			letter-spacing: 0.5px;
+		}
+		.tot-ufc-lbl {
+			text-align: center;
+			font-size: 16px;
+			font-weight: 600;
+			letter-spacing: 2.5px;
+			color: #a9b1bd;
+		}
+
+		.tot-ufc-foot {
+			background: #000000;
+			padding: 14px 16px 8px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 8px;
+		}
+		.tot-ufc-brand {
+			font-family: Impact, "Arial Black", sans-serif;
+			font-size: 26px;
+			letter-spacing: 4px;
+			color: #ffffff;
+		}
+
+		/* Left & Right Flanking Cutout Fighters + Stacked Lower-Third Names */
+		.tot-ufc-flank {
+			position: absolute;
+			top: 0;
+			width: 430px;
+			height: 720px;
+			z-index: 8;
+		}
+		.tot-ufc-flank.left  { left: 0; animation: totSlideLeft 0.40s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both; }
+		.tot-ufc-flank.right { right: 0; animation: totSlideRight 0.40s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both; }
+
+		.tot-ufc-cutout {
+			position: absolute;
+			bottom: 50px;
+			left: 50%;
+			transform: translateX(-50%);
+			width: 400px;
+			height: 495px;
+			object-fit: contain;
+			object-position: bottom center;
+			image-rendering: pixelated;
+			filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.88));
+		}
+
+		.tot-ufc-lower {
+			position: absolute;
+			bottom: 72px;
+			left: 26px;
+			right: 26px;
+			z-index: 10;
+			display: flex;
+			flex-direction: column;
+		}
+		.tot-ufc-lower.left  { align-items: flex-start; text-align: left; }
+		.tot-ufc-lower.right { align-items: flex-end; text-align: right; }
+
+		.tot-ufc-n1 {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			font-family: Impact, "Arial Black", sans-serif;
+			font-size: 46px;
+			line-height: 0.98;
+			color: #ffffff;
+			letter-spacing: 1px;
+			text-shadow: 0 4px 12px rgba(0, 0, 0, 0.95), 0 0 2px #000;
+		}
+		.tot-ufc-n2 {
+			font-family: Impact, "Arial Black", sans-serif;
+			font-size: 52px;
+			line-height: 0.96;
+			color: #ffffff;
+			letter-spacing: 1px;
+			text-shadow: 0 4px 12px rgba(0, 0, 0, 0.95), 0 0 2px #000;
+		}
+		.tot-ufc-pip {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: 28px;
+			height: 28px;
+			padding: 0 6px;
+			font-family: "Helvetica Neue", Arial, sans-serif;
+			font-weight: 900;
+			font-size: 18px;
+			color: #111111;
+			border-radius: 2px;
+			box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+		}
+		.tot-ufc-pip.gold   { background: linear-gradient(180deg, #f3d778, #c49524); }
+		.tot-ufc-pip.silver { background: linear-gradient(180deg, #e5e7eb, #9ca3af); }
+
+		.tot-ufc-rule {
+			width: 100%;
+			height: 2px;
+			background: rgba(255, 255, 255, 0.78);
+			margin: 8px 0 10px;
+			box-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+		}
+		.tot-ufc-recbar {
+			width: 318px;
+			height: 40px;
+			background: rgba(14, 17, 23, 0.88);
+			border: 1px solid rgba(255, 255, 255, 0.22);
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 0 14px;
+			box-sizing: border-box;
+			box-shadow: 0 4px 14px rgba(0, 0, 0, 0.75);
+		}
+		.tot-ufc-rec {
+			font-size: 20px;
+			font-weight: 700;
+			color: #ffffff;
+			letter-spacing: 1px;
+		}
+		.tot-ufc-sep { color: rgba(255, 255, 255, 0.35); font-size: 18px; }
+		.tot-ufc-odds {
+			font-size: 18px;
+			font-weight: 700;
+			color: #e2e8f0;
+			letter-spacing: 0.8px;
+		}
+
+		/* =====================================================================================
+		   LAYOUT 2: AUTHENTIC UFC FREEDOM 250 BROADCAST (Matches White House Lopes vs Garcia)
+		   ===================================================================================== */
+		.tot-whitehouse .tot-venue-bg { filter: brightness(0.60) contrast(1.10) saturate(1.08); }
+		.tot-whitehouse .tot-venue-tint {
+			background: radial-gradient(circle at 50% 24%, rgba(16, 48, 118, 0.24) 0%, rgba(4, 10, 26, 0.82) 100%);
+		}
+		.tot-whitehouse .tot-prog-fill { background: linear-gradient(90deg, #c8102e, #d4af37, #0d3559); }
+
+		.tot-f250-layout {
+			position: relative;
+			z-index: 6;
+			width: 1280px;
+			height: 720px;
+		}
+
+		/* Left & Right Framed Fighter Columns */
+		.tot-f250-col {
+			position: absolute;
+			top: 126px;
+			width: 344px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+		}
+		.tot-f250-col.p1-flank { left: 58px; animation: totSlideLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both; }
+		.tot-f250-col.p2-flank { right: 58px; animation: totSlideRight 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both; }
+
+		.tot-f250-frame {
+			position: relative;
+			width: 304px;
+			height: 432px;
+			border: 3px solid #d4af37;
+			box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), inset 0 0 28px rgba(0, 0, 0, 0.55);
+			overflow: hidden;
+			background: radial-gradient(circle at 50% 35%, rgba(25, 68, 148, 0.72) 0%, rgba(7, 18, 44, 0.92) 85%);
+		}
+		.tot-f250-frame.p1-bg {
+			background: radial-gradient(circle at 50% 35%, rgba(185, 24, 48, 0.55) 0%, rgba(10, 24, 58, 0.92) 82%);
+		}
+		.tot-f250-frame.p2-bg {
+			background: radial-gradient(circle at 50% 35%, rgba(28, 78, 168, 0.62) 0%, rgba(8, 18, 46, 0.92) 82%);
+		}
+		.tot-f250-flag-svg {
+			position: absolute;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+			z-index: 1;
+		}
+		.tot-cutout-img {
+			position: absolute;
+			bottom: 0;
+			left: 50%;
+			transform: translateX(-50%);
+			width: 296px;
+			height: 416px;
+			object-fit: contain;
+			object-position: bottom center;
+			image-rendering: pixelated;
+			z-index: 3;
+			filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.72));
+		}
+
+		/* Silver/Cream Metallic Nameplate with Gold Border */
+		.tot-f250-plate {
+			position: relative;
+			z-index: 5;
+			width: 344px;
+			height: 104px;
+			margin-top: -12px;
+			background: linear-gradient(180deg, #f3f2ee 0%, #dfddd6 65%, #ccc9bf 100%);
+			border: 3px solid #c9a74e;
+			box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72), inset 0 2px 0 rgba(255, 255, 255, 0.85);
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			box-sizing: border-box;
+		}
+		.tot-f250-fname {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 8px;
+			margin-bottom: 1px;
+		}
+		.tot-f250-pip {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: 20px;
+			height: 20px;
+			padding: 0 4px;
+			background: #cbd5e1;
+			border: 1px solid #94a3b8;
+			font-size: 13px;
+			font-weight: 900;
+			color: #1e293b;
+		}
+		.tot-f250-first {
+			font-family: Impact, "Arial Black", sans-serif;
+			font-size: 26px;
+			letter-spacing: 1.5px;
+			color: #c8102e;
+			line-height: 1;
+		}
+		.tot-f250-last {
+			font-family: Impact, "Arial Black", sans-serif;
+			font-size: 56px;
+			letter-spacing: 1px;
+			color: #0d3559;
+			line-height: 0.92;
+		}
+		.tot-f250-last.compact { font-size: 42px; }
+
+		/* Deep Navy Record & Odds Bar */
+		.tot-f250-recbar {
+			width: 320px;
+			height: 40px;
+			background: linear-gradient(180deg, #0b1c3c 0%, #061026 100%);
+			border: 1px solid rgba(212, 175, 55, 0.45);
+			border-top: none;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 14px;
+			box-shadow: 0 6px 16px rgba(0, 0, 0, 0.75);
+		}
+		.tot-rec-num  { font-size: 21px; font-weight: 800; color: #ffffff; letter-spacing: 0.5px; }
+		.tot-rec-div  { color: rgba(255, 255, 255, 0.38); font-size: 20px; }
+		.tot-rec-odds { font-size: 20px; font-weight: 700; color: #f1f5f9; }
+		.tot-rec-tag  { font-size: 16px; font-weight: 800; color: #ffffff; letter-spacing: 1px; padding-bottom: 2px; }
+		.tot-rec-tag.fav { border-bottom: 3px solid #22c55e; }
+		.tot-rec-tag.dog { border-bottom: 3px solid #ef4444; }
+
+		/* Center Marble Card + Octagonal UFC FREEDOM 250 Crest */
+		.tot-f250-center {
+			position: absolute;
+			left: 432px;
+			top: 66px;
+			width: 416px;
+			height: 622px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			animation: totTowerDrop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+			z-index: 12;
+		}
+		.tot-f250-crest-wrap {
+			position: relative;
+			width: 100%;
+			height: 112px;
+			display: flex;
+			align-items: flex-end;
+			justify-content: center;
+			z-index: 10;
+		}
+		.tot-f250-wings {
+			width: 388px;
+			height: 44px;
+			background: linear-gradient(180deg, #f3f2ee 0%, #cfcdc4 100%);
+			border: 2px solid #b5943c;
+			clip-path: polygon(5% 0%, 95% 0%, 100% 100%, 0% 100%);
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 0 26px;
+			box-sizing: border-box;
+			margin-bottom: 6px;
+			box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+		}
+		.tot-f250-wings span {
+			color: #b58d26;
+			font-size: 16px;
+			letter-spacing: 6px;
+			text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+		}
+		.tot-f250-crest-img {
+			position: absolute;
+			top: -16px;
+			left: 50%;
+			transform: translateX(-50%);
+			width: 196px;
+			height: auto;
+			object-fit: contain;
+			filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.65));
+			pointer-events: none;
+		}
+
+		.tot-f250-card {
+			width: 416px;
+			flex: 1;
+			margin-top: -6px;
+			background: linear-gradient(180deg, #ebe9e3 0%, #dcdad2 78%, #d2cfc6 100%);
+			border: 2px solid #c9a74e;
+			box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85), inset 0 2px 0 rgba(255, 255, 255, 0.85);
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			padding-top: 50px;
+			box-sizing: border-box;
+		}
+		.tot-f250-head {
+			text-align: center;
+			padding: 8px 16px 16px;
+			border-bottom: 1px solid #c6c3ba;
+		}
+		.tot-f250-div {
+			font-family: Impact, "Arial Black", sans-serif;
+			font-size: 40px;
+			color: #24272c;
+			letter-spacing: 2px;
+			line-height: 1;
+		}
+		.tot-f250-sub {
+			margin-top: 6px;
+			font-size: 18px;
+			font-weight: 700;
+			letter-spacing: 3px;
+			color: #3f444d;
+		}
+		.tot-f250-sub i {
+			font-style: normal;
+			color: #b58d26;
+			margin: 0 6px;
+		}
+
+		.tot-f250-rows {
+			flex: 1;
+			display: flex;
+			flex-direction: column;
+		}
+		.tot-f250-row {
+			flex: 1;
+			display: grid;
+			grid-template-columns: 126px 1fr 126px;
+			align-items: center;
+			padding: 0 12px;
+			border-bottom: 1px solid #c6c3ba;
+			animation: totRowReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+		}
+		.tot-f250-row:nth-child(even) { background: rgba(255, 255, 255, 0.38); }
+		.tot-f250-val {
+			text-align: center;
+			font-family: "Arial Black", Impact, sans-serif;
+			font-size: 36px;
+			font-weight: 900;
+			color: #24272c;
+		}
+		.tot-f250-lbl {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 5px;
+		}
+		.tot-f250-lbl span {
+			font-size: 18px;
+			font-weight: 700;
+			letter-spacing: 2.5px;
+			color: #2f343c;
+		}
+		.tot-f250-lbl i {
+			display: block;
+			width: 74px;
+			height: 2px;
+			background: #d4af37;
+		}
+
+		.tot-f250-foot {
+			background: #f8f8f6;
+			padding: 12px 16px 8px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 8px;
+			border-top: 1px solid #c6c3ba;
+		}
+		.tot-f250-brand {
+			font-family: "Helvetica Neue", Arial, sans-serif;
+			font-size: 20px;
+			font-weight: 900;
+			letter-spacing: 3px;
+			color: #0d3559;
+		}
+
+		/* =====================================================================================
+		   VENUE THEME OVERRIDES FOR THE OTHER 5 ARENAS
+		   ===================================================================================== */
+		/* Streetbeefs (2000s Backyard VHS + Caution Tape Rails) */
+		.tot-streetbeefs .tot-venue-bg { filter: brightness(0.68) contrast(1.18) saturate(0.86) sepia(0.18); }
+		.tot-streetbeefs .tot-ufc-rail {
+			background: repeating-linear-gradient(-45deg, #facc15 0px, #facc15 14px, #141414 14px, #141414 28px);
+		}
+		.tot-streetbeefs .tot-ufc-rail span { display: none; }
+		.tot-streetbeefs .tot-ufc-crest { background: linear-gradient(180deg, #facc15, #ca8a04); }
+		.tot-streetbeefs .tot-ufc-crest-top, .tot-streetbeefs .tot-ufc-crest-sub { color: #111111; text-shadow: none; }
+		.tot-streetbeefs .tot-ufc-tower { background: linear-gradient(180deg, #1f1911 0%, #120e09 100%); }
+		.tot-streetbeefs .tot-prog-fill { background: #facc15; }
+		.tot-vhs-rec {
+			position: absolute;
+			top: 22px;
+			left: 26px;
+			z-index: 30;
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			background: rgba(0, 0, 0, 0.80);
+			color: #ff3b3b;
+			font-family: monospace;
+			font-weight: 900;
+			font-size: 20px;
+			letter-spacing: 2px;
+			padding: 6px 14px;
+			border: 2px solid #ff3b3b;
+			animation: totBlinkRec 1.0s steps(2, start) infinite;
+		}
+		.tot-rec-dot { width: 12px; height: 12px; border-radius: 50%; background: #ff2929; box-shadow: 0 0 8px #ff2929; }
+		.tot-fx-vhs-scan {
+			position: absolute; inset: 0; z-index: 20; pointer-events: none;
+			background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 1px, rgba(0,0,0,0.20) 2px, rgba(0,0,0,0.20) 4px);
+		}
+		.tot-fx-vhs-bar {
+			position: absolute; left: 0; right: 0; height: 28px; z-index: 21; pointer-events: none;
+			background: linear-gradient(to bottom, transparent, rgba(255,255,255,0.16), transparent);
+			animation: totVhsTrack 2.4s linear infinite;
+		}
+
+		/* =====================================================================================
+		   LAYOUT 3: PRIDE FC SAITAMA (JAPANESE GRAND STAGE — ARCHED CROWN + DIAMOND BADGES)
+		   ===================================================================================== */
+		.tot-pride .tot-venue-bg { filter: brightness(0.58) contrast(1.12) saturate(1.12); }
+		.tot-pride .tot-prog-fill { background: linear-gradient(90deg, #e11d38, #ffc92b, #2563eb); }
+		.tot-pride-layout { position: relative; z-index: 6; width: 1280px; height: 720px; }
+
+		.tot-pride-center {
+			position: absolute;
+			left: 410px;
+			top: 26px;
+			width: 460px;
+			height: 662px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			animation: totTowerDrop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+			z-index: 12;
+		}
+		.tot-pride-crown {
+			width: 486px;
+			height: 82px;
+			background: linear-gradient(180deg, #e11d38 0%, #991025 100%);
+			border: 3px solid #ffc92b;
+			border-radius: 18px 18px 4px 4px;
+			box-shadow: 0 10px 28px rgba(0, 0, 0, 0.85), inset 0 2px 0 rgba(255, 235, 160, 0.55);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 20px;
+			z-index: 4;
+		}
+		.tot-pride-star { color: #ffc92b; font-size: 26px; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+		.tot-pride-logo {
+			font-family: Impact, "Arial Black", sans-serif;
+			font-style: italic;
+			font-size: 52px;
+			color: #ffffff;
+			letter-spacing: 5px;
+			text-shadow: 0 4px 0 #140812, 0 0 18px rgba(255, 201, 43, 0.4);
+		}
+		.tot-pride-logo span { color: #ffc92b; }
+
+		.tot-pride-monolith {
+			position: relative;
+			width: 438px;
+			flex: 1;
+			margin-top: -6px;
+			background: linear-gradient(180deg, #0d2152 0%, #071230 65%, #040a1c 100%);
+			border: 2px solid rgba(255, 201, 43, 0.7);
+			border-top: none;
+			box-shadow: 0 18px 44px rgba(0, 0, 0, 0.92);
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			padding: 12px 30px 0;
+			box-sizing: border-box;
+			overflow: hidden;
+		}
+		.tot-pride-jp {
+			position: absolute;
+			top: 20px;
+			bottom: 20px;
+			writing-mode: vertical-rl;
+			font-size: 13px;
+			font-weight: 800;
+			letter-spacing: 4px;
+			color: rgba(255, 201, 43, 0.22);
+			pointer-events: none;
+		}
+		.tot-pride-jp.left  { left: 6px; }
+		.tot-pride-jp.right { right: 6px; }
+
+		.tot-pride-head {
+			text-align: center;
+			padding: 12px 6px 14px;
+			border-bottom: 2px solid rgba(255, 201, 43, 0.35);
+		}
+		.tot-pride-div {
+			font-family: Impact, "Arial Black", sans-serif;
+			font-size: 32px;
+			color: #ffffff;
+			letter-spacing: 2px;
+		}
+		.tot-pride-sub {
+			margin-top: 4px;
+			font-size: 14px;
+			font-weight: 800;
+			letter-spacing: 3px;
+			color: #ffc92b;
+		}
+		.tot-pride-rows { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+		.tot-pride-row {
+			display: grid;
+			grid-template-columns: 112px 1fr 112px;
+			align-items: center;
+			padding: 10px 0;
+			border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+			animation: totRowReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+		}
+		.tot-pride-val {
+			text-align: center;
+			font-family: "Arial Black", Impact, sans-serif;
+			font-size: 34px;
+			color: #ffffff;
+			text-shadow: 0 3px 8px rgba(0, 0, 0, 0.7);
+		}
+		.tot-pride-diamond {
+			margin: 0 auto;
+			padding: 6px 18px;
+			background: linear-gradient(180deg, #ffe072 0%, #c89216 100%);
+			border: 2px solid #ffffff;
+			transform: skewX(-14deg);
+			box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+		}
+		.tot-pride-diamond span {
+			display: block;
+			transform: skewX(14deg);
+			font-size: 14px;
+			font-weight: 900;
+			letter-spacing: 2px;
+			color: #111827;
+		}
+		.tot-pride-foot {
+			margin: 0 -30px;
+			background: #030714;
+			padding: 12px 18px 8px;
+			text-align: center;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			border-top: 2px solid #ffc92b;
+		}
+		.tot-pride-brand { font-family: Impact, sans-serif; font-size: 18px; letter-spacing: 3px; color: #ffc92b; }
+
+		.tot-pride-flank { position: absolute; top: 0; width: 416px; height: 720px; z-index: 8; }
+		.tot-pride-flank.left  { left: 0; animation: totSlideLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both; }
+		.tot-pride-flank.right { right: 0; animation: totSlideRight 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both; }
+
+		.tot-pride-lower {
+			position: absolute;
+			bottom: 42px;
+			left: 24px;
+			right: 24px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			z-index: 10;
+		}
+		.tot-pride-corner {
+			font-size: 14px;
+			font-weight: 900;
+			letter-spacing: 4px;
+			padding: 3px 16px;
+			background: #0a0e1a;
+			color: #ffc92b;
+			border: 1px solid #ffc92b;
+			margin-bottom: -4px;
+			z-index: 3;
+		}
+		.tot-pride-plate {
+			width: 100%;
+			padding: 10px 18px 8px;
+			transform: skewX(-10deg);
+			border: 3px solid #ffc92b;
+			box-shadow: 0 10px 24px rgba(0, 0, 0, 0.85);
+			text-align: center;
+			box-sizing: border-box;
+		}
+		.tot-pride-plate.red  { background: linear-gradient(180deg, #dc2626 0%, #88101c 100%); }
+		.tot-pride-plate.blue { background: linear-gradient(180deg, #2563eb 0%, #102a78 100%); }
+		.tot-pride-first {
+			transform: skewX(10deg);
+			font-size: 20px;
+			font-weight: 800;
+			letter-spacing: 3px;
+			color: #fde68a;
+		}
+		.tot-pride-last {
+			transform: skewX(10deg);
+			font-family: Impact, "Arial Black", sans-serif;
+			font-size: 46px;
+			line-height: 0.96;
+			color: #ffffff;
+			letter-spacing: 1.5px;
+			text-shadow: 0 3px 8px rgba(0, 0, 0, 0.8);
+		}
+		.tot-pride-rec {
+			margin-top: 8px;
+			padding: 5px 18px;
+			background: rgba(5, 9, 22, 0.9);
+			border: 1px solid rgba(255, 201, 43, 0.55);
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			font-size: 16px;
+			font-weight: 800;
+			color: #ffffff;
+		}
+		.tot-pride-rec i { font-style: normal; color: #ffc92b; }
+
+		.tot-fx-spot {
+			position: absolute; top: -15%; width: 220px; height: 140%; z-index: 2; pointer-events: none;
+			background: linear-gradient(to bottom, rgba(255,201,43,0.22), transparent 75%);
+			transform-origin: top center;
+		}
+		.tot-fx-spot.s1 { left: 12%; animation: totSpotSweep 3.2s ease-in-out infinite alternate; }
+		.tot-fx-spot.s2 { right: 12%; animation: totSpotSweep 3.2s ease-in-out infinite alternate-reverse; }
+
+		/* =====================================================================================
+		   LAYOUT 4: ROMAN COLOSSEUM (IMPERIAL MARBLE PEDIMENT + DORIC PILLARS + ARCHED ALCOVES)
+		   ===================================================================================== */
+		.tot-colosseum .tot-venue-bg { filter: brightness(0.60) contrast(1.10) sepia(0.18); }
+		.tot-colosseum .tot-prog-fill { background: linear-gradient(90deg, #991b1b, #d97706, #fbbf24); }
+		.tot-col-layout { position: relative; z-index: 6; width: 1280px; height: 720px; font-family: Georgia, "Times New Roman", serif; }
+
+		.tot-col-center {
+			position: absolute;
+			left: 412px;
+			top: 22px;
+			width: 456px;
+			height: 670px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			animation: totTowerDrop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+			z-index: 12;
+		}
+		.tot-col-pediment {
+			width: 476px;
+			height: 86px;
+			background: linear-gradient(180deg, #efe4cc 0%, #c8b38a 100%);
+			clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+			display: flex;
+			align-items: flex-end;
+			justify-content: center;
+			padding-bottom: 10px;
+			box-sizing: border-box;
+			filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.7));
+		}
+		.tot-col-spqr {
+			background: linear-gradient(180deg, #991b1b 0%, #5c0c0c 100%);
+			border: 2px solid #d4af37;
+			color: #fde68a;
+			font-weight: 900;
+			font-size: 22px;
+			letter-spacing: 5px;
+			padding: 4px 20px;
+			box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+		}
+		.tot-col-temple {
+			width: 452px;
+			flex: 1;
+			display: grid;
+			grid-template-columns: 32px 1fr 32px;
+			border-top: 6px solid #a67c37;
+			box-shadow: 0 16px 40px rgba(0, 0, 0, 0.88);
+		}
+		.tot-col-pillar {
+			background: repeating-linear-gradient(
+				90deg,
+				#cbb792 0px, #efe6d2 5px, #b69e74 8px, #cbb792 11px
+			);
+			border-left: 2px solid #78592b;
+			border-right: 2px solid #78592b;
+		}
+		.tot-col-tablet {
+			background: linear-gradient(180deg, #f1e8d6 0%, #dfd1b4 65%, #cbb894 100%);
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+		}
+		.tot-col-head {
+			text-align: center;
+			padding: 16px 12px 14px;
+			border-bottom: 3px double #8c6628;
+		}
+		.tot-col-div {
+			font-size: 36px;
+			font-weight: 900;
+			color: #2c1a0e;
+			letter-spacing: 4px;
+		}
+		.tot-col-sub {
+			margin-top: 4px;
+			font-size: 14px;
+			font-weight: 700;
+			letter-spacing: 3px;
+			color: #7c2d12;
+		}
+		.tot-col-rows { flex: 1; display: flex; flex-direction: column; }
+		.tot-col-row {
+			flex: 1;
+			display: grid;
+			grid-template-columns: 108px 1fr 108px;
+			align-items: center;
+			padding: 0 10px;
+			border-bottom: 1px solid rgba(120, 82, 34, 0.35);
+			animation: totRowReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+		}
+		.tot-col-row:nth-child(even) { background: rgba(120, 82, 34, 0.08); }
+		.tot-col-val { text-align: center; font-size: 34px; font-weight: 900; color: #241409; }
+		.tot-col-lbl { text-align: center; font-size: 15px; font-weight: 800; letter-spacing: 2px; color: #7c2d12; }
+		.tot-col-foot {
+			background: #2b170c;
+			padding: 12px 16px 8px;
+			text-align: center;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			border-top: 3px solid #d4af37;
+		}
+		.tot-col-brand { font-size: 16px; font-weight: 900; letter-spacing: 4px; color: #fde68a; }
+
+		.tot-col-flank {
+			position: absolute;
+			top: 96px;
+			width: 348px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			z-index: 8;
+		}
+		.tot-col-flank.p1-flank { left: 42px; animation: totSlideLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both; }
+		.tot-col-flank.p2-flank { right: 42px; animation: totSlideRight 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both; }
+
+		.tot-col-arch {
+			position: relative;
+			width: 310px;
+			height: 448px;
+			border-radius: 155px 155px 0 0;
+			border: 4px solid #c99b44;
+			background: radial-gradient(circle at 50% 40%, rgba(251, 191, 36, 0.22), rgba(26, 14, 7, 0.84) 85%);
+			box-shadow: 0 12px 30px rgba(0, 0, 0, 0.82), inset 0 0 26px rgba(0, 0, 0, 0.7);
+			overflow: hidden;
+		}
+		.tot-col-banner {
+			position: relative;
+			z-index: 5;
+			width: 344px;
+			margin-top: -14px;
+			padding: 10px 14px 8px;
+			background: linear-gradient(180deg, #991b1b 0%, #5c0c0c 100%);
+			border: 3px solid #d4af37;
+			box-shadow: 0 8px 20px rgba(0, 0, 0, 0.8);
+			text-align: center;
+			box-sizing: border-box;
+		}
+		.tot-col-first { font-size: 18px; font-weight: 800; letter-spacing: 3px; color: #fde68a; }
+		.tot-col-last  { font-size: 40px; font-weight: 900; letter-spacing: 2px; color: #ffffff; line-height: 1; }
+		.tot-col-plaque {
+			width: 280px;
+			padding: 6px 12px;
+			background: linear-gradient(180deg, #e7d9bc, #bfa678);
+			border: 2px solid #78592b;
+			border-top: none;
+			text-align: center;
+			font-size: 16px;
+			font-weight: 900;
+			color: #2b170c;
+			letter-spacing: 2px;
+		}
+
+		.tot-fx-embers { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+		.tot-fx-embers span {
+			position: absolute; bottom: -10px; width: 6px; height: 6px; background: #fbbf24; box-shadow: 0 0 8px #f97316;
+			animation: totEmberRise 2.4s linear infinite;
+		}
+		.tot-fx-embers span:nth-child(1) { left: 10%; animation-delay: 0s; }
+		.tot-fx-embers span:nth-child(2) { left: 24%; animation-delay: 0.6s; }
+		.tot-fx-embers span:nth-child(3) { left: 74%; animation-delay: 1.1s; }
+		.tot-fx-embers span:nth-child(4) { left: 86%; animation-delay: 0.3s; }
+		.tot-fx-embers span:nth-child(5) { left: 18%; animation-delay: 1.4s; }
+		.tot-fx-embers span:nth-child(6) { left: 92%; animation-delay: 0.8s; }
+
+		/* =====================================================================================
+		   LAYOUT 5: LAS VEGAS ROOFTOP (SIN CITY NEON MARQUEE + GLASS CARD + CASINO CHIPS)
+		   ===================================================================================== */
+		.tot-vegas .tot-venue-bg { filter: brightness(0.58) contrast(1.14) saturate(1.18); }
+		.tot-vegas .tot-prog-fill { background: linear-gradient(90deg, #ff2a85, #ffc92b, #00e5ff); }
+		.tot-veg-layout { position: relative; z-index: 6; width: 1280px; height: 720px; }
+
+		.tot-veg-center {
+			position: absolute;
+			left: 416px;
+			top: 24px;
+			width: 448px;
+			height: 668px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			animation: totTowerDrop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+			z-index: 12;
+		}
+		.tot-veg-marquee {
+			width: 404px;
+			padding: 10px 20px 12px;
+			background: linear-gradient(180deg, #2b0b4e 0%, #140429 100%);
+			border: 3px solid #ffc92b;
+			border-radius: 22px 22px 6px 6px;
+			box-shadow: 0 0 24px rgba(255, 42, 133, 0.65), inset 0 0 16px rgba(255, 201, 43, 0.28);
+			text-align: center;
+			z-index: 4;
+		}
+		.tot-veg-m-top  { font-size: 12px; font-weight: 900; letter-spacing: 5px; color: #00e5ff; }
+		.tot-veg-m-main {
+			font-family: Impact, "Arial Black", sans-serif;
+			font-style: italic;
+			font-size: 44px;
+			line-height: 0.96;
+			color: #ffffff;
+			letter-spacing: 3px;
+			text-shadow: 0 0 14px #ff2a85, 0 3px 0 #4a044e;
+		}
+		.tot-veg-m-sub  { margin-top: 4px; font-size: 13px; font-weight: 800; letter-spacing: 3px; color: #ffc92b; }
+
+		.tot-veg-glass {
+			position: relative;
+			width: 444px;
+			flex: 1;
+			margin-top: -6px;
+			background: rgba(17, 6, 36, 0.88);
+			border: 2px solid rgba(255, 42, 133, 0.55);
+			box-shadow: 0 18px 44px rgba(0, 0, 0, 0.92), 0 0 28px rgba(0, 229, 255, 0.2);
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			padding: 14px 20px 0;
+			box-sizing: border-box;
+		}
+		.tot-veg-tube {
+			position: absolute;
+			top: 14px;
+			bottom: 58px;
+			width: 5px;
+			border-radius: 4px;
+		}
+		.tot-veg-tube.left  { left: 7px; background: #ff2a85; box-shadow: 0 0 12px #ff2a85; }
+		.tot-veg-tube.right { right: 7px; background: #00e5ff; box-shadow: 0 0 12px #00e5ff; }
+
+		.tot-veg-head { text-align: center; padding: 10px 8px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
+		.tot-veg-div  { font-family: Impact, sans-serif; font-size: 32px; color: #ffffff; letter-spacing: 2px; }
+		.tot-veg-sub  { margin-top: 4px; font-size: 14px; font-weight: 800; letter-spacing: 3px; color: #ff75b5; }
+		.tot-veg-rows { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+		.tot-veg-row {
+			display: grid;
+			grid-template-columns: 112px 1fr 112px;
+			align-items: center;
+			padding: 10px 0;
+			border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+			animation: totRowReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+		}
+		.tot-veg-val { text-align: center; font-family: "Arial Black", Impact, sans-serif; font-size: 34px; color: #ffffff; }
+		.tot-veg-val.pink { text-shadow: 0 0 12px rgba(255, 42, 133, 0.85); }
+		.tot-veg-val.cyan { text-shadow: 0 0 12px rgba(0, 229, 255, 0.85); }
+		.tot-veg-pill {
+			margin: 0 auto;
+			padding: 5px 18px;
+			border-radius: 999px;
+			border: 1.5px solid #00e5ff;
+			background: rgba(0, 229, 255, 0.12);
+			color: #e0f2fe;
+			font-size: 14px;
+			font-weight: 900;
+			letter-spacing: 2.5px;
+			box-shadow: 0 0 12px rgba(0, 229, 255, 0.3);
+		}
+		.tot-veg-foot {
+			margin: 0 -20px;
+			background: #090314;
+			padding: 12px 18px 8px;
+			text-align: center;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			border-top: 1px solid rgba(255, 201, 43, 0.45);
+		}
+		.tot-veg-brand { font-family: Impact, sans-serif; font-size: 20px; letter-spacing: 4px; color: #ffc92b; }
+
+		.tot-veg-flank {
+			position: absolute;
+			top: 102px;
+			width: 344px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			z-index: 8;
+		}
+		.tot-veg-flank.p1-flank { left: 44px; animation: totSlideLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both; }
+		.tot-veg-flank.p2-flank { right: 44px; animation: totSlideRight 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both; }
+
+		.tot-veg-neon-box {
+			position: relative;
+			width: 306px;
+			height: 432px;
+			border-radius: 14px;
+			overflow: hidden;
+			background: rgba(15, 5, 32, 0.65);
+		}
+		.tot-veg-neon-box.pink { border: 3px solid #ff2a85; box-shadow: 0 0 24px rgba(255, 42, 133, 0.55), inset 0 0 24px rgba(255, 42, 133, 0.25); }
+		.tot-veg-neon-box.cyan { border: 3px solid #00e5ff; box-shadow: 0 0 24px rgba(0, 229, 255, 0.55), inset 0 0 24px rgba(0, 229, 255, 0.25); }
+
+		.tot-veg-lower {
+			position: relative;
+			z-index: 5;
+			width: 340px;
+			margin-top: -16px;
+			padding: 10px 16px 10px;
+			background: rgba(12, 4, 28, 0.94);
+			border-radius: 8px;
+			text-align: center;
+			box-sizing: border-box;
+		}
+		.tot-veg-lower.pink { border: 2px solid #ff2a85; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.85), 0 0 14px rgba(255, 42, 133, 0.45); }
+		.tot-veg-lower.cyan { border: 2px solid #00e5ff; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.85), 0 0 14px rgba(0, 229, 255, 0.45); }
+		.tot-veg-first { font-size: 18px; font-weight: 800; letter-spacing: 3px; color: #ffc92b; font-style: italic; }
+		.tot-veg-last  { font-family: Impact, "Arial Black", sans-serif; font-style: italic; font-size: 46px; line-height: 0.96; color: #ffffff; letter-spacing: 1px; }
+		.tot-veg-chips { margin-top: 8px; display: flex; justify-content: center; gap: 10px; }
+		.tot-veg-chip {
+			padding: 3px 14px;
+			border-radius: 999px;
+			background: rgba(255, 255, 255, 0.12);
+			border: 1px solid rgba(255, 255, 255, 0.35);
+			font-size: 15px;
+			font-weight: 800;
+			color: #ffffff;
+		}
+		.tot-veg-chip.odds { border-color: #ffc92b; color: #ffc92b; }
+
+		/* =====================================================================================
+		   LAYOUT 6: TOKYO ARENA (CHAMFERED CYBER-HUD TELEMETRY + TARGETING RETICLES)
+		   ===================================================================================== */
+		.tot-tokyo .tot-venue-bg { filter: brightness(0.55) contrast(1.16) saturate(1.12); }
+		.tot-tokyo .tot-prog-fill { background: linear-gradient(90deg, #ff1e56, #00f0ff); }
+		.tot-tok-layout { position: relative; z-index: 6; width: 1280px; height: 720px; }
+
+		.tot-tok-center {
+			position: absolute;
+			left: 406px;
+			top: 38px;
+			width: 468px;
+			height: 644px;
+			animation: totTowerDrop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+			z-index: 12;
+		}
+		.tot-tok-hud {
+			width: 100%;
+			height: 100%;
+			background: linear-gradient(180deg, rgba(6, 20, 44, 0.92) 0%, rgba(3, 10, 26, 0.95) 100%);
+			clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 26px, 100% calc(100% - 26px), calc(100% - 26px) 100%, 26px 100%, 0 calc(100% - 26px), 0 26px);
+			border: 2px solid #00f0ff;
+			box-shadow: inset 0 0 36px rgba(0, 240, 255, 0.18);
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			padding: 16px 22px 14px;
+			box-sizing: border-box;
+		}
+		.tot-tok-topbar {
+			display: flex;
+			justify-content: space-between;
+			font-family: monospace;
+			font-size: 14px;
+			font-weight: 900;
+			letter-spacing: 2px;
+			color: #00f0ff;
+			padding-bottom: 8px;
+			border-bottom: 1px solid rgba(0, 240, 255, 0.35);
+		}
+		.tot-tok-head { text-align: center; padding: 14px 6px 14px; border-bottom: 1px solid rgba(0, 240, 255, 0.25); }
+		.tot-tok-div  { font-family: Impact, sans-serif; font-size: 38px; color: #ffffff; letter-spacing: 4px; }
+		.tot-tok-sub  { margin-top: 4px; font-family: monospace; font-size: 14px; font-weight: 800; letter-spacing: 2px; color: #ff3b6b; }
+		.tot-tok-rows { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+		.tot-tok-row {
+			display: grid;
+			grid-template-columns: 1fr auto 1fr;
+			align-items: center;
+			gap: 12px;
+			padding: 10px 0;
+			border-bottom: 1px solid rgba(0, 240, 255, 0.14);
+			animation: totRowReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+		}
+		.tot-tok-side { display: flex; flex-direction: column; gap: 6px; }
+		.tot-tok-side.left  { align-items: flex-end; }
+		.tot-tok-side.right { align-items: flex-start; }
+		.tot-tok-val { font-family: "Arial Black", Impact, sans-serif; font-size: 30px; color: #ffffff; line-height: 1; }
+		.tot-tok-bar {
+			width: 100%;
+			height: 6px;
+			background: rgba(255, 255, 255, 0.12);
+			overflow: hidden;
+		}
+		.tot-tok-side.left .tot-tok-bar i  { display: block; height: 100%; margin-left: auto; background: #ff1e56; box-shadow: 0 0 8px #ff1e56; }
+		.tot-tok-side.right .tot-tok-bar i { display: block; height: 100%; background: #00f0ff; box-shadow: 0 0 8px #00f0ff; }
+		.tot-tok-lbl {
+			font-family: monospace;
+			font-size: 14px;
+			font-weight: 900;
+			letter-spacing: 1.5px;
+			color: #7dd3fc;
+			white-space: nowrap;
+		}
+		.tot-tok-foot {
+			padding-top: 10px;
+			text-align: center;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+		.tot-tok-brand { font-family: monospace; font-size: 14px; font-weight: 900; letter-spacing: 3px; color: #00f0ff; }
+
+		.tot-tok-flank {
+			position: absolute;
+			top: 90px;
+			width: 344px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			z-index: 8;
+		}
+		.tot-tok-flank.p1-flank { left: 40px; animation: totSlideLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both; }
+		.tot-tok-flank.p2-flank { right: 40px; animation: totSlideRight 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both; }
+
+		.tot-tok-reticle {
+			position: relative;
+			width: 312px;
+			height: 440px;
+			background: rgba(4, 14, 34, 0.62);
+			clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
+			overflow: hidden;
+		}
+		.tot-tok-reticle.red  { border: 2px solid #ff1e56; box-shadow: inset 0 0 26px rgba(255, 30, 86, 0.25); }
+		.tot-tok-reticle.cyan { border: 2px solid #00f0ff; box-shadow: inset 0 0 26px rgba(0, 240, 255, 0.25); }
+		.tot-tok-tag {
+			position: absolute;
+			top: 10px;
+			left: 14px;
+			font-family: monospace;
+			font-size: 13px;
+			font-weight: 900;
+			letter-spacing: 2px;
+			color: #ffffff;
+			background: rgba(0, 0, 0, 0.7);
+			padding: 3px 10px;
+			z-index: 6;
+		}
+		.tot-tok-card {
+			position: relative;
+			z-index: 5;
+			width: 340px;
+			margin-top: -12px;
+			padding: 10px 16px;
+			background: rgba(5, 14, 34, 0.94);
+			text-align: center;
+			box-sizing: border-box;
+		}
+		.tot-tok-card.red  { border-left: 6px solid #ff1e56; border-right: 2px solid rgba(255, 30, 86, 0.5); border-top: 1px solid rgba(255, 30, 86, 0.5); border-bottom: 1px solid rgba(255, 30, 86, 0.5); }
+		.tot-tok-card.cyan { border-right: 6px solid #00f0ff; border-left: 2px solid rgba(0, 240, 255, 0.5); border-top: 1px solid rgba(0, 240, 255, 0.5); border-bottom: 1px solid rgba(0, 240, 255, 0.5); }
+		.tot-tok-first { font-family: monospace; font-size: 17px; font-weight: 900; letter-spacing: 3px; color: #7dd3fc; }
+		.tot-tok-last  { font-family: Impact, "Arial Black", sans-serif; font-size: 46px; line-height: 0.96; color: #ffffff; letter-spacing: 2px; }
+		.tot-tok-meta  { margin-top: 6px; font-family: monospace; font-size: 15px; font-weight: 800; color: #cbd5e1; letter-spacing: 1.5px; }
+
+		.tot-fx-cyber-scan {
+			position: absolute; left: 0; right: 0; height: 4px; z-index: 3; pointer-events: none;
+			background: #00f0ff; box-shadow: 0 0 14px #00f0ff; opacity: 0.45;
+			animation: totVhsTrack 2.0s linear infinite;
+		}
+
+		/* Black & White Slow-Motion KO Camera Filter + Subtle Dramatic Zoom */
+		#noncontent {
+			transition: filter 0.14s ease-out, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+			transform-origin: center center;
+		}
+		#noncontent.ko-slowmo-bw {
+			filter: grayscale(1) contrast(1.28) brightness(1.06);
+			transform: scale(1.07);
+		}
+
+		/* Post-Fight Broadcast Stats Winner Ribbon, Loser Dim & Action Buttons */
+		.tot-winner-ribbon {
+			position: absolute;
+			top: 12px;
+			left: 50%;
+			transform: translateX(-50%);
+			z-index: 25;
+			background: linear-gradient(180deg, #fde047 0%, #ca8a04 100%);
+			color: #111827;
+			border: 2px solid #ffffff;
+			border-radius: 4px;
+			padding: 5px 22px;
+			font-family: Impact, "Arial Black", sans-serif;
+			font-size: 22px;
+			letter-spacing: 3px;
+			white-space: nowrap;
+			box-shadow: 0 6px 18px rgba(0, 0, 0, 0.78), 0 0 18px rgba(250, 204, 21, 0.55);
+		}
+		.tot-f250-col .tot-winner-ribbon,
+		.tot-col-flank .tot-winner-ribbon,
+		.tot-veg-flank .tot-winner-ribbon,
+		.tot-tok-flank .tot-winner-ribbon {
+			top: -42px;
+		}
+		.tot-is-loser .tot-ufc-cutout,
+		.tot-is-loser .tot-cutout-img {
+			filter: grayscale(0.55) brightness(0.68) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.75)) !important;
+		}
+		.tot-is-winner .tot-ufc-cutout,
+		.tot-is-winner .tot-cutout-img {
+			filter: brightness(1.08) drop-shadow(0 0 18px rgba(250, 204, 21, 0.45)) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.85)) !important;
+		}
+		.tot-post-actions {
+			position: absolute;
+			top: 20px;
+			right: 26px;
+			z-index: 45;
+			display: flex;
+			gap: 12px;
+			align-items: center;
+		}
+		.tot-post-btn {
+			border-radius: 4px;
+			padding: 9px 22px;
+			font-family: Impact, "Arial Black", sans-serif;
+			font-size: 18px;
+			letter-spacing: 2px;
+			cursor: pointer;
+			box-shadow: 0 4px 14px rgba(0, 0, 0, 0.75);
+			transition: transform 0.08s ease, background-color 0.08s ease;
+		}
+		.tot-post-btn.rematch {
+			background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+			color: #ffffff;
+			border: 2px solid #93c5fd;
+		}
+		.tot-post-btn.rematch:hover { transform: scale(1.06); background: #2563eb; border-color: #ffffff; }
+		.tot-post-btn.cont {
+			background: linear-gradient(180deg, #eab308 0%, #b45309 100%);
+			color: #111827;
+			border: 2px solid #fef08a;
+		}
+		.tot-post-btn.cont:hover { transform: scale(1.06); background: #facc15; border-color: #ffffff; }
+
+		@keyframes totTowerDrop {
+			from { opacity: 0; transform: translateY(-34px); }
+			to   { opacity: 1; transform: translateY(0); }
+		}
+		@keyframes totSlideLeft {
+			from { opacity: 0; transform: translateX(-56px); }
+			to   { opacity: 1; transform: translateX(0); }
+		}
+		@keyframes totSlideRight {
+			from { opacity: 0; transform: translateX(56px); }
+			to   { opacity: 1; transform: translateX(0); }
+		}
+		@keyframes totRowReveal {
+			from { opacity: 0; transform: translateY(10px); }
+			to   { opacity: 1; transform: translateY(0); }
+		}
+		@keyframes totRailScroll {
+			from { transform: translateY(0); }
+			to   { transform: translateY(-30%); }
+		}
+		@keyframes totProgressRun {
+			from { width: 0%; }
+			to   { width: 100%; }
+		}
+		@keyframes totBlinkRec {
+			0%, 100% { opacity: 1; }
+			50%      { opacity: 0.35; }
+		}
+		@keyframes totVhsTrack {
+			0%   { top: -10%; }
+			100% { top: 110%; }
+		}
+		@keyframes totSpotSweep {
+			from { transform: rotate(-16deg); }
+			to   { transform: rotate(16deg); }
+		}
+		@keyframes totEmberRise {
+			0%   { transform: translateY(0) scale(1); opacity: 0.9; }
+			100% { transform: translateY(-360px) scale(0.4); opacity: 0; }
+		}
 	</style>
 </head>
 
@@ -1736,6 +3217,12 @@
 
 		<!-- PRIDE Grand Prix Mode Modal -->
 		<div id="mma-gp-menu"></div>
+
+		<!-- Smooth Black Scene Transition Curtain (prevents Main Menu flash between screens!) -->
+		<div id="mma-scene-curtain"></div>
+
+		<!-- Animated 7-Venue Pre-Fight Tale of the Tape Overlay -->
+		<div id="mma-tale-overlay"></div>
 
 		<!-- Mobile / Touch On-Screen Kick Buttons (1:1 Native Match directly above CROSS & JAB!) -->
 		<div id="mobile-kick-container" style="display:none;">
@@ -2635,7 +4122,7 @@
 
 		// Mobile tap to advance Tutorial or Post-Fight "PRESS SPACE TO CONTINUE" (ActorType 42)
 		window.addEventListener("touchend", function (e) {
-			if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__) return;
+			if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ || window.__TALE_OF_TAPE_OPEN__) return;
 			var HX = window.__SB_HX__;
 			var Script = HX ? HX["com.stencyl.behavior.Script"] : null;
 			if (!Script) return;
