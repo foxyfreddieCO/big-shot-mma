@@ -3,7 +3,7 @@
  * Always fetches the newest version from Vercel when online (preserving all localStorage saves),
  * and falls back to the latest cached copy if opened offline.
  */
-const CACHE_NAME = "bsmma-pwa-v36";
+const CACHE_NAME = "bsmma-pwa-v37";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
