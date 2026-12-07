@@ -511,6 +511,9 @@
     document.getElementById("gp-close-btn").onclick = function () {
       playUiClick();
       window.closeGrandPrixMode();
+      if (typeof window.openModesHub === "function") {
+        window.openModesHub();
+      }
     };
     document.getElementById("gp-p1-prev").onclick = function () {
       gp.p1Idx = (gp.p1Idx - 1 + p1Roster.length) % p1Roster.length;

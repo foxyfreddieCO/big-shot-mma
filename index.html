@@ -20,7 +20,7 @@
 	<!-- Direct file:// Offline Asset Bundle (only loaded when opened locally via file://; skipped on Vercel/web!) -->
 	<script>
 		if (window.location && window.location.protocol === "file:") {
-			document.write('<script type="text/javascript" src="./assets/offline-bundle.js?v=13"><\/script>');
+			document.write('<script type="text/javascript" src="./assets/offline-bundle.js?v=16"><\/script>');
 		}
 	</script>
 	<script type="text/javascript" src="./js/poki-sdk.js?v=18"></script>
@@ -28,9 +28,10 @@
 	<script type="text/javascript" src="./assets/custom_fighters.js?v=21"></script>
 	<script type="text/javascript" src="./assets/mod_overrides.js?v=21"></script>
 	<script type="text/javascript" src="./js/BoxingPoki_customPreloader.js?v=18"></script>
-	<script type="text/javascript" src="./js/career-mode.js?v=25"></script>
+	<script type="text/javascript" src="./js/career-mode.js?v=26"></script>
 	<script type="text/javascript" src="./js/grandprix-mode.js?v=3"></script>
-	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=30"></script>
+	<script type="text/javascript" src="./js/extra-modes.js?v=2"></script>
+	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=33"></script>
 
 	<script>
 		window.addEventListener("touchmove", function (event) { event.preventDefault(); }, { capture: false, passive: false });
@@ -1522,6 +1523,199 @@
 			align-items: center;
 			gap: 8px;
 		}
+
+		/* ==================== EXTRA GAME MODES HUB & ARCADE MODES ==================== */
+		#mma-modes-menu {
+			position: absolute;
+			inset: 0;
+			z-index: 998;
+			display: none;
+			align-items: center;
+			justify-content: center;
+			background: rgba(0, 0, 0, 0.88);
+		}
+		.em-hub-grid {
+			flex: 1;
+			min-height: 0;
+			display: grid;
+			grid-template-columns: repeat(2, 1fr);
+			gap: 10px;
+			align-content: center;
+			padding: 4px 2px;
+			overflow-y: auto;
+		}
+		.em-mode-card {
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			gap: 6px;
+			background: rgba(16, 44, 88, 0.92);
+			border: 3px solid #3c78c8;
+			box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 0 rgba(0, 0, 0, 0.72);
+			border-radius: 4px;
+			padding: 9px 11px;
+			cursor: pointer;
+			text-align: left;
+			transition: transform 0.08s linear, background-color 0.08s linear;
+		}
+		.em-mode-card:first-child {
+			grid-column: 1 / -1;
+			background: linear-gradient(90deg, rgba(22, 52, 108, 0.96), rgba(110, 14, 34, 0.90));
+		}
+		.em-mode-card:hover {
+			transform: scale(1.02);
+			background: rgba(24, 62, 122, 0.98);
+		}
+		.em-card-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.em-card-badge {
+			background: rgba(0, 0, 0, 0.55);
+			border: 1.5px solid #ffc92b;
+			border-radius: 3px;
+			padding: 2px 6px;
+			display: inline-flex;
+			align-items: center;
+		}
+		.em-card-desc {
+			line-height: 1.2;
+		}
+		.em-card-foot {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding-top: 4px;
+			border-top: 1px solid rgba(255, 255, 255, 0.16);
+		}
+		.em-rules-box {
+			display: flex;
+			flex-direction: column;
+			gap: 7px;
+			background: rgba(7, 17, 36, 0.80);
+			border: 2px solid #ffc92b;
+			border-radius: 3px;
+			padding: 10px 10px;
+			flex: 1;
+			justify-content: center;
+		}
+		.em-rule-line {
+			display: flex;
+			align-items: center;
+		}
+		.em-boss-preview-list {
+			display: flex;
+			flex-direction: column;
+			gap: 5px;
+			flex: 1;
+			justify-content: center;
+		}
+		.em-boss-mini-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			background: rgba(7, 17, 36, 0.85);
+			border: 2px solid #000;
+			border-left: 3px solid #f97316;
+			padding: 4px 7px;
+		}
+		.em-boss-mini-row img {
+			width: 30px;
+			height: 30px;
+			object-fit: contain;
+			background: #0d254a;
+			border: 1px solid #000;
+		}
+		.em-boss-mini-info {
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+		}
+		.em-intermission-status {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 10px;
+			margin-bottom: 6px;
+		}
+		.em-int-pill {
+			background: rgba(8, 20, 44, 0.90);
+			border: 2px solid #3c78c8;
+			padding: 4px 10px;
+			border-radius: 3px;
+		}
+		.em-perk-grid {
+			flex: 1;
+			min-height: 0;
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 10px;
+			align-items: stretch;
+			padding: 4px 0;
+		}
+		.em-perk-card {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			text-align: center;
+			gap: 8px;
+			background: rgba(14, 38, 78, 0.94);
+			border: 3px solid #3ee87a;
+			box-shadow: 0 4px 0 rgba(0, 0, 0, 0.72);
+			border-radius: 4px;
+			padding: 12px 10px;
+			cursor: pointer;
+			transition: transform 0.08s linear;
+		}
+		.em-perk-card:hover {
+			transform: scale(1.03);
+			background: rgba(22, 56, 110, 0.98);
+		}
+		.em-perk-desc {
+			flex: 1;
+			display: flex;
+			align-items: center;
+		}
+		.em-boss-ladder-grid {
+			flex: 1;
+			min-height: 0;
+			display: grid;
+			grid-template-columns: repeat(5, 1fr);
+			gap: 8px;
+			align-items: center;
+			padding: 6px 2px;
+		}
+		.em-boss-tile {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			text-align: center;
+			gap: 5px;
+			background: rgba(10, 26, 54, 0.90);
+			border: 2px solid #2b548f;
+			padding: 8px 5px;
+			border-radius: 4px;
+		}
+		.em-boss-tile.done {
+			border-color: #3ee87a;
+			opacity: 0.78;
+		}
+		.em-boss-tile.current {
+			border-color: #ffc92b;
+			background: rgba(145, 72, 12, 0.45);
+			box-shadow: 0 0 14px rgba(255, 201, 43, 0.55);
+			transform: scale(1.04);
+		}
+		.em-boss-tile img {
+			width: 58px;
+			height: 56px;
+			object-fit: contain;
+			background: #0d254a;
+			border: 2px solid #000;
+		}
 	</style>
 </head>
 
@@ -1532,10 +1726,13 @@
 		<!-- Revamped Story Career Mode Modal -->
 		<div id="story-career-modal"></div>
 
-		<!-- Pixel-Exact Main Menu GRAND PRIX Button (directly under FIGHT NOW!) -->
-		<button id="main-gp-btn" type="button" aria-label="Grand Prix Mode" title="PRIDE Grand Prix 4-Fight Tournament">
-			<img id="main-gp-btn-img" src="./assets/btn_grandprix.png?v=23" alt="GRAND PRIX" />
+		<!-- Pixel-Exact Main Menu MODES Button (directly under FIGHT NOW!) -->
+		<button id="main-gp-btn" type="button" aria-label="Extra Game Modes" title="Extra Game Modes: PRIDE Grand Prix, Endless Survival, One-Shot KO, Kicks Only & Boss Rush">
+			<img id="main-gp-btn-img" src="./assets/btn_modes.png?v=24" alt="MODES" />
 		</button>
+
+		<!-- Extra Game Modes Hub Modal -->
+		<div id="mma-modes-menu"></div>
 
 		<!-- PRIDE Grand Prix Mode Modal -->
 		<div id="mma-gp-menu"></div>
@@ -1715,7 +1912,7 @@
 	</div>
 
 	<script type="text/javascript">
-		var ASSET_VER = "23";
+		var ASSET_VER = "24";
 		window.__ASSET_VER__ = ASSET_VER;
 
 		// ==================== NATIVE GAME BITMAP FONT RENDERER ====================
@@ -2386,13 +2583,13 @@
 		setupMobileKickButton("btn-lo-kick", "low");
 		setupMobileKickButton("btn-hi-kick", "high");
 
-		// Wire Main Menu GRAND PRIX pixel-exact button (under FIGHT NOW)
-		(function setupMainGrandPrixBtn() {
+		// Wire Main Menu MODES pixel-exact button (under FIGHT NOW) -> opens Extra Game Modes Hub!
+		(function setupMainModesBtn() {
 			var btn = document.getElementById("main-gp-btn");
 			var img = document.getElementById("main-gp-btn-img");
 			if (!btn || !img) return;
-			var upRel = "./assets/btn_grandprix.png";
-			var dnRel = "./assets/btn_grandprix_down.png";
+			var upRel = "./assets/btn_modes.png";
+			var dnRel = "./assets/btn_modes_down.png";
 			var upSrc = (window.__OFFLINE_DATA_URIS__ && window.__OFFLINE_DATA_URIS__[upRel]) ? window.__OFFLINE_DATA_URIS__[upRel] : (upRel + "?v=" + ASSET_VER);
 			var dnSrc = (window.__OFFLINE_DATA_URIS__ && window.__OFFLINE_DATA_URIS__[dnRel]) ? window.__OFFLINE_DATA_URIS__[dnRel] : (dnRel + "?v=" + ASSET_VER);
 			img.src = upSrc;
@@ -2416,7 +2613,7 @@
 			btn.addEventListener("click", function (e) {
 				e.preventDefault();
 				e.stopPropagation();
-				if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__GRAND_PRIX_OPEN__) return;
+				if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__) return;
 				btn.classList.add("gp-pressed");
 				img.src = dnSrc;
 				try {
@@ -2427,7 +2624,9 @@
 				setTimeout(function () {
 					btn.classList.remove("gp-pressed");
 					img.src = upSrc;
-					if (typeof window.openGrandPrixMode === "function") {
+					if (typeof window.openModesHub === "function") {
+						window.openModesHub();
+					} else if (typeof window.openGrandPrixMode === "function") {
 						window.openGrandPrixMode();
 					}
 				}, 75);
@@ -2436,7 +2635,7 @@
 
 		// Mobile tap to advance Tutorial or Post-Fight "PRESS SPACE TO CONTINUE" (ActorType 42)
 		window.addEventListener("touchend", function (e) {
-			if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__) return;
+			if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__) return;
 			var HX = window.__SB_HX__;
 			var Script = HX ? HX["com.stencyl.behavior.Script"] : null;
 			if (!Script) return;

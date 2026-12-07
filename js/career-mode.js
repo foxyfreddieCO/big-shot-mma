@@ -606,6 +606,7 @@
       history: [],
       socialPosts: [],
       socialPostUsedFor: -1,
+      socialBuffs: { purseBonusPct: 0, powerBonus: 0, kickBonus: 0, hpBonus: 0, chinBonus: 0, koBounty: 0, r1MysticBonus: false },
       pendingChoice: null,
       pendingTwist: null,
       twistRolledFor: -1,
@@ -628,6 +629,9 @@
     if (!Array.isArray(s.venuesWon)) s.venuesWon = [];
     if (!Array.isArray(s.socialPosts)) s.socialPosts = [];
     if (s.socialPostUsedFor === undefined) s.socialPostUsedFor = -1;
+    if (!s.socialBuffs || typeof s.socialBuffs !== "object") {
+      s.socialBuffs = { purseBonusPct: 0, powerBonus: 0, kickBonus: 0, hpBonus: 0, chinBonus: 0, koBounty: 0, r1MysticBonus: false };
+    }
     if (!s.sandboxOppId) s.sandboxOppId = resolveOpponentForSave(17, s);
     if (!s.sandboxMode) s.sandboxMode = "defense";
     if (s.twistRolledFor === undefined) s.twistRolledFor = -1;
@@ -879,29 +883,63 @@
     return "<span " + attrs + "></span>";
   }
 
-  // ==================== FAKE SOCIAL MEDIA FEED ("CAGEGRAM") ====================
+  // ==================== DYNAMIC SOCIAL MEDIA FEED ("CAGEGRAM") WITH REAL REWARDS ====================
   function makeHandle(name) {
     return "@" + String(name || "FIGHTER").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 16);
+  }
+
+  function pickRand(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function ensureSocialBuffs(save) {
+    if (!save.socialBuffs || typeof save.socialBuffs !== "object") {
+      save.socialBuffs = { purseBonusPct: 0, powerBonus: 0, kickBonus: 0, hpBonus: 0, chinBonus: 0, koBounty: 0, r1MysticBonus: false };
+    }
+    return save.socialBuffs;
+  }
+
+  function calcSocialCash(save, mult) {
+    var bout = getCurrentBout(save);
+    var base = Math.max(1200, Math.round((bout ? bout.purse : 2500) * (mult || 0.22)));
+    var hypeBoost = Math.round((save.hype || 0) * 18);
+    return Math.min(25000, Math.round((base + hypeBoost) / 100) * 100);
+  }
+
+  function inferPostKind(p) {
+    if (p.kind) return p.kind;
+    var b = String(p.badge || "").toUpperCase();
+    if (p.isRival || b.indexOf("OPPONENT") !== -1 || b.indexOf("RIVAL") !== -1) return "rival";
+    if (b.indexOf("MEDIA") !== -1) return "media";
+    if (b.indexOf("SPONSOR") !== -1 || b.indexOf("BRAND") !== -1) return "sponsor";
+    if (b.indexOf("COACH") !== -1 || b.indexOf("GYM") !== -1) return "coach";
+    return "fan";
   }
 
   function seedInitialSocialFeed(save) {
     if (save.socialPosts && save.socialPosts.length) return;
     var bout = getCurrentBout(save);
+    var offerCash = calcSocialCash(save, 0.25);
     save.socialPosts = [
       {
-        id: "init_1", isRival: true, author: makeHandle(bout.oppName), badge: "OPPONENT",
-        text: "WHO EVEN IS " + save.fighterName + "?! EASY MONEY THIS WEEKEND. DONT BLINK!",
+        id: "init_1", kind: "rival", isRival: true, author: makeHandle(bout.oppName), badge: "OPPONENT",
+        text: "WHO EVEN IS " + save.fighterName + "?! SIGNED TO FIGHT A TOTAL ROOKIE THIS WEEKEND. EASY CHECK!",
         likes: 142, acted: false, reply: ""
       },
       {
-        id: "init_2", isRival: false, author: "@COACH_TERRY", badge: "COACH",
-        text: "BIG CAMP WITH " + save.fighterName + " TODAY. HANDS LOOK SHARP AND KICKS ARE SNAPPING!",
+        id: "init_2", kind: "coach", isRival: false, author: "@COACH_TERRY", badge: "COACH",
+        text: "BROKE DOWN " + bout.oppName + "'S TAPE ALL MORNING. COME WATCH FILM OR GET EXTRA ROUNDS IN BEFORE FIGHT NIGHT!",
         likes: 88, acted: false, reply: ""
       },
       {
-        id: "init_3", isRival: false, author: "@CAGE_INSIDER", badge: "MEDIA",
-        text: "WORD FROM STREETBEEFS: NEW PROSPECT " + save.fighterName + " IS MAKING NOISE. WATCH THIS DEBUT!",
+        id: "init_3", kind: "media", isRival: false, author: "@ARIEL_MMA", badge: "VERIFIED MEDIA",
+        text: "WORD FROM THE BACKYARD: PROSPECT " + save.fighterName + " MAKES THEIR DEBUT VS " + bout.oppName + ". ANY PREDICTION FOR THE SHOW?",
         likes: 310, acted: false, reply: ""
+      },
+      {
+        id: "init_4", kind: "sponsor", isRival: false, author: "@BACKYARD_TAPE_CO", badge: "SPONSOR OFFER",
+        text: "YO " + save.fighterName + "! REP OUR HAND WRAPS THIS FIGHT WEEK FOR AN INSTANT " + fmtMoney(offerCash) + " BONUS!",
+        offerCash: offerCash, likes: 120, acted: false, reply: ""
       }
     ];
     writeSave(save);
@@ -911,96 +949,296 @@
     var nextBout = getCurrentBout(save);
     var ts = Date.now();
     var newPosts = [];
+    var fName = save.fighterName;
+    var oName = bout.oppName;
+    var venueLbl = String((nextBout && nextBout.venue) || bout.venue || "THE CAGE").toUpperCase();
+
     if (result.won) {
-      var headline = result.method === "KO"
-        ? (result.koKickKind === "high"
-            ? "OHHH!! " + save.fighterName + " JUST SLEPT " + bout.oppName + " WITH A VIRAL HEAD KICK KO!!"
-            : (result.koKickKind === "low"
-                ? "BRUTAL! " + save.fighterName + " CHOPPED " + bout.oppName + " DOWN WITH LEG KICKS!"
-                : "LIGHTS OUT! " + save.fighterName + " KNOCKED OUT " + bout.oppName + " IN ROUND " + (result.round || 1) + "!"))
-        : save.fighterName + " OUTCLASSED " + bout.oppName + " TO TAKE THE DECISION VICTORY!";
+      // 1. Dynamic Verified Media post (unique journalist + unique fight-specific headline!)
+      var mediaHandles = ["@ARIEL_MMA", "@CAGE_INSIDER", "@MMA_HOUR_LIVE", "@PRIDE_CHRONICLE", "@OCTAGON_REPORT"];
+      var mediaAuthor = pickRand(mediaHandles);
+      var mediaText;
+      if (result.method === "KO" && result.koKickKind === "high") {
+        mediaText = pickRand([
+          "SHIN TO THE CHIN!! " + fName + " JUST SENT " + oName + " TO ANOTHER DIMENSION WITH A HEAD KICK KO! (" + save.wins + "-" + save.losses + ")",
+          "CRO COP VIBES!! " + fName + "'S HIGH KICK ON " + oName + " ALREADY HAS 2 MILLION VIEWS! WHAT DO YOU SAY TO THE FANS?",
+          "HEAD KICK OF THE YEAR!! " + fName + " SLEPT " + oName + " IN RD " + (result.round || 1) + "! WHO IS NEXT?!"
+        ]);
+      } else if (result.method === "KO" && result.koKickKind === "low") {
+        mediaText = pickRand([
+          "CHOPPED DOWN LIKE A TREE! " + fName + " DESTROYED " + oName + "'S LEAD LEG FOR THE FINISH! (" + save.wins + "-" + save.losses + ")",
+          "PURE VIOLENCE! " + oName + " COULDNT EVEN WALK AFTER " + fName + "'S LEG KICK CLINIC!"
+        ]);
+      } else if (result.method === "KO") {
+        mediaText = pickRand([
+          "LIGHTS OUT IN ROUND " + (result.round || 1) + "! " + fName + " FLATLINED " + oName + " TO MOVE TO " + save.wins + "-" + save.losses + "!",
+          "HEAVY HANDS ALERT! " + fName + " JUST STOPPED " + oName + " COLD! WE WANT YOU ON THE SHOW THIS WEEK!",
+          "STATEMENT MADE! " + fName + " PUTS " + oName + " AWAY BY KO — TITLE STOCK IS SKYROCKETING!"
+        ]);
+      } else {
+        mediaText = pickRand([
+          "MASTERCLASS! " + fName + " OUTSTRUCK " + oName + " FROM BELL TO BELL FOR THE DECISION WIN! (" + save.wins + "-" + save.losses + ")",
+          "TECHNICAL CLINIC BY " + fName + " OVER " + oName + "! HOW DOES IT FEEL MOVING TO " + save.wins + "-" + save.losses + "?"
+        ]);
+      }
       newPosts.push({
-        id: "pf_m_" + ts, isRival: false, author: "@ARIEL_MMA", badge: "VERIFIED MEDIA",
-        text: headline + " RECORD NOW " + save.wins + "-" + save.losses + "!",
-        likes: 450 + save.hype * 12, acted: false, reply: ""
+        id: "pf_m_" + ts, kind: "media", isRival: false, author: mediaAuthor, badge: "VERIFIED MEDIA",
+        text: mediaText, likes: 480 + save.hype * 14, acted: false, reply: ""
       });
+
+      // 2. Dynamic Next Rival Trash Talk (varied, references venue/record/next opponent!)
       if (nextBout && nextBout.oppName) {
+        var rivalLines = [
+          "CONGRATS ON BEATING A BUM, " + fName + ". AT " + venueLbl + " IM TAKING YOUR ZERO AND YOUR SPOT!",
+          "EVERYBODY HYPING " + fName + " UP... WATCH ME EXPOSE THAT GLASS CHIN IN ROUND 1!",
+          "I SAW YOUR FIGHT VS " + oName + ". SLOW HANDS, WIDE OPEN GUARD. EASY NIGHT AT " + venueLbl + "!",
+          "KEEP MY NAME OUT YOUR MOUTH " + fName + ". SIGN THE BOUT AGREEMENT AND BRING A STRETCHER!",
+          "THAT " + save.wins + "-" + save.losses + " RECORD IS ABOUT TO LOOK REAL UGLY WHEN WE STEP INTO " + venueLbl + "!"
+        ];
         newPosts.push({
-          id: "pf_r_" + ts, isRival: true, author: makeHandle(nextBout.oppName), badge: "NEXT OPPONENT",
-          text: "NICE WIN " + save.fighterName + ", BUT YOU HAVENT FOUGHT ANYBODY LIKE ME YET. SEE YOU SOON!",
-          likes: 280 + save.hype * 6, acted: false, reply: ""
+          id: "pf_r_" + ts, kind: "rival", isRival: true, author: makeHandle(nextBout.oppName), badge: "NEXT OPPONENT",
+          text: pickRand(rivalLines), likes: 290 + save.hype * 7, acted: false, reply: ""
+        });
+      }
+
+      // 3. Alternating Sponsor Offer OR Coach Film Study OR Viral Fan Clip!
+      var roll = (save.wins + save.boutIndex) % 3;
+      if (roll === 0) {
+        var brands = [
+          ["@VENUM_FIGHTWEAR", "WALKOUT KIT DEAL"],
+          ["@MONSTER_CAGE", "ENERGY DRINK SPONSOR"],
+          ["@TOKYO_RAMEN_PRO", "POST-FIGHT AD DEAL"],
+          ["@FREEDOM_WATCHES", "VIP BRAND AMBASSADOR"]
+        ];
+        var br = pickRand(brands);
+        var offer = calcSocialCash(save, 0.28);
+        newPosts.push({
+          id: "pf_sp_" + ts, kind: "sponsor", isRival: false, author: br[0], badge: "SPONSOR OFFER",
+          text: "HUGE WIN " + fName + "! WE WANT TO OFFER YOU A " + br[1] + " WORTH " + fmtMoney(offer) + " CASH RIGHT NOW!",
+          offerCash: offer, likes: 210 + save.hype * 4, acted: false, reply: ""
+        });
+      } else if (roll === 1) {
+        newPosts.push({
+          id: "pf_c_" + ts, kind: "coach", isRival: false, author: "@COACH_TERRY", badge: "COACH",
+          text: "GREAT WIN " + fName + ", BUT " + (nextBout ? nextBout.oppName : "THE NEXT FOE") + " IS DANGEROUS. HIT THE FILM ROOM FOR A FIGHT BUFF OR EXTRA CAMP!",
+          likes: 165 + save.hype * 3, acted: false, reply: ""
+        });
+      } else {
+        var fanTexts = [
+          "CLIP OF " + fName + " FINISHING " + oName + " JUST HIT #1 TRENDING ON CAGEGRAM!! DROP MERCH ALREADY!!",
+          "MY JAW IS STILL ON THE FLOOR FROM " + fName + " VS " + oName + "! REPOST THIS FOR THE DAY-1 FANS!!",
+          "IS " + fName + " THE MOST EXCITING STRIKER IN MMA RIGHT NOW?! THAT LAST FIGHT WAS INSANE!!"
+        ];
+        newPosts.push({
+          id: "pf_fn_" + ts, kind: "fan", isRival: false, author: pickRand(["@KNOCKOUT_DAILY", "@MMA_SUPERFAN", "@CAGE_HIGHLIGHTS"]), badge: "VIRAL FAN",
+          text: pickRand(fanTexts), likes: 620 + save.hype * 16, acted: false, reply: ""
         });
       }
     } else {
+      // Loss reaction: Rival taunt + Coach rally (free camp/buff!)
       newPosts.push({
-        id: "pf_l_" + ts, isRival: true, author: makeHandle(bout.oppName), badge: "RIVAL",
-        text: "TOLD EVERYBODY " + save.fighterName + " WAS ALL HYPE! RUN IT BACK IF YOU WANT ANOTHER LESSON!",
+        id: "pf_l_" + ts, kind: "rival", isRival: true, author: makeHandle(oName), badge: "RIVAL",
+        text: pickRand([
+          "TOLD EVERYBODY " + fName + " WAS ALL SOCIAL MEDIA HYPE! RUN IT BACK IF YOU WANT ANOTHER LESSON!",
+          "TOO EASY! " + fName + " BELONGS IN THE PRELIMS. NEXT TIME BRING A HELMET!"
+        ]),
         likes: 520, acted: false, reply: ""
       });
       newPosts.push({
-        id: "pf_f_" + ts, isRival: false, author: "@MMA_SUPERFAN", badge: "FAN",
-        text: "KEEP YOUR HEAD UP " + save.fighterName + "! HIT THE CAMP AND COME BACK STRONGER!",
-        likes: 195, acted: false, reply: ""
+        id: "pf_c_" + ts, kind: "coach", isRival: false, author: "@COACH_TERRY", badge: "COACH",
+        text: "SHAKE IT OFF " + fName + "! CHAMPIONS BOUNCE BACK. STUDY THE TAPE OR TAKE AN EXTRA CAMP SESSION ON ME!",
+        likes: 230, acted: false, reply: ""
       });
     }
-    save.socialPosts = newPosts.concat(save.socialPosts || []).slice(0, 14);
+    save.socialPosts = newPosts.concat(save.socialPosts || []).slice(0, 12);
+  }
+
+  function getPostActionButtons(p, save) {
+    var kind = inferPostKind(p);
+    var koBet = calcSocialCash(save, 0.35);
+    var interviewCash = calcSocialCash(save, 0.18);
+    var merchCash = calcSocialCash(save, 0.16);
+    var sponsorCash = p.offerCash || calcSocialCash(save, 0.28);
+
+    if (kind === "rival") {
+      return [
+        { act: "rival_fire", cls: "bsb-btn",          label: "FIRE BACK (+20% PURSE & +14 HYPE)" },
+        { act: "rival_cool", cls: "bsb-btn blue-btn", label: "ICE COLD (+1 CHIN & +6 HP)" },
+        { act: "rival_bet",  cls: "bsb-btn gold-btn", label: "KO SIDE BET (+" + fmtMoney(koBet) + " IF KO)" }
+      ];
+    }
+    if (kind === "media") {
+      return [
+        { act: "media_interview", cls: "bsb-btn blue-btn", label: "DO INTERVIEW (+" + fmtMoney(interviewCash) + ")" },
+        { act: "media_mystic",    cls: "bsb-btn",          label: "CALL R1 KO (+50% PURSE IF R1!)" },
+        { act: "media_team",      cls: "bsb-btn gold-btn", label: "SHOUT OUT GYM (+1 FREE CAMP)" }
+      ];
+    }
+    if (kind === "sponsor") {
+      return [
+        { act: "sponsor_accept", cls: "bsb-btn gold-btn", label: "ACCEPT DEAL (+" + fmtMoney(sponsorCash) + ")" },
+        { act: "sponsor_neg",    cls: "bsb-btn",          label: "NEGOTIATE 2X (65% CHANCE)" }
+      ];
+    }
+    if (kind === "coach") {
+      return [
+        { act: "coach_film", cls: "bsb-btn gold-btn", label: "STUDY TAPE (+8% PWR & KICK)" },
+        { act: "coach_camp", cls: "bsb-btn blue-btn", label: "EXTRA ROUNDS (+1 FREE CAMP)" }
+      ];
+    }
+    // fan / viral clip
+    return [
+      { act: "fan_repost", cls: "bsb-btn blue-btn", label: "REPOST (+12% PURSE & +10 HYPE)" },
+      { act: "fan_merch",  cls: "bsb-btn gold-btn", label: "DROP MERCH (+" + fmtMoney(merchCash) + ")" }
+    ];
   }
 
   function renderFeedTab(slot, root, save) {
     seedInitialSocialFeed(save);
+    var buffs = ensureSocialBuffs(save);
     var bout = getCurrentBout(save);
     var canPost = save.socialPostUsedFor !== save.boutIndex;
 
+    // Summarize active stacked CageGram fight-week buffs so the player sees the real payoff!
+    var buffTags = [];
+    if (buffs.purseBonusPct > 0) buffTags.push("+" + buffs.purseBonusPct + "% PURSE");
+    if (buffs.powerBonus > 0)    buffTags.push("+" + Math.round(buffs.powerBonus * 100) + "% PWR");
+    if (buffs.kickBonus > 0)     buffTags.push("+" + Math.round(buffs.kickBonus * 100) + "% KICK");
+    if (buffs.hpBonus > 0)       buffTags.push("+" + buffs.hpBonus + " HP");
+    if (buffs.chinBonus > 0)     buffTags.push("+" + buffs.chinBonus + " CHIN");
+    if (buffs.koBounty > 0)      buffTags.push("+" + fmtMoney(buffs.koBounty) + " KO BET");
+    if (buffs.r1MysticBonus)     buffTags.push("R1 MYSTIC +50%!");
+
+    var activeBuffsHtml = buffTags.length
+      ? '<div class="social-reply-box" style="margin-bottom:6px;border-color:#4ade80;">' +
+          pxSpan("ACTIVE FIGHT WEEK BUFFS: " + buffTags.join("  |  "), "80", 0.44, "#4ade80", 720, "left") +
+        '</div>'
+      : '';
+
     var postsHtml = (save.socialPosts || []).map(function (p) {
+      var kind = inferPostKind(p);
+      var badgeCol = kind === "rival" ? "#ff6b81"
+                   : kind === "sponsor" ? "#4ade80"
+                   : kind === "coach" ? "#ffc92b"
+                   : kind === "media" ? "#38bdf8" : "#c084fc";
       var replyHtml = p.reply
-        ? '<div class="social-reply-box">' + pxSpan(p.reply, "80", 0.46, "#ffea52", 680, "left") + '</div>'
+        ? '<div class="social-reply-box">' + pxSpan(p.reply, "80", 0.44, "#ffea52", 680, "left") + '</div>'
         : '';
+      var btns = getPostActionButtons(p, save);
       var actionsHtml = p.acted
-        ? pxSpan("INTERACTED  -  " + p.likes + " LIKES", "80", 0.44, "#4ade80")
+        ? pxSpan("COMPLETED  -  " + p.likes + " LIKES", "80", 0.42, "#4ade80")
         : '<div class="social-post-actions">' +
-            '<button type="button" class="bsb-btn blue-btn" data-sact="like" data-sid="' + p.id + '" style="min-height:30px;padding:4px 10px;">' + pxSpan("LIKE (+2 HYPE)", "80", 0.44) + '</button>' +
-            '<button type="button" class="bsb-btn" data-sact="trash" data-sid="' + p.id + '" style="min-height:30px;padding:4px 10px;">' + pxSpan("CLAP BACK (+8 HYPE)", "80", 0.44) + '</button>' +
-            '<button type="button" class="bsb-btn gold-btn" data-sact="respect" data-sid="' + p.id + '" style="min-height:30px;padding:4px 10px;">' + pxSpan("RESPECT (+5 HYPE)", "80", 0.44) + '</button>' +
+            btns.map(function (bt) {
+              return '<button type="button" class="' + bt.cls + '" data-sact="' + bt.act + '" data-sid="' + p.id + '" style="min-height:30px;padding:4px 9px;">' +
+                pxSpan(bt.label, "80", 0.40) +
+              '</button>';
+            }).join("") +
           '</div>';
-      return '<div class="social-post-card' + (p.isRival ? ' rival-post' : '') + '">' +
+      return '<div class="social-post-card' + (kind === "rival" ? ' rival-post' : '') + '">' +
         '<div class="social-post-head">' +
-          pxSpan(p.author + "  [" + p.badge + "]", "80", 0.50, p.isRival ? "#ff6b81" : "#38bdf8") +
-          pxSpan(p.likes + " LIKES", "80", 0.42, "#9eb7de") +
+          pxSpan(p.author + "  [" + p.badge + "]", "80", 0.48, badgeCol) +
+          pxSpan(p.likes + " LIKES", "80", 0.40, "#9eb7de") +
         '</div>' +
-        pxSpan(p.text, "80", 0.48, "#ffffff", 700, "left") +
+        pxSpan(p.text, "80", 0.46, "#ffffff", 700, "left") +
         replyHtml +
         actionsHtml +
       '</div>';
     }).join("");
 
+    var weeklyMerch = calcSocialCash(save, 0.22);
+    var postBarHtml = canPost
+      ? '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<button id="cf-post-callout" class="bsb-btn" type="button" style="min-height:30px;padding:4px 9px;">' + pxSpan("CALL OUT (+15% PURSE)", "80", 0.40) + '</button>' +
+          '<button id="cf-post-gym" class="bsb-btn blue-btn" type="button" style="min-height:30px;padding:4px 9px;">' + pxSpan("GYM CLIP (+1 CAMP)", "80", 0.40) + '</button>' +
+          '<button id="cf-post-merch" class="bsb-btn gold-btn" type="button" style="min-height:30px;padding:4px 9px;">' + pxSpan("MERCH (+" + fmtMoney(weeklyMerch) + ")", "80", 0.40) + '</button>' +
+        '</div>'
+      : pxSpan("WEEKLY POST USED", "80", 0.42, "#9eb7de");
+
     slot.innerHTML =
       '<div class="career-feed-wrap">' +
         '<div class="career-feed-top">' +
-          pxSpan("CAGEGRAM FEED - INTERACT TO GAIN HYPE & PERSONA!", "80", 0.48, "#ffea52") +
-          '<button id="cf-new-post" class="bsb-btn gold-btn" type="button" style="min-height:32px;padding:5px 12px;" ' + (canPost ? '' : 'disabled') + '>' +
-            pxSpan(canPost ? ("CALL OUT " + bout.oppName.slice(0, 12) + " (+10 HYPE)") : "POSTED THIS WEEK", "80", 0.44) +
-          '</button>' +
+          pxSpan("CAGEGRAM - EARN CASH, FREE CAMPS & FIGHT BUFFS!", "80", 0.46, "#ffea52") +
+          postBarHtml +
         '</div>' +
+        activeBuffsHtml +
         '<div class="career-feed-list">' + postsHtml + '</div>' +
       '</div>';
 
-    var postBtn = document.getElementById("cf-new-post");
-    if (postBtn && canPost) {
-      postBtn.onclick = function () {
+    // Wire 3 distinct weekly post buttons!
+    var btnCallout = document.getElementById("cf-post-callout");
+    if (btnCallout) {
+      btnCallout.onclick = function () {
         save.socialPostUsedFor = save.boutIndex;
-        save.hype += 10;
+        save.hype += 12;
         save.showman = (save.showman || 0) + 6;
+        buffs.purseBonusPct = Math.min(80, (buffs.purseBonusPct || 0) + 15);
+        var myCall = pickRand([
+          "HEY " + makeHandle(bout.oppName) + " — DONT PULL OUT THIS WEEK! IM HUNTING YOUR CHIN!",
+          makeHandle(bout.oppName) + " HAS BEEN DUCKING REAL STRIKERS ALL YEAR. NO MORE HIDING!",
+          "JUST WATCHED " + makeHandle(bout.oppName) + "'S HIGHLIGHTS. SHORTEST VIDEO ON THE INTERNET!",
+          "BET THE HOUSE ON ME THIS WEEKEND. " + makeHandle(bout.oppName) + " IS GETTING FOLDED!"
+        ]);
+        var oppRep = pickRand([
+          makeHandle(bout.oppName) + " REPLIED: KEEP TALKING! YOU WONT MAKE IT PAST ROUND 2!",
+          makeHandle(bout.oppName) + " REPLIED: BOLD WORDS FOR SOMEBODY ABOUT TO WAKE UP LOOKING AT THE LIGHTS!",
+          makeHandle(bout.oppName) + " REPLIED: SEE YOU AT WEIGH-INS. BRING THAT SAME ENERGY!"
+        ]);
         save.socialPosts.unshift({
-          id: "me_" + Date.now(), isRival: false, author: makeHandle(save.fighterName), badge: "YOU",
-          text: "HEY " + makeHandle(bout.oppName) + " - SIGN THE CONTRACT AND SHOW UP READY. IM TAKING YOUR SPOT!",
-          likes: 340 + save.hype * 8, acted: true,
-          reply: makeHandle(bout.oppName) + " REPLIED: CAREFUL WHAT YOU WISH FOR! SEE YOU IN THE CAGE!"
+          id: "me_" + Date.now(), kind: "rival", isRival: false, author: makeHandle(save.fighterName), badge: "YOUR CALLOUT",
+          text: myCall, likes: 380 + save.hype * 9, acted: true,
+          reply: oppRep + "  (+12 HYPE, +15% NEXT PURSE!)"
         });
         writeSave(save);
         renderCareerHub(root, save);
       };
     }
 
+    var btnGym = document.getElementById("cf-post-gym");
+    if (btnGym) {
+      btnGym.onclick = function () {
+        save.socialPostUsedFor = save.boutIndex;
+        save.hype += 6;
+        save.respect = (save.respect || 0) + 5;
+        save.campSessionsLeft = (save.campSessionsLeft || 0) + 1;
+        buffs.powerBonus = Math.min(0.24, (buffs.powerBonus || 0) + 0.05);
+        var gymTxt = pickRand([
+          "5AM PAD WORK DONE. HEAD KICKS SOUNDING LIKE BASEBALL BATS TODAY!",
+          "NO TRASH TALK, JUST SWEAT. 10 HARD ROUNDS IN THE BANK FOR " + bout.oppName + "!",
+          "SPARRING PARTNERS BEGGING FOR THE BELL. BEST CAMP OF MY LIFE!"
+        ]);
+        save.socialPosts.unshift({
+          id: "me_" + Date.now(), kind: "coach", isRival: false, author: makeHandle(save.fighterName), badge: "TRAINING CLIP",
+          text: gymTxt, likes: 290 + save.hype * 6, acted: true,
+          reply: "@COACH_TERRY REPLIED: LOCKED IN! (+1 FREE CAMP SESSION, +5% NEXT FIGHT POWER!)"
+        });
+        writeSave(save);
+        renderCareerHub(root, save);
+      };
+    }
+
+    var btnMerch = document.getElementById("cf-post-merch");
+    if (btnMerch) {
+      btnMerch.onclick = function () {
+        save.socialPostUsedFor = save.boutIndex;
+        save.cash += weeklyMerch;
+        save.totalEarnings = (save.totalEarnings || 0) + weeklyMerch;
+        save.hype += 5;
+        var merchTxt = pickRand([
+          "LIMITED FIGHT WEEK HOODIES JUST DROPPED!! SOLD OUT IN 10 MINUTES!",
+          "SIGNED GLOVES & WALKOUT TEES LIVE NOW! SHOUTOUT TO THE REAL ONES!",
+          "NEW " + save.fighterName + " KNOCKOUT COLLECTION OUT NOW — LINK IN BIO!"
+        ]);
+        save.socialPosts.unshift({
+          id: "me_" + Date.now(), kind: "fan", isRival: false, author: makeHandle(save.fighterName), badge: "MERCH DROP",
+          text: merchTxt, likes: 410 + save.hype * 8, acted: true,
+          reply: "MERCH SOLD OUT! YOU BANKED +" + fmtMoney(weeklyMerch) + " CASH!"
+        });
+        writeSave(save);
+        renderCareerHub(root, save);
+      };
+    }
+
+    // Wire context-specific post interactions with REAL rewards!
     slot.querySelectorAll("[data-sact]").forEach(function (b) {
       b.onclick = function () {
         var act = b.getAttribute("data-sact");
@@ -1008,21 +1246,98 @@
         var post = (save.socialPosts || []).find(function (x) { return x.id === sid; });
         if (!post || post.acted) return;
         post.acted = true;
-        if (act === "like") {
-          post.likes += 1;
-          save.hype += 2;
-          save.respect = (save.respect || 0) + 2;
-          post.reply = "YOU LIKED THIS POST (+2 HYPE, +2 RESPECT)";
-        } else if (act === "trash") {
-          post.likes += 48;
+
+        if (act === "rival_fire") {
+          post.likes += 95;
+          save.hype += 14;
+          save.showman = (save.showman || 0) + 7;
+          buffs.purseBonusPct = Math.min(80, (buffs.purseBonusPct || 0) + 20);
+          var fireLines = [
+            "KEEP THAT ENERGY WHEN THE CAGE DOOR LOCKS! YOU ONLY WIN ON TWITTER!",
+            "IM ABOUT TO TURN YOUR HIGHLIGHT REEL INTO A CAUTIONARY TALE!",
+            "TALK IS CHEAP — GOOD THING PPV BUYS ARENT! THANKS FOR THE PROMO!"
+          ];
+          post.reply = makeHandle(save.fighterName) + ": " + pickRand(fireLines) + "  (+20% NEXT PURSE, +14 HYPE!)";
+        } else if (act === "rival_cool") {
+          post.likes += 52;
           save.hype += 8;
-          save.showman = (save.showman || 0) + 6;
-          post.reply = makeHandle(save.fighterName) + ": ALL TALK! WATCH WHAT HAPPENS WHEN THE CAGE DOOR LOCKS! (+8 HYPE, +6 SHOWMAN)";
-        } else {
-          post.likes += 32;
-          save.hype += 5;
           save.respect = (save.respect || 0) + 6;
-          post.reply = makeHandle(save.fighterName) + ": NOTHING BUT RESPECT. LET THE BEST FIGHTER WIN! (+5 HYPE, +6 RESPECT)";
+          buffs.chinBonus = Math.min(3, (buffs.chinBonus || 0) + 1);
+          buffs.hpBonus = Math.min(18, (buffs.hpBonus || 0) + 6);
+          post.reply = makeHandle(save.fighterName) + ": " + pickRand([
+            "SEEN IT ALL BEFORE. SEE YOU SATURDAY.",
+            "LOUDEST GUY IN THE ROOM IS ALWAYS THE FIRST ONE SLEEPING.",
+            "NO EMOTION. JUST BUSINESS."
+          ]) + "  (+1 CHIN & +6 HP NEXT FIGHT!)";
+        } else if (act === "rival_bet") {
+          var betAmt = calcSocialCash(save, 0.35);
+          post.likes += 140;
+          save.hype += 10;
+          save.showman = (save.showman || 0) + 5;
+          buffs.koBounty = (buffs.koBounty || 0) + betAmt;
+          post.reply = "KO SIDE BET LOCKED! FINISH " + bout.oppName + " BY KNOCKOUT TO COLLECT +" + fmtMoney(betAmt) + "!";
+        } else if (act === "media_interview") {
+          var check = calcSocialCash(save, 0.18);
+          post.likes += 85;
+          save.cash += check;
+          save.totalEarnings = (save.totalEarnings || 0) + check;
+          save.hype += 10;
+          post.reply = "GREAT INTERVIEW ON " + post.author + "! APPEARANCE CHECK: +" + fmtMoney(check) + " & +10 HYPE!";
+        } else if (act === "media_mystic") {
+          post.likes += 160;
+          save.hype += 12;
+          save.showman = (save.showman || 0) + 8;
+          buffs.r1MysticBonus = true;
+          post.reply = makeHandle(save.fighterName) + ": IM CALLING MY SHOT LIVE — ROUND 1 KO! (+50% PURSE IF YOU FINISH IN RD 1!)";
+        } else if (act === "media_team") {
+          post.likes += 64;
+          save.hype += 6;
+          save.respect = (save.respect || 0) + 7;
+          save.campSessionsLeft = (save.campSessionsLeft || 0) + 1;
+          post.reply = "TEAM MORALE MAXED! COACH TERRY GAVE YOU +1 FREE TRAINING CAMP SESSION!";
+        } else if (act === "sponsor_accept") {
+          var payout = post.offerCash || calcSocialCash(save, 0.28);
+          post.likes += 45;
+          save.cash += payout;
+          save.totalEarnings = (save.totalEarnings || 0) + payout;
+          save.hype += 4;
+          post.reply = "CONTRACT SIGNED WITH " + post.author + "! +" + fmtMoney(payout) + " DEPOSITED!";
+        } else if (act === "sponsor_neg") {
+          var baseOffer = post.offerCash || calcSocialCash(save, 0.28);
+          var chance = Math.min(0.82, 0.60 + (save.showman || 0) * 0.004 + (save.hype || 0) * 0.001);
+          if (Math.random() < chance) {
+            var doubled = baseOffer * 2;
+            post.likes += 110;
+            save.cash += doubled;
+            save.totalEarnings = (save.totalEarnings || 0) + doubled;
+            save.hype += 8;
+            post.reply = "MASTER NEGOTIATOR! " + post.author + " DOUBLED THE DEAL -> +" + fmtMoney(doubled) + " CASH!";
+          } else {
+            post.reply = post.author + " WALKED AWAY FROM THE TABLE! NO DEAL THIS WEEK.";
+          }
+        } else if (act === "coach_film") {
+          post.likes += 40;
+          save.respect = (save.respect || 0) + 4;
+          buffs.powerBonus = Math.min(0.24, (buffs.powerBonus || 0) + 0.08);
+          buffs.kickBonus = Math.min(0.24, (buffs.kickBonus || 0) + 0.08);
+          post.reply = "SPOTTED A HUGE OPENING IN " + bout.oppName + "'S GUARD! (+8% POWER & +8% KICK NEXT FIGHT!)";
+        } else if (act === "coach_camp") {
+          post.likes += 45;
+          save.respect = (save.respect || 0) + 4;
+          save.campSessionsLeft = (save.campSessionsLeft || 0) + 1;
+          post.reply = "PUT IN EXTRA ROUNDS! GAINED +1 FREE TRAINING CAMP SESSION!";
+        } else if (act === "fan_repost") {
+          post.likes += 180;
+          save.hype += 10;
+          buffs.purseBonusPct = Math.min(80, (buffs.purseBonusPct || 0) + 12);
+          post.reply = "CLIP WENT VIRAL! (+12% NEXT FIGHT PPV PURSE & +10 HYPE!)";
+        } else if (act === "fan_merch") {
+          var mCash = calcSocialCash(save, 0.16);
+          post.likes += 75;
+          save.cash += mCash;
+          save.totalEarnings = (save.totalEarnings || 0) + mCash;
+          save.respect = (save.respect || 0) + 5;
+          post.reply = "FANS LOVED THE SIGNED MERCH! +" + fmtMoney(mCash) + " CASH & +5 RESPECT!";
         }
         writeSave(save);
         renderCareerHub(root, save);
@@ -1655,11 +1970,12 @@
   // ---------- 7. LAUNCH FIGHT & PROCESS RESULT ----------
   function launchStoryBout(save, bout) {
     var eff = save.pendingChoice || {};
-    var maxHp = 70 + (save.stats.hp * 6) + (eff.tempHp || 0);
-    var pwrMult = 0.88 + (save.stats.power * 0.08) + (eff.tempPower || 0);
-    var kickMult = 0.90 + (save.stats.kick * 0.08) + (eff.tempKick || 0);
+    var sb = ensureSocialBuffs(save);
+    var maxHp = 70 + (save.stats.hp * 6) + (eff.tempHp || 0) + (sb.hpBonus || 0);
+    var pwrMult = 0.88 + (save.stats.power * 0.08) + (eff.tempPower || 0) + (sb.powerBonus || 0);
+    var kickMult = 0.90 + (save.stats.kick * 0.08) + (eff.tempKick || 0) + (sb.kickBonus || 0);
     var kickCdBonus = Math.min(280, ((save.stats.speed || 1) - 1) * 30);
-    var chinVal = Math.min(12, save.stats.chin + (eff.tempChin || 0));
+    var chinVal = Math.min(12, save.stats.chin + (eff.tempChin || 0) + (sb.chinBonus || 0));
     var heartVal = save.stats.heart || 1;
     var guardVal = save.stats.guard || 1;
     var guardReduce = Math.min(0.45, (guardVal - 1) * 0.05);
@@ -1704,6 +2020,7 @@
     if (!save) return;
     var bout = active.bout;
     var eff = save.pendingChoice || {};
+    var sb = ensureSocialBuffs(save);
     var sponsor = getSponsor(save.hype);
     var lines = [];
     var totalCash = 0;
@@ -1772,10 +2089,10 @@
           if (result.koKickKind === "high") unlock("head_kick_ko");
           if (result.koKickKind === "low") unlock("leg_kick_ko");
         }
-        var totalBounty = (eff.koBounty || 0) + (bout.sandboxKoBounty || 0);
+        var totalBounty = (eff.koBounty || 0) + (bout.sandboxKoBounty || 0) + (sb.koBounty || 0);
         if (totalBounty > 0) {
           totalCash += totalBounty;
-          lines.push(["KO BOUNTY COLLECTED!", fmtMoney(totalBounty)]);
+          lines.push(["KO BOUNTY / SIDE BET!", fmtMoney(totalBounty)]);
         }
       } else {
         save.decisions = (save.decisions || 0) + 1;
@@ -1788,8 +2105,19 @@
         totalCash += r1b;
         hypeGain += 10;
         lines.push(["ROUND 1 FINISH BONUS", fmtMoney(r1b)]);
+        if (sb.r1MysticBonus) {
+          var mysticPay = Math.max(2000, Math.round(showPurse * 0.50));
+          totalCash += mysticPay;
+          hypeGain += 25;
+          lines.push(["MYSTIC R1 PREDICTION (+50%)", fmtMoney(mysticPay)]);
+        }
         unlock("r1_finish");
         if (save.r1Finishes >= 5) unlock("r1_demon");
+      }
+      if (sb.purseBonusPct > 0) {
+        var socPpv = Math.round(showPurse * (sb.purseBonusPct / 100));
+        totalCash += socPpv;
+        lines.push(["CAGEGRAM PPV BONUS (+" + sb.purseBonusPct + "%)", fmtMoney(socPpv)]);
       }
       if (eff.bonusCash) {
         totalCash += eff.bonusCash;
@@ -1837,6 +2165,7 @@
     if (!save.gauntlet) {
       save.campActionsLeft = 1;
       save.pendingChoice = null;
+    save.socialBuffs = { purseBonusPct: 0, powerBonus: 0, kickBonus: 0, hpBonus: 0, chinBonus: 0, koBounty: 0, r1MysticBonus: false };
       save.pendingTwist = null;
       save.preCutsceneDoneFor = -1;
     }
