@@ -1349,31 +1349,26 @@
     }
   }
 
-  // ==================== B&W SLOW-MOTION KO CAMERA ====================
-  function clearKoSlowMo() {
-    state.koSlowMoUntil = 0;
-    if (state.koBwTimer) {
-      clearTimeout(state.koBwTimer);
-      state.koBwTimer = null;
+  // ==================== STENCYL TRANSITION ALPHA SYNC (EXACT BUTTON & HUD PARITY) ====================
+  function getStencylFadeAlpha(Engine) {
+    try {
+      var eng = Engine && Engine.engine ? Engine.engine : null;
+      if (!eng) return 1;
+      var tr = (eng.leave && eng.leave.active) ? eng.leave
+             : ((eng.enter && eng.enter.active) ? eng.enter : null);
+      if (!tr || !tr.rect) return 1;
+      var ra = (typeof tr.rect.get_alpha === "function") ? tr.rect.get_alpha() : (typeof tr.rect.__alpha === "number" ? tr.rect.__alpha : 0);
+      if (isNaN(ra)) ra = 0;
+      return Math.max(0, Math.min(1, 1 - ra));
+    } catch (e) {
+      return 1;
     }
-    var nc = document.getElementById("noncontent");
-    if (nc) nc.classList.remove("ko-slowmo-bw");
   }
 
+  function clearKoSlowMo() {}
   function triggerKoSlowMo() {
     if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring) return;
-    var now = Date.now();
-    state.koSlowMoUntil = now + 1150;
-    state.koFlashUntil = now + 220;
-    var nc = document.getElementById("noncontent");
-    if (nc) {
-      nc.classList.add("ko-slowmo-bw");
-      if (state.koBwTimer) clearTimeout(state.koBwTimer);
-      state.koBwTimer = setTimeout(function () {
-        nc.classList.remove("ko-slowmo-bw");
-        state.koBwTimer = null;
-      }, 1250);
-    }
+    state.koFlashUntil = Date.now() + 180;
   }
 
   // ==================== LIFETIME FIGHTER STATS TRACKER ====================
@@ -2352,16 +2347,11 @@
             state.cornerAdviceLines = null;
           }
         }
-        // True 0.26x physics slow-motion during KO impact!
-        if (state.koSlowMoUntil && now < state.koSlowMoUntil) {
-          var prevAcc = this.acc || 0;
-          var r = origEngineOnUpdate.apply(this, arguments);
-          var added = (this.acc || 0) - prevAcc;
-          if (added > 0) {
-            this.acc = prevAcc + added * 0.26;
-          }
-          return r;
-        }
+        // Frame-exact fade-in / fade-out parity for DOM buttons & mobile HUD every engine tick!
+        try {
+          if (typeof window.syncGrandPrixMainMenuButton === "function") window.syncGrandPrixMainMenuButton();
+          if (typeof window.syncMobileKickControls === "function") window.syncMobileKickControls();
+        } catch (e) {}
         return origEngineOnUpdate.apply(this, arguments);
       };
     }
@@ -4904,7 +4894,7 @@
     var is2P = !!(ga && ga.getGameAttribute("2player"));
     var roundOver = !!(ga && ga.getGameAttribute("RoundOver"));
     var isPaused = !!(ga && typeof ga.isPaused === "function" && ga.isPaused());
-    var modalOpen = !!(window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ || window.__TALE_OF_TAPE_OPEN__);
+    var modalOpen = !!(window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ || window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__);
 
     // Match native CROSS / JAB buttons 1:1: stay visible during knockdown fall until the Ref Count
     // screen (ActorType 94) actually appears, and hide on post-fight Continue (ActorType 42) or pause!
@@ -4919,9 +4909,14 @@
                   !!window.__SHOW_MOBILE_CONTROLS__;
 
     var show = !modalOpen && !inBoxingMode && isFight && !is2P && !roundOver && !refScreenUp && !continueUp && !isPaused && (force !== undefined ? !!force : isTouch);
+    var fadeA = show ? getStencylFadeAlpha(Engine) : 0;
     if (show !== lastMobileKickShow) {
       lastMobileKickShow = show;
       el.style.display = show ? "block" : "none";
+    }
+    if (show) {
+      el.style.opacity = fadeA.toFixed(3);
+      el.style.pointerEvents = fadeA > 0.85 ? "auto" : "none";
     }
   };
 
@@ -4970,20 +4965,14 @@
     }
   };
 
-  // Sync pixel-exact Main Menu GRAND PRIX button directly under FIGHT NOW!
+  // Sync pixel-exact Main Menu MODES button directly under FIGHT NOW with 1:1 fade-in/fade-out parity!
   window.syncGrandPrixMainMenuButton = function () {
     var btn = document.getElementById("main-gp-btn");
     if (!btn) return;
     var HX = window.__SB_HX__;
     var Script = HX ? HX["com.stencyl.behavior.Script"] : null;
     var Engine = HX ? HX["com.stencyl.Engine"] : null;
-    var isStencylTransition = false;
-    try {
-      if (Engine && Engine.engine && typeof Engine.engine.isTransitioning === "function") {
-        isStencylTransition = !!Engine.engine.isTransitioning();
-      }
-    } catch (e) {}
-    var modalOpen = !!(window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ || window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || window.__SCENE_TRANSITIONING__ || isStencylTransition);
+    var modalOpen = !!(window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ || window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || window.__SCENE_TRANSITIONING__);
     var fnBtn = null;
     var cBtn = null;
     if (Script && !isFightScene(Script)) {
@@ -4995,6 +4984,7 @@
     var onTitle = !modalOpen && !!(fnBtn && actorAlive(fnBtn) && cBtn && actorAlive(cBtn));
     if (!onTitle) {
       btn.style.display = "none";
+      btn.style.opacity = "0";
       return;
     }
     var canvas = document.querySelector("#noncontent canvas");
@@ -5023,7 +5013,12 @@
     btn.style.width  = (gw * scaleX) + "px";
     btn.style.height = (gh * scaleY) + "px";
     btn.classList.toggle("gp-kb-selected", !!state.gpMenuSelected);
-    btn.style.display = "block";
+    var fadeAlpha = getStencylFadeAlpha(Engine);
+    var fnAlpha = (typeof fnBtn.get_alpha === "function") ? fnBtn.get_alpha() : (typeof fnBtn.alpha === "number" ? fnBtn.alpha : 1);
+    var finalAlpha = Math.max(0, Math.min(1, fadeAlpha * (isNaN(fnAlpha) ? 1 : fnAlpha)));
+    btn.style.opacity = finalAlpha.toFixed(3);
+    btn.style.pointerEvents = finalAlpha > 0.85 ? "auto" : "none";
+    btn.style.display = finalAlpha > 0.01 ? "block" : "none";
   };
 
   window.selectGrandPrixMenuHover = function (hovered) {

@@ -32,7 +32,7 @@
 	<script type="text/javascript" src="./js/grandprix-mode.js?v=3"></script>
 	<script type="text/javascript" src="./js/extra-modes.js?v=4"></script>
 	<script type="text/javascript" src="./js/tale-of-the-tape.js?v=18"></script>
-	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=40"></script>
+	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=41"></script>
 
 	<script>
 		window.addEventListener("touchmove", function (event) { event.preventDefault(); }, { capture: false, passive: false });
@@ -3087,16 +3087,6 @@
 			position: absolute; left: 0; right: 0; height: 4px; z-index: 3; pointer-events: none;
 			background: #00f0ff; box-shadow: 0 0 14px #00f0ff; opacity: 0.45;
 			animation: totVhsTrack 2.0s linear infinite;
-		}
-
-		/* Black & White Slow-Motion KO Camera Filter + Subtle Dramatic Zoom */
-		#noncontent {
-			transition: filter 0.14s ease-out, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-			transform-origin: center center;
-		}
-		#noncontent.ko-slowmo-bw {
-			filter: grayscale(1) contrast(1.28) brightness(1.06);
-			transform: scale(1.07);
 		}
 
 		/* Post-Fight Broadcast Stats Winner Ribbon, Loser Dim & Action Buttons */
