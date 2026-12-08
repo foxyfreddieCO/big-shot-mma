@@ -1442,6 +1442,13 @@
     state.p2NextStyleActMs = 0;
     state.careerLowerThirdShown = false;
     state.careerLowerThirdUntil = 0;
+    state.hitStopUntil = 0;
+    state.koSlowMoStart = 0;
+    state.koSlowMoUntil = 0;
+    state._lastSlowAcc = 0;
+    state.shockwaves = [];
+    state.aiLastFeintMs = 0;
+    state.p1BlockHoldStartMs = 0;
   }
 
   // ==================== SIGNATURE FIGHTER ARCHETYPES ====================
@@ -1770,21 +1777,55 @@
     } catch (e) {}
   }
 
-  function clearKoSlowMo() {}
+  function triggerHitStop(ms) {
+    if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring) return;
+    var dur = Math.max(20, Math.min(110, Number(ms) || 45));
+    var until = Date.now() + dur;
+    if (until > (state.hitStopUntil || 0)) {
+      state.hitStopUntil = until;
+    }
+  }
+
+  function spawnShockwave(x, y, color, maxR) {
+    if (!state.shockwaves) state.shockwaves = [];
+    state.shockwaves.push({
+      x: Math.round(x || 300),
+      y: Math.round(y || 170),
+      born: Date.now(),
+      dur: 260,
+      color: color || 0xfacc15,
+      maxR: maxR || 44
+    });
+    if (state.shockwaves.length > 5) state.shockwaves.shift();
+  }
+
+  function clearKoSlowMo() {
+    state.hitStopUntil = 0;
+    state.koSlowMoStart = 0;
+    state.koSlowMoUntil = 0;
+    state._lastSlowAcc = 0;
+    state.shockwaves = [];
+  }
+
   function triggerKoSlowMo() {
     if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring) return;
+    var now = Date.now();
     playCrowdRoarSfx(1);
     // Grab the exact clean impact frame FIRST before the brief white flash overlays it!
     captureKoSnapshot();
-    state.koFlashUntil = Date.now() + 180;
-    // Also grab the crisp knockdown follow-through right after the white flash clears (220ms) before Ref Count appears!
+    state.koFlashUntil = now + 180;
+    // Crisp 85ms impact hit-stop freeze -> 720ms genuine 0.26x eased bullet-time slow-motion!
+    triggerHitStop(85);
+    state.koSlowMoStart = now + 85;
+    state.koSlowMoUntil = now + 805;
+    // Also grab the crisp knockdown follow-through right after the white flash clears (240ms) before Ref Count appears!
     setTimeout(function () {
       try {
         var HX = window.__SB_HX__;
         var Script = HX && HX["com.stencyl.behavior.Script"];
         if (Script && !getFirstActor(Script, 94)) captureKoSnapshot();
       } catch (e) {}
-    }, 220);
+    }, 240);
   }
 
   function isGuardBroken(isP1) {
@@ -1820,9 +1861,12 @@
           if (actorAlive(state.p1Body.actor)) {
             state.p1Body.actor.setXVelocity(-22);
             pushCallout("GUARD BROKEN!", state.p1Body.actor.getXCenter() - 48, state.p1Body.actor.getY() - 28);
+            spawnShockwave(state.p1Body.actor.getXCenter(), state.p1Body.actor.getYCenter() - 10, 0x38bdf8, 52);
           }
         }
         playGuardBreakSfx();
+        playCrowdRoarSfx(0.65);
+        triggerHitStop(68);
         try { Script.startShakingScreen(0.004, 0.22); } catch (e) {}
         return true;
       }
@@ -1839,9 +1883,12 @@
           if (actorAlive(state.p2Body.actor)) {
             state.p2Body.actor.setXVelocity(22);
             pushCallout("GUARD BROKEN!", state.p2Body.actor.getXCenter() - 48, state.p2Body.actor.getY() - 28);
+            spawnShockwave(state.p2Body.actor.getXCenter(), state.p2Body.actor.getYCenter() - 10, 0x38bdf8, 52);
           }
         }
         playGuardBreakSfx();
+        playCrowdRoarSfx(0.65);
+        triggerHitStop(68);
         try { Script.startShakingScreen(0.004, 0.22); } catch (e) {}
         return true;
       }
@@ -1941,7 +1988,10 @@
       window.recordLifetimeStat({ counters: 1 });
       if (p2Actor && actorAlive(p2Actor)) {
         pushCallout("COUNTER!", p2Actor.getXCenter() - 30, p2Actor.getY() - 36);
+        spawnShockwave(p2Actor.getXCenter(), p2Actor.getYCenter() - 8, 0xfacc15, 42);
       }
+      triggerHitStop(48);
+      playCrowdRoarSfx(0.45);
       return true;
     }
     return false;
@@ -2463,6 +2513,9 @@
       var headActor = (p2Head && actorAlive(p2Head.actor)) ? p2Head.actor : p2.actor;
       Script.playSoundOnChannel(Script.getSound(107), 2);
       Script.startShakingScreen(0.0028, 0.20);
+      triggerHitStop(52);
+      spawnShockwave(headActor.getXCenter(), headActor.getYCenter(), 0xff2947, 46);
+      playCrowdRoarSfx(0.55);
       p2.actor.setXVelocity(20);
       headActor.setAngularVelocity(14);
       spawnHitParticles(Script, 154, headActor.getXCenter(), headActor.getYCenter(), 7, -180, -30);
@@ -2807,6 +2860,74 @@
 
     // Preload all 5-venue backdrops, octagon rings, and ref backgrounds
     preloadAllVenueBitmaps(BitmapData);
+
+    // Globally mute sound-209.mp3 (referee count / fight announce 2) everywhere in the game
+    if (!Script.__bsmmaMute209) {
+      Script.__bsmmaMute209 = true;
+      var isMutedSnd209 = function (snd) {
+        if (!snd) return false;
+        if (snd.ID === 209 || snd.id === 209) return true;
+        try {
+          var s209 = Script.getSound(209);
+          if (s209 && snd === s209) return true;
+        } catch (e) {}
+        return false;
+      };
+      if (typeof Script.playSound === "function") {
+        var origPlaySnd209 = Script.playSound;
+        Script.playSound = function (snd) {
+          if (isMutedSnd209(snd)) return;
+          return origPlaySnd209.apply(this, arguments);
+        };
+      }
+      if (typeof Script.playSoundOnChannel === "function") {
+        var origPlaySndCh209 = Script.playSoundOnChannel;
+        Script.playSoundOnChannel = function (snd, ch) {
+          if (isMutedSnd209(snd)) return;
+          return origPlaySndCh209.apply(this, arguments);
+        };
+      }
+    }
+
+    // Real Arcade Hit-Stop (Freeze-Frame) & Genuine Eased 0.26x KO Bullet-Time Slow-Motion
+    if (Engine.prototype && typeof Engine.prototype.postUpdate === "function" && !Engine.prototype.__bsmmaTimePatched) {
+      Engine.prototype.__bsmmaTimePatched = true;
+      var origPostUpdate = Engine.prototype.postUpdate;
+      Engine.prototype.postUpdate = function (a) {
+        var now = Date.now();
+        var inFight = false;
+        try { inFight = isFightScene(Script); } catch (e) {}
+        var modalOpen = !!(window.__MODES_HUB_OPEN__ || window.__STORY_CAREER_OPEN__ ||
+                           window.__GRAND_PRIX_OPEN__ || window.__TALE_OF_TAPE_OPEN__ ||
+                           window.__POST_FIGHT_STATS_OPEN__ || window.__CAF_STUDIO_OPEN__);
+        if (!inFight || this.paused || modalOpen) {
+          state.hitStopUntil = 0;
+          state.koSlowMoUntil = 0;
+          state._lastSlowAcc = this.acc || 0;
+          return origPostUpdate.apply(this, arguments);
+        }
+        // 1. Crisp Impact Hit-Stop: pause simulation steps while still drawing 60fps effects/flash/shake!
+        if (state.hitStopUntil && now < state.hitStopUntil) {
+          this.acc = 0;
+          state._lastSlowAcc = 0;
+          return origPostUpdate.call(this, a);
+        }
+        // 2. Genuine Eased KO Slow-Motion (0.26x -> 1.0x over 720ms)
+        if (state.koSlowMoUntil && now < state.koSlowMoUntil && now >= (state.koSlowMoStart || 0)) {
+          var totalDur = Math.max(1, state.koSlowMoUntil - (state.koSlowMoStart || now));
+          var prog = Math.max(0, Math.min(1, (now - (state.koSlowMoStart || now)) / totalDur));
+          var ts = 0.26 + 0.74 * (prog * prog);
+          var prevAcc = state._lastSlowAcc || 0;
+          var rawDelta = Math.max(0, (this.acc || 0) - prevAcc);
+          this.acc = prevAcc + rawDelta * ts;
+          var resSlow = origPostUpdate.call(this, a);
+          state._lastSlowAcc = this.acc || 0;
+          return resSlow;
+        }
+        state._lastSlowAcc = 0;
+        return origPostUpdate.apply(this, arguments);
+      };
+    }
 
     // 0. True Physics Slow-Motion KO Camera + Vanilla KO Detector + Sparring Lab Regen/Infinite Timer!
     if (Engine && Engine.prototype && Engine.prototype.onUpdate && !Engine.prototype.__sbSlowMoHooked) {
@@ -3728,6 +3849,54 @@
           // Final-10 Clapper Urgency: push forward & hunt the round-steal / finish!
           if (urgent) {
             this._Agressive = true;
+          }
+
+          // Adaptive AI: Track P1 turtling behind block so Pro/Champ AI cracks guard instead of looping!
+          var p1HoldingBlock = !!(state.p1Body && state.p1Body._Block);
+          if (p1HoldingBlock) {
+            if (!state.p1BlockHoldStartMs) state.p1BlockHoldStartMs = now;
+          } else {
+            state.p1BlockHoldStartMs = 0;
+          }
+          var p1TurtleMs = state.p1BlockHoldStartMs ? (now - state.p1BlockHoldStartMs) : 0;
+
+          // Adaptive AI: Punish repeated low/high kick spam with faster check/counter readiness
+          if (diffAI >= 2 && (state.p1LowKickSpam >= 2 || state.p1HighKickSpam >= 2) &&
+              state.p1Kick && !this._Block && !isGuardBroken(false) && dxAI <= 170) {
+            var adaptChance = diffAI >= 3 ? 0.55 : 0.32;
+            if (Math.random() < adaptChance) {
+              state.p2AiBlockUntil = now + 380;
+              holdP2GuardUp(this, Script, Engine);
+              state.p2CounterDueAt = now + 220;
+            }
+          }
+
+          // Adaptive AI: Mid-range Step-In Feint & Bait (Pro/Champ) to draw a whiff & counter!
+          if (diffAI >= 2 && !this._punch && !this._punch2 && !this._Block &&
+              dxAI >= 118 && dxAI <= 205 && now >= (state.aiLastFeintMs || 0) &&
+              now >= (state.p2NextStyleActMs || 0) && Math.random() < (diffAI >= 3 ? 0.032 : 0.018)) {
+            state.aiLastFeintMs = now + (diffAI >= 3 ? 3600 : 5200);
+            state.p2NextStyleActMs = now + 520;
+            this.actor.setXVelocity(-22);
+            Script.runLater(125, function () {
+              try {
+                if (!actorAlive(selfP2.actor) || ga.getGameAttribute("P2Stuned") || ga.getGameAttribute("p2out")) return;
+                selfP2.actor.setXVelocity(18);
+                if (!isGuardBroken(false)) {
+                  state.p2AiBlockUntil = Date.now() + 240;
+                  holdP2GuardUp(selfP2, Script, Engine);
+                }
+              } catch (e) {}
+            }, selfP2.actor);
+          }
+
+          // Adaptive AI: Crack P1's guard when P1 turtles continuously (> 1.25s) at close range!
+          if (diffAI >= 2 && p1TurtleMs >= 1250 && dxAI <= 128 &&
+              now >= (state.p2NextStyleActMs || 0) && !this._punch && !this._punch2 && !this._Block &&
+              ga.getGameAttribute("canPunch2")) {
+            state.p2NextStyleActMs = now + (diffAI >= 3 ? 880 : 1200);
+            state.p1BlockHoldStartMs = now - 400;
+            aiTapPunch(dxAI < 96 ? "Y" : "M", 190);
           }
 
           // Counter Striker immediate punish after blocking P1's punch or kick!
@@ -4847,7 +5016,7 @@
             }
           }
 
-          // 0a-flash. Dramatic KO / Knockdown impact flash!
+          // 0a-flash. Dramatic KO / Knockdown impact flash + subtle KO slow-mo letterbox + 16-bit impact shockwaves!
           var nowFlash = Date.now();
           if (state.koFlashUntil && nowFlash < state.koFlashUntil) {
             var fAlpha = Math.max(0, Math.min(0.42, ((state.koFlashUntil - nowFlash) / 210) * 0.42));
@@ -4860,6 +5029,57 @@
             g.fillColor = 0xffffff;
             g.fillRect(0, 0, Script.getScreenWidth() || 600, Script.getScreenHeight() || 338);
             g.alpha = 1;
+          }
+          if (state.koSlowMoUntil && nowFlash < state.koSlowMoUntil && !refUpHud && !fightOver) {
+            var smRem = Math.max(0, state.koSlowMoUntil - nowFlash);
+            var smAlpha = Math.min(0.55, (smRem / 320) * 0.55);
+            var swSm = Script.getScreenWidth() || 600;
+            var shSm = Script.getScreenHeight() || 338;
+            g.drawActor = false;
+            g.actor = null;
+            g.x = 0;
+            g.y = 0;
+            g.strokeSize = 0;
+            g.fillColor = 0x000000;
+            g.alpha = smAlpha;
+            g.fillRect(0, 0, swSm, 14);
+            g.fillRect(0, shSm - 14, swSm, 14);
+            g.alpha = 1;
+          }
+          if (state.shockwaves && state.shockwaves.length) {
+            g.drawActor = false;
+            g.actor = null;
+            g.x = 0;
+            g.y = 0;
+            g.strokeSize = 0;
+            var keepSw = [];
+            for (var swi = 0; swi < state.shockwaves.length; swi++) {
+              var swObj = state.shockwaves[swi];
+              var swAge = nowFlash - swObj.born;
+              if (swAge < 0 || swAge > swObj.dur) continue;
+              keepSw.push(swObj);
+              var swT = swAge / swObj.dur;
+              var swEase = 1 - Math.pow(1 - swT, 3);
+              var rad = 6 + swEase * swObj.maxR;
+              var al = Math.max(0, (1 - swT) * 0.92);
+              var pxSz = swT < 0.45 ? 4 : 3;
+              g.alpha = al;
+              g.fillColor = swObj.color;
+              for (var angI = 0; angI < 12; angI++) {
+                var ang = (angI / 12) * Math.PI * 2 + swT * 0.35;
+                var rx = Math.round(swObj.x + Math.cos(ang) * rad - pxSz / 2);
+                var ry = Math.round(swObj.y + Math.sin(ang) * rad - pxSz / 2);
+                g.fillRect(rx, ry, pxSz, pxSz);
+              }
+              if (swT < 0.35) {
+                g.fillColor = 0xffffff;
+                g.alpha = (1 - swT / 0.35) * 0.85;
+                g.fillRect(swObj.x - 5, swObj.y - 2, 10, 4);
+                g.fillRect(swObj.x - 2, swObj.y - 5, 4, 10);
+              }
+            }
+            g.alpha = 1;
+            state.shockwaves = keepSw;
           }
 
           // Compute live camera shake offset from Engine.master so ALL fight HUD elements

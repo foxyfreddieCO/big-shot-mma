@@ -1342,6 +1342,7 @@
     }
 
     if (isPost) {
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
       var finBtn = document.getElementById("tot-finish-btn");
       var koModal = document.getElementById("tot-ko-modal");
       var koClose = document.getElementById("tot-ko-modal-close");
@@ -1394,29 +1395,27 @@
   }
 
   window.addEventListener("keydown", function (e) {
+    var isConfirmKey = (e.key === " " || e.key === "Enter" || e.key === "Escape" ||
+                        e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space" ||
+                        e.keyCode === 13 || e.keyCode === 32 || e.keyCode === 27);
+    if (!isConfirmKey) return;
     if (window.__TALE_OF_TAPE_OPEN__) {
-      if (e.key === " " || e.key === "Enter" || e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        finishTape(true);
-      }
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      finishTape(true);
       return;
     }
     if (window.__POST_FIGHT_STATS_OPEN__) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
       var koMod = document.getElementById("tot-ko-modal");
       if (koMod && koMod.classList.contains("open")) {
-        if (e.key === " " || e.key === "Enter" || e.key === "Escape") {
-          e.preventDefault();
-          e.stopPropagation();
-          koMod.classList.remove("open");
-        }
+        koMod.classList.remove("open");
         return;
       }
-      if (e.key === " " || e.key === "Enter" || e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        closePostFightStats(activePostContinue);
-      }
+      closePostFightStats(activePostContinue);
     }
   }, true);
 })();
