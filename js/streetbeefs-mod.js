@@ -1702,12 +1702,19 @@
     try {
       var eng = Engine && Engine.engine ? Engine.engine : null;
       if (!eng) return 1;
-      var tr = (eng.leave && eng.leave.active) ? eng.leave
-             : ((eng.enter && eng.enter.active) ? eng.enter : null);
-      if (!tr || !tr.rect) return 1;
-      var ra = (typeof tr.rect.get_alpha === "function") ? tr.rect.get_alpha() : (typeof tr.rect.__alpha === "number" ? tr.rect.__alpha : 0);
-      if (isNaN(ra)) ra = 0;
-      return Math.max(0, Math.min(1, 1 - ra));
+      var leaving = !!(eng.leave && (typeof eng.leave.isActive === "function" ? eng.leave.isActive() : eng.leave.active));
+      if (leaving) return 0;
+      var entering = !!(eng.enter && (typeof eng.enter.isActive === "function" ? eng.enter.isActive() : eng.enter.active));
+      if (!entering) return 1;
+      var tr = eng.enter;
+      if (tr && tr.rect) {
+        var ra = (typeof tr.rect.get_alpha === "function") ? tr.rect.get_alpha() : (typeof tr.rect.__alpha === "number" ? tr.rect.__alpha : 0);
+        if (!isNaN(ra)) return Math.max(0, Math.min(1, 1 - ra));
+      }
+      if (tr && typeof tr.elapsedTime === "number" && typeof tr.duration === "number" && tr.duration > 0) {
+        return Math.max(0, Math.min(1, tr.elapsedTime / tr.duration));
+      }
+      return 0;
     } catch (e) {
       return 1;
     }
@@ -3040,6 +3047,8 @@
     var AE92     = HX["scripts.ActorEvents_92"];  // Crowd backdrop
     var AE94     = HX["scripts.ActorEvents_94"];  // Referee countdown backdrop
     var AE138    = HX["scripts.ActorEvents_138"]; // Referee sprite
+    var AE146    = HX["scripts.ActorEvents_146"]; // In-fight Home button
+    var AE188    = HX["scripts.ActorEvents_188"]; // In-fight Pause button
     var AE173    = HX["scripts.ActorEvents_173"]; // P1 custom shorts overlay
     var AE192    = HX["scripts.ActorEvents_192"]; // In-game Fight Now button on main menu
     var AE52     = HX["scripts.ActorEvents_52"];  // In-game Career button on main menu
@@ -3092,6 +3101,50 @@
       }
     }
 
+    // Lock out Home (AE146) & Pause (AE188) buttons during any Knockdown / Ref Countdown so players can't exit mid-knockdown!
+    var isKnockdownLocked = function () {
+      try {
+        if (!isFightScene(Script)) return false;
+        var gaK = Engine && Engine.engine ? Engine.engine : null;
+        if (!gaK) return false;
+        return !!(getFirstActor(Script, 94) || gaK.getGameAttribute("P1out") || gaK.getGameAttribute("p2out"));
+      } catch (e) { return false; }
+    };
+    if (AE146 && AE146.prototype && !AE146.prototype.__bsmmaKdGuard) {
+      AE146.prototype.__bsmmaKdGuard = true;
+      if (typeof AE146.prototype._customEvent_onActor === "function") {
+        var origHomeClick = AE146.prototype._customEvent_onActor;
+        AE146.prototype._customEvent_onActor = function () {
+          if (isKnockdownLocked()) return;
+          return origHomeClick.apply(this, arguments);
+        };
+      }
+      if (typeof AE146.prototype._event_OnActor === "function") {
+        var origHomeEv = AE146.prototype._event_OnActor;
+        AE146.prototype._event_OnActor = function () {
+          if (isKnockdownLocked()) return;
+          return origHomeEv.apply(this, arguments);
+        };
+      }
+    }
+    if (AE188 && AE188.prototype && !AE188.prototype.__bsmmaKdGuard) {
+      AE188.prototype.__bsmmaKdGuard = true;
+      if (typeof AE188.prototype._customEvent_pause === "function") {
+        var origPauseFn = AE188.prototype._customEvent_pause;
+        AE188.prototype._customEvent_pause = function () {
+          if (isKnockdownLocked()) return;
+          return origPauseFn.apply(this, arguments);
+        };
+      }
+      if (typeof AE188.prototype._event_Esc === "function") {
+        var origPauseEsc = AE188.prototype._event_Esc;
+        AE188.prototype._event_Esc = function () {
+          if (isKnockdownLocked()) return;
+          return origPauseEsc.apply(this, arguments);
+        };
+      }
+    }
+
     // Real Arcade Hit-Stop (Freeze-Frame) & Genuine Eased 0.26x KO Bullet-Time Slow-Motion
     if (Engine.prototype && typeof Engine.prototype.postUpdate === "function" && !Engine.prototype.__bsmmaTimePatched) {
       Engine.prototype.__bsmmaTimePatched = true;
@@ -3107,7 +3160,12 @@
           state.hitStopUntil = 0;
           state.koSlowMoUntil = 0;
           state._lastSlowAcc = this.acc || 0;
-          return origPostUpdate.apply(this, arguments);
+          var rNormal = origPostUpdate.apply(this, arguments);
+          // Frame-exact 60fps sync for Main Menu MODES button (matches CAREER/FIGHT NOW/SETTINGS fade 1:1!)
+          if (!inFight && typeof window.syncGrandPrixMainMenuButton === "function") {
+            window.syncGrandPrixMainMenuButton();
+          }
+          return rNormal;
         }
         // 1. Crisp Impact Hit-Stop: pause simulation steps while still drawing 60fps effects/flash/shake!
         if (state.hitStopUntil && now < state.hitStopUntil) {
