@@ -46,10 +46,10 @@
 	<script type="text/javascript" src="./js/career-mode.js?v=32"></script>
 	<script type="text/javascript" src="./js/grandprix-mode.js?v=5"></script>
 	<script type="text/javascript" src="./js/extra-modes.js?v=6"></script>
-	<script type="text/javascript" src="./js/tale-of-the-tape.js?v=23"></script>
+	<script type="text/javascript" src="./js/tale-of-the-tape.js?v=24"></script>
 	<script type="text/javascript" src="./assets/caf_base_bundle.js?v=2"></script>
 	<script type="text/javascript" src="./js/caf-engine.js?v=3"></script>
-	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=52"></script>
+	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=53"></script>
 
 	<script>
 		window.addEventListener("touchmove", function (event) { event.preventDefault(); }, { capture: false, passive: false });
@@ -3367,6 +3367,88 @@
 		.tot-ko-modal-close:active {
 			box-shadow: inset 0 -1px 0 #8a0820, 0 1px 0 #000000;
 		}
+		.tot-judge-modal-card {
+			width: 860px;
+			max-width: 94%;
+			gap: 10px;
+		}
+		.tot-judge-legend {
+			width: 100%;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 4px 12px;
+			background: rgba(15, 23, 42, 0.85);
+			border: 2px solid #000;
+			border-radius: 3px;
+			font-family: 'Barlow Condensed', 'Impact', sans-serif;
+			font-size: 16px;
+			font-weight: 900;
+			letter-spacing: 0.1em;
+			color: #94a3b8;
+		}
+		.tot-judge-legend .p1 { color: #ff4b64; }
+		.tot-judge-legend .p2 { color: #38bdf8; }
+		.tot-judge-grid {
+			width: 100%;
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 10px;
+		}
+		.tot-judge-pill {
+			background: rgba(16, 30, 56, 0.94);
+			border: 2px solid #3c78c8;
+			box-shadow: 0 3px 0 #000;
+			border-radius: 4px;
+			padding: 8px 10px;
+			text-align: center;
+			font-family: 'Barlow Condensed', 'Impact', sans-serif;
+		}
+		.tot-judge-pill.p1 { border-color: #ff4b64; }
+		.tot-judge-pill.p2 { border-color: #38bdf8; }
+		.tot-judge-pill.draw { border-color: #facc15; }
+		.tot-judge-name { font-size: 17px; font-weight: 900; color: #ffffff; letter-spacing: 0.08em; }
+		.tot-judge-lens { font-size: 12px; font-weight: 800; color: #93c5fd; letter-spacing: 0.1em; }
+		.tot-judge-score { font-size: 26px; font-weight: 900; color: #facc15; letter-spacing: 0.08em; margin-top: 2px; }
+		.tot-jr-list {
+			width: 100%;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			max-height: 290px;
+			overflow-y: auto;
+		}
+		.tot-jr-row {
+			background: rgba(9, 17, 34, 0.92);
+			border: 2px solid #1e3a5f;
+			border-radius: 4px;
+			padding: 8px 12px;
+			font-family: 'Barlow Condensed', sans-serif;
+		}
+		.tot-jr-top {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			margin-bottom: 4px;
+		}
+		.tot-jr-num { font-size: 17px; font-weight: 900; color: #facc15; letter-spacing: 0.1em; }
+		.tot-jr-scores { display: flex; gap: 6px; }
+		.tot-jr-cell {
+			padding: 2px 8px;
+			border-radius: 3px;
+			border: 1px solid #000;
+			font-size: 14px;
+			font-weight: 900;
+			letter-spacing: 0.06em;
+			background: #1e293b;
+			color: #fff;
+		}
+		.tot-jr-cell.p1 { background: #7f1d1d; color: #fecaca; }
+		.tot-jr-cell.p2 { background: #1e3a8a; color: #bfdbfe; }
+		.tot-jr-stats { font-size: 13px; font-weight: 800; color: #94a3b8; letter-spacing: 0.08em; }
+		.tot-jr-why { font-size: 15px; font-weight: 700; color: #e2e8f0; letter-spacing: 0.04em; line-height: 1.25; }
 		@keyframes totSnapModalIn {
 			from { opacity: 0; transform: scale(0.95); }
 			to   { opacity: 1; transform: scale(1); }

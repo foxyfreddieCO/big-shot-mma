@@ -957,6 +957,11 @@
       isBoxingMode: !!summary.isBoxingMode,
       winnerSide: winnerSide,
       canRematch: !!(summary.canRematch && typeof onRematch === "function"),
+      method: summary.method || "DECISION",
+      judgeCards: summary.judgeCards || [],
+      judgeVerdict: summary.judgeVerdict || null,
+      p1Name: p1Name,
+      p2Name: p2Name,
       koSnapshot: summary.koSnapshot || null,
       hypeBanner: null
     }, overlay, onContinue, onRematch);
@@ -991,9 +996,12 @@
     function pxBtnSpan(label, scale) {
       return '<span class="px-txt" data-font="80" data-scale="' + scale + '" data-text="' + escHtml(label) + '"></span>';
     }
+    var hasJudgeCards = !!(isPost && d.method === "DECISION" && Array.isArray(d.judgeCards) && d.judgeCards.length > 0);
     var finishBtnHtml = (isPost && d.koSnapshot)
       ? '<div class="tot-finish-btn-wrap"><button id="tot-finish-btn" class="bsb-btn gold-btn tot-finish-btn" type="button">' + pxBtnSpan("* FINISH MOMENT *", 0.72) + '</button></div>'
-      : '';
+      : (hasJudgeCards
+          ? '<div class="tot-finish-btn-wrap"><button id="tot-judge-btn" class="bsb-btn blue-btn tot-finish-btn" type="button">' + pxBtnSpan("* JUDGE SCORECARDS *", 0.70) + '</button></div>'
+          : '');
     var stageBody = "";
 
     // ==================== 1. WHITE HOUSE — UFC FREEDOM 250 ====================
@@ -1301,6 +1309,51 @@
          '</div>')
       : '';
 
+    var judgeModalHtml = "";
+    if (hasJudgeCards) {
+      var jv = d.judgeVerdict || {};
+      var jTotals = Array.isArray(jv.judgeTotals) ? jv.judgeTotals : [];
+      var judgesTopHtml = jTotals.map(function (jt) {
+        var winCls = jt.p1 > jt.p2 ? "p1" : (jt.p2 > jt.p1 ? "p2" : "draw");
+        return (
+          '<div class="tot-judge-pill ' + winCls + '">' +
+            '<div class="tot-judge-name">' + escHtml(jt.name) + '</div>' +
+            '<div class="tot-judge-lens">' + escHtml(jt.lens) + ' JUDGE</div>' +
+            '<div class="tot-judge-score">' + jt.p1 + ' - ' + jt.p2 + '</div>' +
+          '</div>'
+        );
+      }).join("");
+      var roundsHtml = d.judgeCards.map(function (rc) {
+        var jCells = (rc.judges || []).map(function (j) {
+          var cls = j.p1 > j.p2 ? "p1" : (j.p2 > j.p1 ? "p2" : "draw");
+          return '<span class="tot-jr-cell ' + cls + '">' + escHtml(j.short) + ': ' + j.p1 + '-' + j.p2 + '</span>';
+        }).join("");
+        return (
+          '<div class="tot-jr-row">' +
+            '<div class="tot-jr-top">' +
+              '<span class="tot-jr-num">ROUND ' + rc.round + '</span>' +
+              '<div class="tot-jr-scores">' + jCells + '</div>' +
+              '<span class="tot-jr-stats">STR ' + rc.p1Strikes + '-' + rc.p2Strikes + ' | KCK ' + rc.p1Kicks + '-' + rc.p2Kicks + ' | KD ' + rc.p1Kds + '-' + rc.p2Kds + '</span>' +
+            '</div>' +
+            '<div class="tot-jr-why">' + escHtml(rc.explanation || "") + '</div>' +
+          '</div>'
+        );
+      }).join("");
+      judgeModalHtml =
+        '<div id="tot-judge-modal" class="tot-ko-modal">' +
+          '<div class="tot-ko-modal-card tot-judge-modal-card">' +
+            '<div class="tot-ko-modal-head">' +
+              '<div class="tot-ko-modal-title">&#9733; OFFICIAL 3-JUDGE SCORECARDS</div>' +
+              '<div class="tot-ko-modal-sub">' + escHtml((jv.type || "DECISION") + (jv.shortScores ? (" • " + jv.shortScores) : "")) + '</div>' +
+            '</div>' +
+            '<div class="tot-judge-legend"><span class="p1">' + escHtml(d.p1Name || "PLAYER 1") + ' (RED)</span><span>VS</span><span class="p2">' + escHtml(d.p2Name || "OPPONENT") + ' (BLUE)</span></div>' +
+            '<div class="tot-judge-grid">' + judgesTopHtml + '</div>' +
+            '<div class="tot-jr-list">' + roundsHtml + '</div>' +
+            '<button id="tot-judge-modal-close" class="bsb-btn tot-ko-modal-close" type="button">' + pxBtnSpan("CLOSE", 0.82) + '</button>' +
+          '</div>' +
+        '</div>';
+    }
+
     overlay.innerHTML =
       '<div class="tot-stage ' + theme.cls + (isPost ? ' tot-postfight-mode' : '') + '">' +
         '<img class="tot-venue-bg" src="' + d.venueBgUrl + '" alt="Arena" />' +
@@ -1310,6 +1363,7 @@
         actionControlsHtml +
         stageBody +
         koModalHtml +
+        judgeModalHtml +
       '</div>';
 
     if (typeof window.hydratePixelTexts === "function") {
@@ -1366,6 +1420,29 @@
           koModal.classList.remove("open");
         };
       }
+      var judgeBtn = document.getElementById("tot-judge-btn");
+      var judgeModal = document.getElementById("tot-judge-modal");
+      var judgeClose = document.getElementById("tot-judge-modal-close");
+      if (judgeBtn && judgeModal) {
+        judgeBtn.onclick = function (e) {
+          e.preventDefault(); e.stopPropagation();
+          playSubtleTick(520, 0.05, 0.05);
+          judgeModal.classList.add("open");
+        };
+        judgeModal.onclick = function (e) {
+          if (e.target === judgeModal) {
+            e.preventDefault(); e.stopPropagation();
+            judgeModal.classList.remove("open");
+          }
+        };
+      }
+      if (judgeClose && judgeModal) {
+        judgeClose.onclick = function (e) {
+          e.preventDefault(); e.stopPropagation();
+          playSubtleTick(360, 0.04, 0.04);
+          judgeModal.classList.remove("open");
+        };
+      }
       var contBtn = document.getElementById("tot-continue-btn");
       if (contBtn) {
         contBtn.onclick = function (e) {
@@ -1413,6 +1490,11 @@
       var koMod = document.getElementById("tot-ko-modal");
       if (koMod && koMod.classList.contains("open")) {
         koMod.classList.remove("open");
+        return;
+      }
+      var jMod = document.getElementById("tot-judge-modal");
+      if (jMod && jMod.classList.contains("open")) {
+        jMod.classList.remove("open");
         return;
       }
       closePostFightStats(activePostContinue);

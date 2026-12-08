@@ -1395,9 +1395,16 @@
       p2HeadKicks: 0, p2LowKicks: 0,
       p1Counters: 0,
       p1MaxCombo: 0,
-      p1Kds: 0, p2Kds: 0
+      p1Kds: 0, p2Kds: 0,
+      p1Dmg: 0, p2Dmg: 0
     }
   };
+
+  var MMA_JUDGES = [
+    { name: "SAL D'AMATO",  short: "J1", lens: "VOLUME" },
+    { name: "DEREK CLEARY", short: "J2", lens: "IMPACT" },
+    { name: "CHRIS LEE",    short: "J3", lens: "CONTROL" }
+  ];
 
   function resetRoundStats() {
     state.roundStats = {
@@ -1407,7 +1414,164 @@
       p2HeadKicks: 0, p2LowKicks: 0,
       p1Counters: 0,
       p1MaxCombo: 0,
-      p1Kds: 0, p2Kds: 0
+      p1Kds: 0, p2Kds: 0,
+      p1Dmg: 0, p2Dmg: 0
+    };
+  }
+
+  function scoreRoundWithThreeJudges(roundNum, ga, p1Name, p2Name) {
+    var rNum = Math.max(1, Number(roundNum) || 1);
+    if (!Array.isArray(state.judgeCards)) state.judgeCards = [];
+    for (var ei = 0; ei < state.judgeCards.length; ei++) {
+      if (state.judgeCards[ei].round === rNum) return state.judgeCards[ei];
+    }
+    var rs = state.roundStats || {};
+    var p1S = rs.p1Strikes || 0;
+    var p2S = rs.p2Strikes || 0;
+    var p1HK = rs.p1HeadKicks || 0;
+    var p2HK = rs.p2HeadKicks || 0;
+    var p1LK = rs.p1LowKicks || 0;
+    var p2LK = rs.p2LowKicks || 0;
+    var p1C = rs.p1Counters || 0;
+    // Note: rs.p2Kds = times P2 was knocked down (i.e. knockdowns SCORED by P1!)
+    var p1ScoredKds = Math.max(rs.p2Kds || 0, Number(ga ? (ga.getGameAttribute("P2Knockdowns") || 0) : 0));
+    var p2ScoredKds = Math.max(rs.p1Kds || 0, Number(ga ? (ga.getGameAttribute("P1Knockdowns") || 0) : 0));
+    var p1Dmg = rs.p1Dmg || (p1S * 3);
+    var p2Dmg = rs.p2Dmg || (p2S * 3);
+    var p1RawScore = Number(ga ? (ga.getGameAttribute("P1Score") || 0) : 0);
+    var p2RawScore = Number(ga ? (ga.getGameAttribute("P2Score") || 0) : 0);
+
+    // 3 distinct judge scoring lenses so close rounds can produce real Split/Majority decisions!
+    var judgeMetrics = [
+      // J1: Volume & clean strikes
+      {
+        p1: p1S * 1.45 + p1RawScore * 0.45 + p1C * 1.6 + (p1HK + p1LK) * 1.2 + p1ScoredKds * 15,
+        p2: p2S * 1.45 + p2RawScore * 0.45 + (p2HK + p2LK) * 1.2 + p2ScoredKds * 15
+      },
+      // J2: Damage, head kicks & knockdowns
+      {
+        p1: p1Dmg * 0.52 + p1S * 0.85 + p1HK * 3.8 + p1LK * 1.4 + p1ScoredKds * 18,
+        p2: p2Dmg * 0.52 + p2S * 0.85 + p2HK * 3.8 + p2LK * 1.4 + p2ScoredKds * 18
+      },
+      // J3: Precision, counters & kicks
+      {
+        p1: p1S * 1.10 + p1C * 4.2 + p1HK * 2.6 + p1LK * 1.8 + p1ScoredKds * 16,
+        p2: p2S * 1.10 + p2HK * 2.6 + p2LK * 1.8 + p2ScoredKds * 16 + (p2Dmg > p1Dmg ? 1.8 : 0)
+      }
+    ];
+
+    var judgeScores = judgeMetrics.map(function (m, idx) {
+      var kdDiff = p1ScoredKds - p2ScoredKds;
+      var diff = m.p1 - m.p2;
+      var s1 = 10, s2 = 9;
+      if (Math.abs(diff) < 1.0 && kdDiff === 0) {
+        // Razor-close round: slight deterministic tiebreak per judge lens
+        if (idx === 0) { s1 = p1S >= p2S ? 10 : 9; s2 = s1 === 10 ? 9 : 10; }
+        else if (idx === 1) { s1 = p1Dmg >= p2Dmg ? 10 : 9; s2 = s1 === 10 ? 9 : 10; }
+        else { s1 = (p1C > 0 || p1HK >= p2HK) ? 10 : 9; s2 = s1 === 10 ? 9 : 10; }
+      } else if (diff >= 0) {
+        s1 = 10;
+        if (kdDiff >= 2) s2 = 7;
+        else if (kdDiff >= 1 || diff >= 22) s2 = 8;
+        else s2 = 9;
+      } else {
+        s2 = 10;
+        if (kdDiff <= -2) s1 = 7;
+        else if (kdDiff <= -1 || diff <= -22) s1 = 8;
+        else s1 = 9;
+      }
+      return { judge: MMA_JUDGES[idx].name, short: MMA_JUDGES[idx].short, lens: MMA_JUDGES[idx].lens, p1: s1, p2: s2 };
+    });
+
+    var p1Votes = 0, p2Votes = 0;
+    for (var vi = 0; vi < judgeScores.length; vi++) {
+      if (judgeScores[vi].p1 > judgeScores[vi].p2) p1Votes++;
+      else if (judgeScores[vi].p2 > judgeScores[vi].p1) p2Votes++;
+    }
+    var n1 = String(p1Name || "P1").toUpperCase();
+    var n2 = String(p2Name || "P2").toUpperCase();
+    var winnerName = p1Votes >= p2Votes ? n1 : n2;
+    var reasons = [];
+    if (p1ScoredKds > p2ScoredKds) {
+      reasons.push(n1 + " SCORED " + p1ScoredKds + " KNOCKDOWN" + (p1ScoredKds > 1 ? "S" : ""));
+    } else if (p2ScoredKds > p1ScoredKds) {
+      reasons.push(n2 + " SCORED " + p2ScoredKds + " KNOCKDOWN" + (p2ScoredKds > 1 ? "S" : ""));
+    }
+    if (p1S !== p2S) {
+      var hiN = p1S > p2S ? n1 : n2;
+      reasons.push(hiN + " LED CLEAN STRIKES " + Math.max(p1S, p2S) + "-" + Math.min(p1S, p2S));
+    } else {
+      reasons.push("DEAD-EVEN STRIKING (" + p1S + "-" + p2S + ")");
+    }
+    if (p1HK > 0 && p1Votes >= p2Votes) reasons.push(p1HK + " HEAD KICK" + (p1HK > 1 ? "S" : ""));
+    else if (p2HK > 0 && p2Votes > p1Votes) reasons.push(p2HK + " HEAD KICK" + (p2HK > 1 ? "S" : ""));
+    if (p1C > 0 && p1Votes >= p2Votes) reasons.push(p1C + " COUNTER" + (p1C > 1 ? "S" : ""));
+    var splitNote = (p1Votes === 2 || p2Votes === 2) ? " (SPLIT 2-1 AMONG JUDGES)" : "";
+    var explanation = winnerName + " TOOK RD " + rNum + ": " + reasons.join(" • ") + splitNote;
+
+    var entry = {
+      round: rNum,
+      judges: judgeScores,
+      p1Strikes: p1S, p2Strikes: p2S,
+      p1Kicks: p1HK + p1LK, p2Kicks: p2HK + p2LK,
+      p1HeadKicks: p1HK, p2HeadKicks: p2HK,
+      p1Counters: p1C,
+      p1Kds: p1ScoredKds, p2Kds: p2ScoredKds,
+      p1Dmg: Math.round(p1Dmg), p2Dmg: Math.round(p2Dmg),
+      winnerSide: p1Votes > p2Votes ? "p1" : (p2Votes > p1Votes ? "p2" : "draw"),
+      explanation: explanation
+    };
+    state.judgeCards.push(entry);
+    state.lastScoredRound = rNum;
+    return entry;
+  }
+
+  function summarizeThreeJudgeVerdict(cards) {
+    var list = Array.isArray(cards) ? cards : [];
+    var totals = MMA_JUDGES.map(function (j) {
+      return { name: j.name, short: j.short, lens: j.lens, p1: 0, p2: 0 };
+    });
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (!r || !Array.isArray(r.judges)) continue;
+      for (var ji = 0; ji < 3; ji++) {
+        if (r.judges[ji]) {
+          totals[ji].p1 += r.judges[ji].p1;
+          totals[ji].p2 += r.judges[ji].p2;
+        }
+      }
+    }
+    var p1Cards = 0, p2Cards = 0, drawCards = 0;
+    for (var ti = 0; ti < 3; ti++) {
+      if (totals[ti].p1 > totals[ti].p2) p1Cards++;
+      else if (totals[ti].p2 > totals[ti].p1) p2Cards++;
+      else drawCards++;
+    }
+    var won = p1Cards > p2Cards;
+    var draw = p1Cards === p2Cards;
+    var type = "UNANIMOUS DECISION";
+    if (draw) {
+      type = drawCards >= 2 ? "MAJORITY DRAW" : "SPLIT DRAW";
+    } else if (p1Cards === 3 || p2Cards === 3) {
+      type = "UNANIMOUS DECISION";
+    } else if (drawCards === 1) {
+      type = "MAJORITY DECISION";
+    } else {
+      type = "SPLIT DECISION";
+    }
+    var shortScores = totals.map(function (t) { return t.p1 + "-" + t.p2; }).join(", ");
+    var avgP1 = Math.round((totals[0].p1 + totals[1].p1 + totals[2].p1) / 3);
+    var avgP2 = Math.round((totals[0].p2 + totals[1].p2 + totals[2].p2) / 3);
+    return {
+      type: type,
+      won: won,
+      draw: draw,
+      p1Cards: p1Cards,
+      p2Cards: p2Cards,
+      p1Total: avgP1,
+      p2Total: avgP2,
+      judgeTotals: totals,
+      shortScores: shortScores
     };
   }
 
@@ -1422,6 +1586,11 @@
       p1LastDmg: 0
     };
     resetRoundStats();
+    state.judgeCards = [];
+    state.lastScoredRound = 0;
+    state.p1RecentPunches = [];
+    state.p1UpperSpam = 0;
+    state.p1LastUpperMs = 0;
     state.lastRoundNum = 1;
     state.cornerAdviceRound = -1;
     state.cornerAdviceLines = null;
@@ -1944,6 +2113,7 @@
     }
     if (state.roundStats) {
       state.roundStats.p1Strikes++;
+      if (typeof hitDmg === "number" && hitDmg > 0) state.roundStats.p1Dmg = (state.roundStats.p1Dmg || 0) + Math.round(hitDmg);
       if (state.p1ComboCount > state.roundStats.p1MaxCombo) state.roundStats.p1MaxCombo = state.p1ComboCount;
     }
     if (hitKind === "high_kick" || hitKind === "low_kick") {
@@ -1997,7 +2167,7 @@
     return false;
   }
 
-  function registerP2CleanHit(hitKind) {
+  function registerP2CleanHit(hitKind, hitDmg) {
     state.sparringP1LastHitMs = Date.now();
     if (state.fightStats) {
       state.fightStats.p2Strikes++;
@@ -2009,6 +2179,7 @@
     }
     if (state.roundStats) {
       state.roundStats.p2Strikes++;
+      state.roundStats.p2Dmg = (state.roundStats.p2Dmg || 0) + Math.max(1, Math.round(hitDmg || 3));
       if (hitKind === "high_kick" || hitKind === "low_kick") {
         state.roundStats.p2Kicks++;
         if (hitKind === "high_kick") state.roundStats.p2HeadKicks++;
@@ -2521,14 +2692,16 @@
       spawnHitParticles(Script, 154, headActor.getXCenter(), headActor.getYCenter(), 7, -180, -30);
 
       var isClinch = dx < 48;
-      var baseHead = isClinch ? 3 : (isCareer ? (4 + (p1Power >= 4 ? 1 : 0) + (p1Power >= 7 ? 1 : 0)) : 4);
-      var headDmg = Math.max(2, Math.round(baseHead * kickScale));
-      if (state.p1HighKickSpam >= 3 && headDmg > 3) headDmg = 3;
+      var baseHead = isClinch ? 2 : (isCareer ? (3 + (p1Power >= 6 ? 1 : 0)) : 3);
+      var headDmg = Math.max(1, Math.round(baseHead * kickScale));
+      if (state.p1HighKickSpam >= 2 && headDmg > 2) headDmg = 2;
 
-      // Mobile Stun Rule OR One-Shot KO Mode: clean unblocked High Kick drops opponent instantly!
+      // One-Shot KO Mode OR stunned below 50% HP: clean unblocked High Kick drops opponent!
+      var p2MaxKick = Math.max(1, Number(ga.getGameAttribute("P2MaxHP") || (p2Head && p2Head._Barend) || 80));
+      var p2CurKick = Number(ga.getGameAttribute("P2HP") || 0);
       registerP1CleanHit(Engine, headActor, "high_kick", headDmg);
       if ((window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.oneShot) ||
-          (ga.getGameAttribute("P2Stuned") && Date.now() >= state.p2StunGraceUntil)) {
+          (ga.getGameAttribute("P2Stuned") && Date.now() >= state.p2StunGraceUntil && (p2CurKick / p2MaxKick) <= 0.50)) {
         state.koFlashUntil = Date.now() + 95;
         dropFighterP2(Script, Engine, p2Head, "high");
         return;
@@ -2536,13 +2709,13 @@
 
       ga.gameAttributes.h.P2HP = Math.max(0, (ga.getGameAttribute("P2HP") || 0) - headDmg);
       ga.gameAttributes.h.P1Score = (ga.getGameAttribute("P1Score") || 0) + 2;
-      ga.gameAttributes.h.P2PunchAccum = (ga.getGameAttribute("P2PunchAccum") || 0) + 14;
+      ga.gameAttributes.h.P2PunchAccum = (ga.getGameAttribute("P2PunchAccum") || 0) + 10;
       pushCallout("HEAD KICK!", headActor.getXCenter() - 32, headActor.getY() - 24);
 
       var hpLeft = ga.getGameAttribute("P2HP") || 0;
       var clutchBonus = (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats)
-        ? (window.__STORY_FIGHT_ACTIVE__.p1Stats.clutchBonus || 0) : 0;
-      var stunChance = (isClinch ? 0.06 : Math.max(0.04, 0.14 - 0.03 * Math.max(0, state.p1HighKickSpam - 1))) + clutchBonus;
+        ? (window.__STORY_FIGHT_ACTIVE__.p1Stats.clutchBonus || 0) * 0.5 : 0;
+      var stunChance = (isClinch ? 0.03 : Math.max(0.02, 0.075 - 0.025 * Math.max(0, state.p1HighKickSpam - 1))) + clutchBonus;
       if (hpLeft <= 0) {
         dropFighterP2(Script, Engine, p2Head, "high");
       } else if (Math.random() < stunChance && p2Head) {
@@ -3480,18 +3653,13 @@
         } else if (!this._Barend || this._Barend < p1hp) {
           this._Barend = p1hp;
         }
-        // Boost Career Mode opponent strike damage so fights are intense & knockdowns happen cleanly!
-        if (ga.getGameAttribute("Career")) {
-          if (typeof this._CrossDamage === "number")  this._CrossDamage  = Math.max(4, Math.round(this._CrossDamage * 1.75));
-          if (typeof this._LupperDamage === "number") this._LupperDamage = Math.max(6, Math.round(this._LupperDamage * 1.65));
-          if (typeof this._RUpperDamage === "number") this._RUpperDamage = Math.max(8, Math.round(this._RUpperDamage * 1.65));
-        }
-        // Apply P2 Power & P1 Chin overrides (Custom Fighters, Studio Edits, Story Career Camp, and Turbo Hyper!)
+        // Balanced global damage & stun tuning (multi-round tactical fights — no 4-uppercut R1 blowouts!)
         var p1CfgStats = getFighterConfig(true, Engine);
         var p2CfgStats = getFighterConfig(false, Engine);
-        var p2Mult = (p2CfgStats && typeof p2CfgStats.power === "number" && p2CfgStats.power > 0) ? p2CfgStats.power : 1.0;
+        var p2Mult = ((p2CfgStats && typeof p2CfgStats.power === "number" && p2CfgStats.power > 0) ? p2CfgStats.power : 1.0) * 0.68;
+        if (ga.getGameAttribute("Career")) p2Mult *= 1.08;
         var p2ArchInit = getActiveArchetype(false, Engine);
-        if (p2ArchInit && p2ArchInit.id === "ko_artist") p2Mult *= 1.18;
+        if (p2ArchInit && p2ArchInit.id === "ko_artist") p2Mult *= 1.14;
         if (window.__EXTRA_MODE_FIGHT__ && typeof window.__EXTRA_MODE_FIGHT__.p2PowerScale === "number") {
           p2Mult *= window.__EXTRA_MODE_FIGHT__.p2PowerScale;
         }
@@ -3499,12 +3667,10 @@
         if (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.bout && window.__STORY_FIGHT_ACTIVE__.bout.isRival) {
           p2Mult *= 1.15;
         }
-        if (Math.abs(p2Mult - 1.0) > 0.01) {
-          p2Mult = Math.max(0.4, Math.min(2.6, p2Mult));
-          if (typeof this._CrossDamage === "number")  this._CrossDamage  = Math.max(1, Math.round(this._CrossDamage * p2Mult));
-          if (typeof this._LupperDamage === "number") this._LupperDamage = Math.max(2, Math.round(this._LupperDamage * p2Mult));
-          if (typeof this._RUpperDamage === "number") this._RUpperDamage = Math.max(2, Math.round(this._RUpperDamage * p2Mult));
-        }
+        p2Mult = Math.max(0.4, Math.min(2.4, p2Mult));
+        if (typeof this._CrossDamage === "number")  this._CrossDamage  = Math.max(1, Math.round(this._CrossDamage * p2Mult));
+        if (typeof this._LupperDamage === "number") this._LupperDamage = Math.max(2, Math.round(this._LupperDamage * p2Mult));
+        if (typeof this._RUpperDamage === "number") this._RUpperDamage = Math.max(2, Math.round(this._RUpperDamage * p2Mult));
         var p1Chin = (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats)
           ? window.__STORY_FIGHT_ACTIVE__.p1Stats.chin
           : (p1CfgStats && typeof p1CfgStats.chin === "number" ? p1CfgStats.chin : null);
@@ -3514,6 +3680,9 @@
         var p1ArchInit = getActiveArchetype(true, Engine);
         if (p1ArchInit && p1ArchInit.id === "iron_chin") {
           this._Chin = Math.min(14, (typeof this._Chin === "number" ? this._Chin : 5) + 2);
+        }
+        if (typeof this._Chin === "number" && typeof this._StunChance === "number") {
+          this._StunChance = Math.max(18, Math.round(20 + this._Chin * 2.2));
         }
         // Grand Prix Mode OR Extra Mode (Survival): chin perks/wear & carried-over 4-stage facial damage!
         var carryMode = gpF || (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.mode === "survival" ? window.__EXTRA_MODE_FIGHT__ : null);
@@ -3860,14 +4029,48 @@
           }
           var p1TurtleMs = state.p1BlockHoldStartMs ? (now - state.p1BlockHoldStartMs) : 0;
 
+          // Adaptive AI: Active Anti-Spam & Pocket Defense (stops uppercut/punch spam cold!)
+          var p1SwingingPower = !!(ga.getGameAttribute("Cross") || ga.getGameAttribute("UpperCutL") || ga.getGameAttribute("UppercutR"));
+          var p1SwingingAny = p1SwingingPower || !!ga.getGameAttribute("Jab");
+          var recentPunches = Array.isArray(state.p1RecentPunches)
+            ? state.p1RecentPunches.filter(function (ts) { return (now - ts) < 3200; }).length : 0;
+          var p1IsSpamming = (state.p1UpperSpam >= 2) || (recentPunches >= 3);
+          if (p1SwingingAny && !this._Block && !this._punch && !this._punch2 && !isGuardBroken(false) &&
+              dxAI <= 138 && now >= (state.p2NextReactMs || 0)) {
+            var baseDef = diffAI >= 3 ? (p1SwingingPower ? 0.46 : 0.28)
+                        : diffAI === 2 ? (p1SwingingPower ? 0.30 : 0.16)
+                        : 0.10;
+            if (p1IsSpamming) baseDef = diffAI >= 3 ? 0.86 : (diffAI === 2 ? 0.68 : 0.34);
+            state.p2NextReactMs = now + 260;
+            if (Math.random() < baseDef) {
+              if (p1IsSpamming && !this._inCorner && Math.random() < 0.42) {
+                // Slip/back-step out of pocket to make spammed uppercut whiff, then counter!
+                this.actor.setXVelocity(25);
+                state.p2CounterDueAt = now + 220;
+              } else {
+                state.p2AiBlockUntil = now + (p1IsSpamming ? 420 : 320);
+                holdP2GuardUp(this, Script, Engine);
+                if (diffAI >= 2 || p1IsSpamming) {
+                  state.p2CounterDueAt = now + (diffAI >= 3 ? 155 : 195);
+                }
+              }
+            }
+          }
+
+          // Adaptive AI: Close distance actively when outside pocket on Pro/Champ
+          if (diffAI >= 2 && dxAI > 162 && !this._Block && !this._punch && !this._punch2 &&
+              now >= (state.p2NextStyleActMs || 0) && Math.random() < (diffAI >= 3 ? 0.08 : 0.05)) {
+            this.actor.setXVelocity(-18);
+          }
+
           // Adaptive AI: Punish repeated low/high kick spam with faster check/counter readiness
           if (diffAI >= 2 && (state.p1LowKickSpam >= 2 || state.p1HighKickSpam >= 2) &&
               state.p1Kick && !this._Block && !isGuardBroken(false) && dxAI <= 170) {
-            var adaptChance = diffAI >= 3 ? 0.55 : 0.32;
+            var adaptChance = diffAI >= 3 ? 0.68 : 0.45;
             if (Math.random() < adaptChance) {
               state.p2AiBlockUntil = now + 380;
               holdP2GuardUp(this, Script, Engine);
-              state.p2CounterDueAt = now + 220;
+              state.p2CounterDueAt = now + 200;
             }
           }
 
@@ -3899,14 +4102,27 @@
             aiTapPunch(dxAI < 96 ? "Y" : "M", 190);
           }
 
-          // Counter Striker immediate punish after blocking P1's punch or kick!
+          // Finish-hunting & MMA 2-piece mixups for ALL archetypes on Pro/Champ!
+          if (diffAI >= 2 && dxAI <= 140 && (ga.getGameAttribute("P1Stun") || isGuardBroken(true)) &&
+              now >= (state.p2NextStyleActMs || 0) && !this._punch && !this._punch2 && !this._Block &&
+              ga.getGameAttribute("canPunch2")) {
+            state.p2NextStyleActMs = now + 760;
+            aiTapPunch("M", 170);
+            Script.runLater(210, function () {
+              if (!ga.getGameAttribute("p2out") && !ga.getGameAttribute("P2Stuned") && !ga.getGameAttribute("RoundOver")) {
+                aiTapPunch("Y", 180);
+              }
+            }, this.actor);
+          }
+
+          // Counter Striker / Anti-Spam immediate punish after blocking P1's punch or kick!
           if (state.p2CounterDueAt && now >= state.p2CounterDueAt) {
             state.p2CounterDueAt = 0;
             state.p2AiBlockUntil = 0;
             releaseP2Guard(this, Engine);
             if (dxAI >= 26 && dxAI <= 155 && ga.getGameAttribute("canPunch2")) {
               aiTapPunch(dxAI < 95 ? "Y" : "M", 180);
-              state.p2NextStyleActMs = now + 680;
+              state.p2NextStyleActMs = now + 620;
             }
           }
 
@@ -3997,18 +4213,13 @@
         } else if (!this._Barend || this._Barend < p2hp) {
           this._Barend = p2hp;
         }
-        // Boost Career Mode player strike damage so punches visibly drain HP & can score knockdowns!
-        if (ga.getGameAttribute("Career")) {
-          if (typeof this._CrossDamage === "number")  this._CrossDamage  = Math.max(4, Math.round(this._CrossDamage * 1.75));
-          if (typeof this._LupperDamage === "number") this._LupperDamage = Math.max(6, Math.round(this._LupperDamage * 1.65));
-          if (typeof this._RUpperDamage === "number") this._RUpperDamage = Math.max(8, Math.round(this._RUpperDamage * 1.65));
-        }
-        // Apply Custom / Edited Fighter + Story Career Camp Stat Overrides (P1 Power & P2 Chin)!
+        // Balanced global damage & stun tuning (longer tactical bouts — uppercuts can't end Round 1 in 4 hits!)
         var p1CfgStats = getFighterConfig(true, Engine);
         var p2CfgStats = getFighterConfig(false, Engine);
-        var pMult = (p1CfgStats && typeof p1CfgStats.power === "number" && p1CfgStats.power > 0) ? p1CfgStats.power : 1.0;
+        var pMult = ((p1CfgStats && typeof p1CfgStats.power === "number" && p1CfgStats.power > 0) ? p1CfgStats.power : 1.0) * 0.65;
+        if (ga.getGameAttribute("Career")) pMult *= 1.05;
         var p1ArchP = getActiveArchetype(true, Engine);
-        if (p1ArchP && p1ArchP.id === "ko_artist") pMult *= 1.18;
+        if (p1ArchP && p1ArchP.id === "ko_artist") pMult *= 1.14;
         if (window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats) {
           pMult *= (window.__STORY_FIGHT_ACTIVE__.p1Stats.powerMult || 1.0);
         }
@@ -4018,12 +4229,10 @@
         if (window.__EXTRA_MODE_FIGHT__ && typeof window.__EXTRA_MODE_FIGHT__.powerScale === "number") {
           pMult *= window.__EXTRA_MODE_FIGHT__.powerScale;
         }
-        if (Math.abs(pMult - 1.0) > 0.01) {
-          pMult = Math.max(0.4, Math.min(2.6, pMult));
-          if (typeof this._CrossDamage === "number")  this._CrossDamage  = Math.max(1, Math.round(this._CrossDamage * pMult));
-          if (typeof this._LupperDamage === "number") this._LupperDamage = Math.max(2, Math.round(this._LupperDamage * pMult));
-          if (typeof this._RUpperDamage === "number") this._RUpperDamage = Math.max(2, Math.round(this._RUpperDamage * pMult));
-        }
+        pMult = Math.max(0.4, Math.min(2.2, pMult));
+        if (typeof this._CrossDamage === "number")  this._CrossDamage  = Math.max(1, Math.round(this._CrossDamage * pMult));
+        if (typeof this._LupperDamage === "number") this._LupperDamage = Math.max(2, Math.round(this._LupperDamage * pMult));
+        if (typeof this._RUpperDamage === "number") this._RUpperDamage = Math.max(2, Math.round(this._RUpperDamage * pMult));
         if (p2CfgStats && typeof p2CfgStats.chin === "number") {
           this._Chin = Math.max(1, Math.min(12, Math.round(p2CfgStats.chin)));
         }
@@ -4035,7 +4244,7 @@
           this._Chin = Math.max(1, Math.min(14, (typeof this._Chin === "number" ? this._Chin : 5) + window.__EXTRA_MODE_FIGHT__.p2ChinDelta));
         }
         if (typeof this._Chin === "number" && typeof this._StunChance === "number") {
-          this._StunChance = Math.max(3, Math.round(4 + this._Chin * 1.2));
+          this._StunChance = Math.max(18, Math.round(20 + this._Chin * 2.2));
         }
         // Grand Prix Mode: fatigued P1 punches have slightly lower stun rate against fresh opponents
         if (window.__GRAND_PRIX_FIGHT__ && typeof window.__GRAND_PRIX_FIGHT__.powerScale === "number" && window.__GRAND_PRIX_FIGHT__.powerScale < 0.99) {
@@ -4082,7 +4291,25 @@
               return res;
             }
             if (!p2Blocking) {
-              var dealtDmg = Math.max(1, Math.round(hpBefore - Number(ga.getGameAttribute("P2HP") || 0)));
+              var nowHitP = Date.now();
+              var isUpperNow = !!(ga.getGameAttribute("UpperCutL") || ga.getGameAttribute("UppercutR"));
+              if (!Array.isArray(state.p1RecentPunches)) state.p1RecentPunches = [];
+              state.p1RecentPunches = state.p1RecentPunches.filter(function (ts) { return (nowHitP - ts) < 3200; });
+              state.p1RecentPunches.push(nowHitP);
+              if (isUpperNow) {
+                state.p1UpperSpam = ((nowHitP - (state.p1LastUpperMs || 0)) < 2600) ? ((state.p1UpperSpam || 0) + 1) : 1;
+                state.p1LastUpperMs = nowHitP;
+              } else {
+                state.p1UpperSpam = Math.max(0, (state.p1UpperSpam || 0) - 1);
+              }
+              var rawHpAfter = Number(ga.getGameAttribute("P2HP") || 0);
+              var dealtDmg = Math.max(1, Math.round(hpBefore - rawHpAfter));
+              // Uppercut spam diminishing returns: repeated naked uppercuts lose pop & get read by the AI!
+              if (isUpperNow && state.p1UpperSpam >= 3 && dealtDmg > 2) {
+                var refund = Math.ceil(dealtDmg * 0.45);
+                ga.gameAttributes.h.P2HP = Math.min(hpBefore - 1, rawHpAfter + refund);
+                dealtDmg = Math.max(1, dealtDmg - refund);
+              }
               registerP1CleanHit(Engine, this.actor, "punch", dealtDmg);
               if (emF && emF.sparring) {
                 if (Number(ga.getGameAttribute("P2HP") || 0) < 15) ga.gameAttributes.h.P2HP = 15;
@@ -4095,16 +4322,10 @@
                 return res;
               }
             }
-            // Career Mode clean strike bonus so sustained punching visibly chunks HP!
-            if (ga.getGameAttribute("Career") && !p2Blocking) {
-              var hpNow = Number(ga.getGameAttribute("P2HP") || 0) - 2;
-              ga.gameAttributes.h.P2HP = Math.max(0, hpNow);
-              if (hpNow <= 0) {
-                dropFighterP2(Script, Engine, this, "punch");
-                return res;
-              }
-            }
-            if ((ga.getGameAttribute("P2HP") || 0) <= 0 || (wasStun && !p2Blocking)) {
+            // Only instant-drop a stunned opponent if HP is below 48% (prevents cheap 12-second R1 knockouts!)
+            var p2MaxNow = Math.max(1, Number(ga.getGameAttribute("P2MaxHP") || this._Barend || 80));
+            var p2HpNow = Number(ga.getGameAttribute("P2HP") || 0);
+            if (p2HpNow <= 0 || (wasStun && !p2Blocking && wasPowerPunch && (p2HpNow / p2MaxNow) <= 0.48)) {
               dropFighterP2(Script, Engine, this, "punch");
             }
           }
@@ -4483,11 +4704,25 @@
           won = p2Out && !p1Out;
           draw = p1Out && p2Out;
         } else {
-          var s1 = Number(se11Beh._P1FinalScore || 0);
-          var s2 = Number(se11Beh._P2FinalScore || 0);
-          won = s1 > s2;
-          draw = s1 === s2;
+          // Ensure final round is scored by all 3 Judges before deciding!
+          var curRFinal = Math.max(1, Number(ga.getGameAttribute("Round") || 1));
+          if (state.lastScoredRound < curRFinal) {
+            scoreRoundWithThreeJudges(curRFinal, ga, getDisplayFighterName(true, Engine), getDisplayFighterName(false, Engine));
+          }
+          var v3 = summarizeThreeJudgeVerdict(state.judgeCards);
+          if (state.judgeCards && state.judgeCards.length > 0) {
+            won = v3.won;
+            draw = v3.draw;
+            se11Beh._P1FinalScore = v3.p1Total;
+            se11Beh._P2FinalScore = v3.p2Total;
+          } else {
+            var s1 = Number(se11Beh._P1FinalScore || 0);
+            var s2 = Number(se11Beh._P2FinalScore || 0);
+            won = s1 > s2;
+            draw = s1 === s2;
+          }
         }
+        var verdict3 = (!isKo && state.judgeCards && state.judgeCards.length) ? summarizeThreeJudgeVerdict(state.judgeCards) : null;
         var gpF = window.__GRAND_PRIX_FIGHT__;
         var emF = window.__EXTRA_MODE_FIGHT__;
         var p1AccumFinal = Math.max(
@@ -4506,6 +4741,8 @@
           p2Knockdowns: Number(ga.getGameAttribute("P2TotalKnockedDown") || 0),
           p1Score: Number(se11Beh._P1FinalScore || 0),
           p2Score: Number(se11Beh._P2FinalScore || 0),
+          judgeCards: (state.judgeCards || []).slice(),
+          judgeVerdict: verdict3,
           p1PunchAccum: p1AccumFinal,
           p1RemainingHp: Number(ga.getGameAttribute("P1HP") || 0)
         };
@@ -4527,12 +4764,13 @@
         var p1Id = p1Cid >= 100 ? p1Cid : Number(ga.getGameAttribute("Player1Character") || lastCfg.p1Char || 1);
         var p2Id = p2Cid >= 100 ? p2Cid : Number(ga.getGameAttribute("player2Character") || lastCfg.p2Char || 1);
         var venueKey = getActiveVenue(Engine, Script) || lastCfg.venue || "ufc";
-        var methodLabel = resObj.draw ? "MAJORITY DRAW"
+        var jv = resObj.judgeVerdict;
+        var methodLabel = resObj.draw ? (jv ? jv.type : "MAJORITY DRAW")
           : (resObj.method === "KO"
               ? (resObj.koKickKind === "high" ? ("HEAD KICK KO • R" + resObj.round)
                  : resObj.koKickKind === "low" ? ("LEG KICK TKO • R" + resObj.round)
                  : ("KNOCKOUT • ROUND " + resObj.round))
-              : ("DECISION (" + resObj.p1Score + "-" + resObj.p2Score + ")"));
+              : (jv ? (jv.type + " (" + jv.shortScores + ")") : ("DECISION (" + resObj.p1Score + "-" + resObj.p2Score + ")")));
         return {
           venue: venueKey,
           p1Char: p1Id,
@@ -4543,6 +4781,8 @@
           draw: !!resObj.draw,
           method: resObj.method || "DECISION",
           methodLabel: methodLabel,
+          judgeCards: resObj.judgeCards || [],
+          judgeVerdict: jv || null,
           koSnapshot: (resObj.method === "KO" && state.koSnapshotUrl) ? state.koSnapshotUrl : null,
           isBoxingMode: !!(window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.boxingMode),
           canRematch: !!(lastCfg && lastCfg.p1Char && !window.__GRAND_PRIX_FIGHT__ && !window.__EXTRA_MODE_FIGHT__ && !window.__STORY_FIGHT_ACTIVE__),
@@ -5014,6 +5254,108 @@
               }
               if (font80) g.setFont(font80);
             }
+          }
+
+          // 0-scorecard. Redesigned 16-Bit UFC Broadcast 3-Judge Scorecard UI (covers vanilla bright-red box completely!)
+          if (roundOverHud && !fightOver) {
+            var curRSc = Math.max(1, Number(ga.getGameAttribute("Round") || 1));
+            var p1ScName = getDisplayFighterName(true, Engine);
+            var p2ScName = getDisplayFighterName(false, Engine);
+            if (state.lastScoredRound < curRSc) {
+              scoreRoundWithThreeJudges(curRSc, ga, p1ScName, p2ScName);
+            }
+            var swSc = Script.getScreenWidth() || 600;
+            var scW = 256, scH = 148;
+            var scX = Math.round(swSc / 2 - scW / 2);
+            var scY = 68;
+            hudShakeX = 0;
+            hudShakeY = 0;
+            g.drawActor = false;
+            g.actor = null;
+            g.x = 0;
+            g.y = 0;
+            g.alpha = 1;
+            // Main dark UFC broadcast plate matching Health Bars, Clock & Guard Bars
+            drawPixelPillShell(g, scX, scY, scW, scH, 4, 0x0b101a, 0x000000, 0xfacc15);
+            // Header bar
+            g.strokeSize = 0;
+            g.fillColor = 0x162238;
+            g.fillRect(scX + 3, scY + 3, scW - 6, 17);
+            g.fillColor = 0xfacc15;
+            g.fillRect(scX + 3, scY + 20, scW - 6, 1);
+            var hdrBmp = getHudTextBitmap(BitmapData, "OFFICIAL 3-JUDGE SCORECARDS", 0xfacc15, 1, 0x000000);
+            if (hdrBmp) g.drawImage(hdrBmp, Math.round(scX + (scW - hdrBmp.width) / 2), scY + 7, 0);
+
+            // Fighter corner legend (Red = P1 vs Blue = P2)
+            var p1Short = p1ScName.slice(0, 10);
+            var p2Short = p2ScName.slice(0, 10);
+            var leg1 = getHudTextBitmap(BitmapData, p1Short, 0xff4b64, 1, 0x000000);
+            var legVs = getHudTextBitmap(BitmapData, "VS", 0x94a3b8, 1, 0x000000);
+            var leg2 = getHudTextBitmap(BitmapData, p2Short, 0x38bdf8, 1, 0x000000);
+            if (leg1) g.drawImage(leg1, scX + 10, scY + 25, 0);
+            if (legVs) g.drawImage(legVs, Math.round(scX + scW / 2 - legVs.width / 2), scY + 25, 0);
+            if (leg2) g.drawImage(leg2, scX + scW - leg2.width - 10, scY + 25, 0);
+
+            // Column headers: JUDGE | R1 | R2 | R3 | R4 | TOT
+            var colY = scY + 38;
+            g.fillColor = 0x111a2b;
+            g.fillRect(scX + 5, colY - 2, scW - 10, 13);
+            var cols = [
+              { lbl: "JUDGE", x: scX + 9,   col: 0x94a3b8 },
+              { lbl: "R1",    x: scX + 86,  col: 0x94a3b8 },
+              { lbl: "R2",    x: scX + 118, col: 0x94a3b8 },
+              { lbl: "R3",    x: scX + 150, col: 0x94a3b8 },
+              { lbl: "R4",    x: scX + 182, col: 0x94a3b8 },
+              { lbl: "TOT",   x: scX + 216, col: 0xfacc15 }
+            ];
+            for (var ciS = 0; ciS < cols.length; ciS++) {
+              var cbmp = getHudTextBitmap(BitmapData, cols[ciS].lbl, cols[ciS].col, 1, 0x000000);
+              if (cbmp) g.drawImage(cbmp, cols[ciS].x, colY, 0);
+            }
+
+            // Render all 3 Judges' live tallies
+            var cards = state.judgeCards || [];
+            var vLive = summarizeThreeJudgeVerdict(cards);
+            for (var ji = 0; ji < 3; ji++) {
+              var rowY = scY + 55 + ji * 26;
+              g.fillColor = (ji % 2 === 0) ? 0x0f1828 : 0x132036;
+              g.fillRect(scX + 5, rowY - 3, scW - 10, 22);
+              g.fillColor = 0x1e3252;
+              g.fillRect(scX + 5, rowY + 18, scW - 10, 1);
+
+              var jLbl = MMA_JUDGES[ji].short + " " + MMA_JUDGES[ji].lens;
+              var jBmp = getHudTextBitmap(BitmapData, jLbl, 0xe2e8f0, 1, 0x000000);
+              if (jBmp) g.drawImage(jBmp, scX + 8, rowY + 3, 0);
+
+              for (var rIdx = 0; rIdx < 4; rIdx++) {
+                var rCard = null;
+                for (var ck = 0; ck < cards.length; ck++) {
+                  if (cards[ck].round === rIdx + 1) { rCard = cards[ck]; break; }
+                }
+                var cellX = scX + 82 + rIdx * 32;
+                if (rCard && rCard.judges && rCard.judges[ji]) {
+                  var js = rCard.judges[ji];
+                  var cellCol = js.p1 > js.p2 ? 0xff6b81 : (js.p2 > js.p1 ? 0x38bdf8 : 0xfacc15);
+                  var sBmp = getHudTextBitmap(BitmapData, js.p1 + "-" + js.p2, cellCol, 1, 0x000000);
+                  if (sBmp) g.drawImage(sBmp, cellX, rowY + 3, 0);
+                } else {
+                  var dBmp = getHudTextBitmap(BitmapData, "--", 0x475569, 1, 0x000000);
+                  if (dBmp) g.drawImage(dBmp, cellX + 6, rowY + 3, 0);
+                }
+              }
+
+              var jt = vLive.judgeTotals[ji];
+              var tCol = jt.p1 > jt.p2 ? 0x4ade80 : (jt.p2 > jt.p1 ? 0xff4b64 : 0xfacc15);
+              var tBmp = getHudTextBitmap(BitmapData, jt.p1 + "-" + jt.p2, tCol, 1, 0x000000);
+              if (tBmp) g.drawImage(tBmp, scX + 212, rowY + 3, 0);
+            }
+
+            // Bottom live verdict strip
+            var leadTxt = vLive.draw ? "SCORECARDS DEAD EVEN!"
+              : ((vLive.won ? p1Short : p2Short) + " LEADS " + Math.max(vLive.p1Cards, vLive.p2Cards) + "-" + Math.min(vLive.p1Cards, vLive.p2Cards) + " ON JUDGES' CARDS");
+            var leadCol = vLive.draw ? 0xfacc15 : (vLive.won ? 0x4ade80 : 0xff6b81);
+            var lBmp = getHudTextBitmap(BitmapData, leadTxt.slice(0, 38), leadCol, 1, 0x000000);
+            if (lBmp) g.drawImage(lBmp, Math.round(scX + (scW - lBmp.width) / 2), scY + scH - 13, 0);
           }
 
           // 0a-flash. Dramatic KO / Knockdown impact flash + subtle KO slow-mo letterbox + 16-bit impact shockwaves!
