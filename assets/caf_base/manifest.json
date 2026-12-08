@@ -1,0 +1,169 @@
+{
+  "parts": {
+    "head": {
+      "w": 160,
+      "h": 142,
+      "layers": {
+        "skin": "head_skin.png",
+        "detail": "head_detail.png"
+      }
+    },
+    "torso": {
+      "w": 100,
+      "h": 150,
+      "layers": {
+        "skin": "torso_skin.png",
+        "detail": "torso_detail.png",
+        "shorts": "torso_shorts.png",
+        "trim": "torso_trim.png"
+      }
+    },
+    "torso_ko": {
+      "w": 100,
+      "h": 150,
+      "layers": {
+        "skin": "torso_ko_skin.png",
+        "detail": "torso_ko_detail.png",
+        "shorts": "torso_ko_shorts.png",
+        "trim": "torso_ko_trim.png"
+      }
+    },
+    "front_upper_arm": {
+      "w": 120,
+      "h": 61,
+      "layers": {
+        "skin": "front_upper_arm_skin.png",
+        "detail": "front_upper_arm_detail.png"
+      }
+    },
+    "front_forearm": {
+      "w": 79,
+      "h": 29,
+      "layers": {
+        "skin": "front_forearm_skin.png",
+        "detail": "front_forearm_detail.png",
+        "trim": "front_forearm_trim.png",
+        "glove": "front_forearm_glove.png"
+      }
+    },
+    "front_forearm_punch": {
+      "w": 79,
+      "h": 29,
+      "layers": {
+        "skin": "front_forearm_punch_skin.png",
+        "detail": "front_forearm_punch_detail.png",
+        "trim": "front_forearm_punch_trim.png",
+        "glove": "front_forearm_punch_glove.png"
+      }
+    },
+    "back_upper_arm": {
+      "w": 120,
+      "h": 66,
+      "layers": {
+        "skin": "back_upper_arm_skin.png",
+        "detail": "back_upper_arm_detail.png"
+      }
+    },
+    "back_forearm": {
+      "w": 79,
+      "h": 29,
+      "layers": {
+        "skin": "back_forearm_skin.png",
+        "detail": "back_forearm_detail.png",
+        "trim": "back_forearm_trim.png",
+        "glove": "back_forearm_glove.png"
+      }
+    },
+    "front_thigh": {
+      "w": 30,
+      "h": 45,
+      "layers": {
+        "skin": "front_thigh_skin.png",
+        "detail": "front_thigh_detail.png"
+      }
+    },
+    "front_shin": {
+      "w": 40,
+      "h": 61,
+      "layers": {
+        "skin": "front_shin_skin.png",
+        "detail": "front_shin_detail.png"
+      }
+    },
+    "back_thigh": {
+      "w": 30,
+      "h": 45,
+      "layers": {
+        "skin": "back_thigh_skin.png",
+        "detail": "back_thigh_detail.png"
+      }
+    },
+    "back_shin": {
+      "w": 40,
+      "h": 61,
+      "layers": {
+        "skin": "back_shin_skin.png",
+        "detail": "back_shin_detail.png"
+      }
+    }
+  },
+  "hairs": [
+    {
+      "id": "bald",
+      "label": "BALD",
+      "file": "hair_bald.png"
+    },
+    {
+      "id": "buzz",
+      "label": "BUZZ FADE",
+      "file": "hair_buzz.png"
+    },
+    {
+      "id": "mohawk",
+      "label": "MOHAWK",
+      "file": "hair_mohawk.png"
+    },
+    {
+      "id": "spiky",
+      "label": "SPIKY",
+      "file": "hair_spiky.png"
+    },
+    {
+      "id": "afro",
+      "label": "AFRO",
+      "file": "hair_afro.png"
+    },
+    {
+      "id": "slick",
+      "label": "SLICK BACK",
+      "file": "hair_slick.png"
+    },
+    {
+      "id": "headband",
+      "label": "HEADBAND",
+      "file": "hair_headband.png"
+    }
+  ],
+  "beards": [
+    {
+      "id": "none",
+      "label": "CLEAN",
+      "file": "beard_none.png"
+    },
+    {
+      "id": "goatee",
+      "label": "GOATEE",
+      "file": "beard_goatee.png"
+    },
+    {
+      "id": "stubble",
+      "label": "STUBBLE",
+      "file": "beard_stubble.png"
+    },
+    {
+      "id": "full",
+      "label": "FULL BEARD",
+      "file": "beard_full.png"
+    }
+  ]
+}

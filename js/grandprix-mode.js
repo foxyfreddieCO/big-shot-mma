@@ -766,7 +766,7 @@
     document.getElementById("gp-skip-spin-btn").onclick = function () {
       if (gp.wheelLocked) return;
       playUiClick();
-      finishWheelLock();
+      finishWheelLock(true);
     };
 
     document.getElementById("gp-fight-btn").onclick = function () {
@@ -791,15 +791,18 @@
 
     // Pointer sits at top (-PI/2). Slice i's center is at angle: wheelAngle + (i + 0.5) * sliceArc
     // We want (wheelTargetAngle + (targetIdx + 0.5) * sliceArc) === -PI/2 (mod 2*PI)
+    var TWO_PI = Math.PI * 2;
     var baseStop = -Math.PI / 2 - (gp.wheelTargetIdx + 0.5) * sliceArc;
-    // Slight natural off-center jitter inside the target slice (within +/- 24% of slice width) so it looks organic
+    // Slight natural off-center jitter inside the target slice (within +/- 22% of slice width) so it looks organic
     var jitter = (Math.random() - 0.5) * sliceArc * 0.44;
-    // Always spin clockwise 6 full revolutions + remainder so deceleration is ultra-smooth & suspenseful
+    // Always spin clockwise 6-7 full revolutions + exact angular delta from current wheelAngle so it NEVER teleports!
     var fullSpins = 6 + Math.floor(Math.random() * 2);
-    var normBase = ((baseStop + jitter) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    var desiredMod = ((baseStop + jitter) % TWO_PI + TWO_PI) % TWO_PI;
+    var startMod   = ((gp.wheelAngle) % TWO_PI + TWO_PI) % TWO_PI;
+    var delta      = ((desiredMod - startMod) % TWO_PI + TWO_PI) % TWO_PI;
 
     gp.wheelStartAngle = gp.wheelAngle;
-    gp.wheelTargetAngle = gp.wheelStartAngle + fullSpins * Math.PI * 2 + normBase;
+    gp.wheelTargetAngle = gp.wheelStartAngle + fullSpins * TWO_PI + delta;
     gp.wheelStartTime = performance.now();
     gp.wheelDuration = 4200;
     gp.wheelSpinning = true;
@@ -846,11 +849,16 @@
     return Math.floor(rel / sliceArc) % n;
   }
 
-  function finishWheelLock() {
+  function finishWheelLock(fromSkip) {
     stopWheelAnimation();
     var n = gp.wheelSlices.length;
     var sliceArc = (Math.PI * 2) / n;
-    gp.wheelAngle = -Math.PI / 2 - (gp.wheelTargetIdx + 0.5) * sliceArc;
+    // Keep exact natural stop angle when the spin finishes normally (zero jump/teleport!), only snap on Skip
+    if (fromSkip) {
+      gp.wheelAngle = -Math.PI / 2 - (gp.wheelTargetIdx + 0.5) * sliceArc;
+    } else {
+      gp.wheelAngle = gp.wheelTargetAngle;
+    }
     gp.wheelPointerKick = 0;
     gp.wheelLocked = true;
     gp.currentOpp = gp.wheelSlices[gp.wheelTargetIdx];
@@ -1141,7 +1149,11 @@
     gp.totalKdsTaken += Number(result.p1Knockdowns || 0);
 
     var modal = getModalEl();
-    if (modal) modal.style.display = "flex";
+    if (modal) {
+      modal.style.display = "flex";
+      void modal.offsetWidth;
+      modal.classList.add("modal-open");
+    }
     window.__GRAND_PRIX_OPEN__ = true;
 
     if (result.won) {
@@ -1336,6 +1348,11 @@
     if (!modal) return;
     window.__GRAND_PRIX_OPEN__ = true;
     modal.style.display = "flex";
+    void modal.offsetWidth;
+    modal.classList.add("modal-open");
+    if (typeof window.syncGrandPrixMainMenuButton === "function") {
+      window.syncGrandPrixMainMenuButton();
+    }
     if (gp.active) {
       renderWheelScreen();
     } else {
@@ -1365,9 +1382,17 @@
     window.abortGrandPrixRun();
     window.__GRAND_PRIX_OPEN__ = false;
     var modal = getModalEl();
-    if (modal) modal.style.display = "none";
+    if (modal) {
+      modal.classList.remove("modal-open");
+      setTimeout(function () {
+        if (!window.__GRAND_PRIX_OPEN__) modal.style.display = "none";
+      }, 160);
+    }
     if (typeof window.resetGrandPrixButton === "function") {
       window.resetGrandPrixButton();
+    }
+    if (typeof window.syncGrandPrixMainMenuButton === "function") {
+      window.syncGrandPrixMainMenuButton();
     }
     if (typeof window.focusGameCanvas === "function") {
       window.focusGameCanvas();

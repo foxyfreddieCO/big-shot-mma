@@ -17,10 +17,25 @@
 	<link rel="apple-touch-icon" href="./assets/icon-192.png?v=3">
 	<link rel="shortcut icon" type="image/png" href="./favicon.png?v=3">
 
+	<!-- Force preserveDrawingBuffer:true on game WebGL canvas so KO Finish Moment snapshots are NEVER black! -->
+	<script>
+		(function () {
+			try {
+				var origGetCtx = HTMLCanvasElement.prototype.getContext;
+				HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+					if (type === "webgl" || type === "experimental-webgl" || type === "webgl2") {
+						attrs = Object.assign({}, attrs || {}, { preserveDrawingBuffer: true });
+					}
+					return origGetCtx.call(this, type, attrs);
+				};
+			} catch (e) {}
+		})();
+	</script>
+
 	<!-- Direct file:// Offline Asset Bundle (only loaded when opened locally via file://; skipped on Vercel/web!) -->
 	<script>
 		if (window.location && window.location.protocol === "file:") {
-			document.write('<script type="text/javascript" src="./assets/offline-bundle.js?v=16"><\/script>');
+			document.write('<script type="text/javascript" src="./assets/offline-bundle.js?v=17"><\/script>');
 		}
 	</script>
 	<script type="text/javascript" src="./js/poki-sdk.js?v=18"></script>
@@ -28,11 +43,13 @@
 	<script type="text/javascript" src="./assets/custom_fighters.js?v=21"></script>
 	<script type="text/javascript" src="./assets/mod_overrides.js?v=21"></script>
 	<script type="text/javascript" src="./js/BoxingPoki_customPreloader.js?v=18"></script>
-	<script type="text/javascript" src="./js/career-mode.js?v=28"></script>
-	<script type="text/javascript" src="./js/grandprix-mode.js?v=3"></script>
-	<script type="text/javascript" src="./js/extra-modes.js?v=4"></script>
-	<script type="text/javascript" src="./js/tale-of-the-tape.js?v=18"></script>
-	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=41"></script>
+	<script type="text/javascript" src="./js/career-mode.js?v=32"></script>
+	<script type="text/javascript" src="./js/grandprix-mode.js?v=5"></script>
+	<script type="text/javascript" src="./js/extra-modes.js?v=6"></script>
+	<script type="text/javascript" src="./js/tale-of-the-tape.js?v=22"></script>
+	<script type="text/javascript" src="./assets/caf_base_bundle.js?v=2"></script>
+	<script type="text/javascript" src="./js/caf-engine.js?v=3"></script>
+	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=49"></script>
 
 	<script>
 		window.addEventListener("touchmove", function (event) { event.preventDefault(); }, { capture: false, passive: false });
@@ -1533,28 +1550,41 @@
 			display: none;
 			align-items: center;
 			justify-content: center;
-			background: rgba(0, 0, 0, 0.88);
+			background: rgba(0, 0, 0, 0.90);
+			overflow: hidden;
+		}
+		.em-screen {
+			width: 1024px !important;
+			height: 576px !important;
+			flex-shrink: 0;
+			transform-origin: center center;
+			padding: 14px 20px !important;
+			gap: 10px !important;
+		}
+		.em-screen .bsb-portrait-box {
+			max-height: 158px;
 		}
 		.em-hub-grid {
 			flex: 1;
 			min-height: 0;
 			display: grid;
 			grid-template-columns: repeat(2, 1fr);
-			gap: 10px;
-			align-content: start;
-			padding: 4px 2px;
-			overflow-y: auto;
+			grid-template-rows: 1.05fr repeat(4, 1fr);
+			gap: 8px 10px;
+			align-content: stretch;
+			padding: 2px;
+			overflow: hidden;
 		}
 		.em-mode-card {
 			display: flex;
 			flex-direction: column;
 			justify-content: space-between;
-			gap: 6px;
-			background: rgba(16, 44, 88, 0.92);
+			gap: 4px;
+			background: rgba(16, 44, 88, 0.94);
 			border: 3px solid #3c78c8;
-			box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 0 rgba(0, 0, 0, 0.72);
+			box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 4px 0 rgba(0, 0, 0, 0.78);
 			border-radius: 4px;
-			padding: 9px 11px;
+			padding: 8px 12px;
 			cursor: pointer;
 			text-align: left;
 			transition: transform 0.08s linear, background-color 0.08s linear;
@@ -1593,13 +1623,15 @@
 			border-top: 1px solid rgba(255, 255, 255, 0.16);
 		}
 		.em-rules-box {
+			width: 100%;
+			align-self: stretch;
 			display: flex;
 			flex-direction: column;
-			gap: 7px;
-			background: rgba(7, 17, 36, 0.80);
-			border: 2px solid #ffc92b;
-			border-radius: 3px;
-			padding: 10px 10px;
+			gap: 12px;
+			background: rgba(7, 17, 36, 0.86);
+			border: 3px solid #ffc92b;
+			border-radius: 4px;
+			padding: 14px 16px;
 			flex: 1;
 			justify-content: center;
 		}
@@ -1788,19 +1820,13 @@
 			top: 20px;
 			right: 26px;
 			z-index: 40;
-			background: rgba(12, 14, 20, 0.86);
-			color: #ffffff;
-			border: 2px solid rgba(255, 255, 255, 0.85);
-			border-radius: 4px;
-			padding: 7px 18px;
-			font-family: Impact, "Arial Black", sans-serif;
-			font-size: 16px;
-			letter-spacing: 2px;
-			cursor: pointer;
-			box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
-			transition: transform 0.08s ease, background-color 0.08s ease;
+			padding: 8px 18px 10px;
+			border-width: 3px;
+			box-shadow: inset 0 -4px 0 #8a0820, 0 4px 0 #000000;
 		}
-		.tot-skip-btn:hover { background: #c8102e; border-color: #eab308; transform: scale(1.05); }
+		.tot-skip-btn:active {
+			box-shadow: inset 0 -1px 0 #8a0820, 0 1px 0 #000000;
+		}
 
 		.tot-mini-flag {
 			display: inline-block;
@@ -3131,27 +3157,21 @@
 			align-items: center;
 		}
 		.tot-post-btn {
-			border-radius: 4px;
-			padding: 9px 22px;
-			font-family: Impact, "Arial Black", sans-serif;
-			font-size: 18px;
-			letter-spacing: 2px;
-			cursor: pointer;
-			box-shadow: 0 4px 14px rgba(0, 0, 0, 0.75);
-			transition: transform 0.08s ease, background-color 0.08s ease;
+			padding: 9px 20px 11px;
+			border-width: 3px;
 		}
-		.tot-post-btn.rematch {
-			background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
-			color: #ffffff;
-			border: 2px solid #93c5fd;
+		.tot-post-btn.blue-btn {
+			box-shadow: inset 0 -4px 0 #0f2b54, 0 4px 0 #000000;
 		}
-		.tot-post-btn.rematch:hover { transform: scale(1.06); background: #2563eb; border-color: #ffffff; }
-		.tot-post-btn.cont {
-			background: linear-gradient(180deg, #eab308 0%, #b45309 100%);
-			color: #111827;
-			border: 2px solid #fef08a;
+		.tot-post-btn.blue-btn:active {
+			box-shadow: inset 0 -1px 0 #0f2b54, 0 1px 0 #000000;
 		}
-		.tot-post-btn.cont:hover { transform: scale(1.06); background: #facc15; border-color: #ffffff; }
+		.tot-post-btn.gold-btn {
+			box-shadow: inset 0 -4px 0 #a87b08, 0 4px 0 #000000;
+		}
+		.tot-post-btn.gold-btn:active {
+			box-shadow: inset 0 -1px 0 #a87b08, 0 1px 0 #000000;
+		}
 
 		@keyframes totTowerDrop {
 			from { opacity: 0; transform: translateY(-34px); }
@@ -3192,6 +3212,673 @@
 		@keyframes totEmberRise {
 			0%   { transform: translateY(0) scale(1); opacity: 0.9; }
 			100% { transform: translateY(-360px) scale(0.4); opacity: 0; }
+		}
+		/* ==================== UNIFIED MENU & TRANSITION PARITY ==================== */
+		#mma-fight-menu,
+		#champ-venue-modal,
+		#story-career-modal,
+		#gp-tournament-modal,
+		#extra-modes-modal,
+		#caf-studio-modal {
+			opacity: 0;
+			pointer-events: none;
+			transition: opacity 0.16s ease-out;
+		}
+		#mma-fight-menu.modal-open,
+		#champ-venue-modal.modal-open,
+		#story-career-modal.modal-open,
+		#gp-tournament-modal.modal-open,
+		#extra-modes-modal.modal-open,
+		#caf-studio-modal.modal-open {
+			opacity: 1;
+			pointer-events: auto;
+		}
+
+		/* ==================== KO SNAPSHOT & HYPE BANNER ON BROADCAST STAGE ==================== */
+		.tot-hype-banner {
+			position: absolute;
+			top: 14px;
+			left: 50%;
+			transform: translateX(-50%);
+			z-index: 42;
+			padding: 6px 22px;
+			font-family: 'Barlow Condensed', 'Impact', sans-serif;
+			font-size: 16px;
+			font-weight: 900;
+			letter-spacing: 0.14em;
+			text-transform: uppercase;
+			border-radius: 3px;
+			box-shadow: 0 6px 22px rgba(0, 0, 0, 0.72);
+			white-space: nowrap;
+			animation: totBannerIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+		}
+		.tot-hype-banner.rival {
+			background: linear-gradient(90deg, #7f1d1d, #dc2626, #7f1d1d);
+			color: #fef08a;
+			border: 2px solid #facc15;
+		}
+		.tot-hype-banner.gold {
+			background: linear-gradient(90deg, #92400e, #f59e0b, #fef08a, #f59e0b, #92400e);
+			color: #0b0f19;
+			border: 2px solid #fffbeb;
+		}
+		@keyframes totBannerIn {
+			from { opacity: 0; transform: translate(-50%, -12px) scale(0.94); }
+			to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+		}
+
+		.tot-finish-btn-wrap {
+			display: flex;
+			justify-content: center;
+			padding: 10px 14px 6px;
+		}
+		.tot-finish-btn {
+			padding: 7px 18px 9px;
+			border-width: 3px;
+			box-shadow: inset 0 -4px 0 #a87b08, 0 4px 0 #000000;
+		}
+		.tot-finish-btn:active {
+			box-shadow: inset 0 -1px 0 #a87b08, 0 1px 0 #000000;
+		}
+		.tot-ko-modal {
+			position: absolute;
+			inset: 0;
+			z-index: 95;
+			display: none;
+			align-items: center;
+			justify-content: center;
+			background: rgba(2, 6, 14, 0.86);
+			animation: totSnapModalIn 0.18s ease-out both;
+		}
+		.tot-ko-modal.open {
+			display: flex;
+		}
+		.tot-ko-modal-card {
+			position: relative;
+			width: 760px;
+			max-width: 90%;
+			background: linear-gradient(180deg, #0d1526 0%, #060a14 100%);
+			border: 3px solid #facc15;
+			border-radius: 8px;
+			padding: 14px 16px 16px;
+			box-shadow: 0 24px 64px rgba(0, 0, 0, 0.92);
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 10px;
+		}
+		.tot-ko-modal-head {
+			width: 100%;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+		}
+		.tot-ko-modal-title {
+			font-family: 'Barlow Condensed', 'Impact', sans-serif;
+			font-size: 24px;
+			font-weight: 900;
+			letter-spacing: 0.14em;
+			color: #facc15;
+			text-transform: uppercase;
+		}
+		.tot-ko-modal-sub {
+			font-family: 'Barlow Condensed', sans-serif;
+			font-size: 16px;
+			font-weight: 800;
+			letter-spacing: 0.10em;
+			color: #e2e8f0;
+			text-transform: uppercase;
+		}
+		.tot-ko-modal-card img {
+			display: block;
+			width: 100%;
+			height: auto;
+			border-radius: 4px;
+			border: 2px solid rgba(255, 255, 255, 0.22);
+			image-rendering: pixelated;
+			background: #000;
+		}
+		.tot-ko-modal-close {
+			padding: 8px 22px 10px;
+			border-width: 3px;
+			box-shadow: inset 0 -4px 0 #8a0820, 0 4px 0 #000000;
+		}
+		.tot-ko-modal-close:active {
+			box-shadow: inset 0 -1px 0 #8a0820, 0 1px 0 #000000;
+		}
+		@keyframes totSnapModalIn {
+			from { opacity: 0; transform: scale(0.95); }
+			to   { opacity: 1; transform: scale(1); }
+		}
+
+		/* ==================== CAREER RIVALRIES & LIVING TOP-15 RANKINGS ==================== */
+		.career-rival-banner {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: 6px 12px;
+			background: linear-gradient(90deg, rgba(127, 29, 29, 0.92), rgba(220, 38, 38, 0.92), rgba(127, 29, 29, 0.92));
+			border: 2px solid #facc15;
+			border-radius: 6px;
+			flex-shrink: 0;
+		}
+		.career-rival-cta {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			padding: 4px 10px;
+			background: rgba(11, 22, 46, 0.78);
+			border: 1px solid rgba(148, 163, 184, 0.35);
+			border-radius: 6px;
+			flex-shrink: 0;
+		}
+		.career-v-pill.locked {
+			opacity: 0.48;
+			cursor: not-allowed;
+		}
+		.career-ranks-wrap {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			height: 100%;
+			min-height: 0;
+		}
+		.career-ranks-top {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			padding: 6px 10px;
+			background: rgba(10, 20, 44, 0.85);
+			border: 1px solid rgba(140, 194, 255, 0.35);
+			border-radius: 6px;
+			flex-shrink: 0;
+		}
+		.career-ranks-list {
+			flex: 1;
+			min-height: 0;
+			overflow-y: auto;
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 6px;
+			padding-right: 4px;
+		}
+		.rk-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 5px 8px;
+			background: rgba(12, 24, 52, 0.86);
+			border: 2px solid #264373;
+			border-radius: 5px;
+		}
+		.rk-row.rk-champ {
+			background: linear-gradient(90deg, rgba(84, 58, 12, 0.92), rgba(40, 30, 12, 0.92));
+			border-color: #facc15;
+		}
+		.rk-row.rk-you {
+			border-color: #4ade80;
+			box-shadow: inset 0 0 0 1px rgba(74, 222, 128, 0.35);
+		}
+		.rk-row.rk-rival {
+			border-color: #ff4b64;
+		}
+		.rk-pos {
+			width: 30px;
+			text-align: center;
+			flex-shrink: 0;
+		}
+		.rk-ava {
+			width: 30px;
+			height: 30px;
+			border: 1px solid rgba(255, 255, 255, 0.25);
+			border-radius: 3px;
+			flex-shrink: 0;
+		}
+		.rk-name-col {
+			flex: 1;
+			min-width: 0;
+		}
+		.rk-name-line {
+			display: flex;
+			align-items: center;
+			gap: 5px;
+			flex-wrap: wrap;
+		}
+		.rk-tag {
+			font-family: 'Barlow Condensed', sans-serif;
+			font-size: 10px;
+			font-weight: 900;
+			padding: 1px 5px;
+			border-radius: 3px;
+			letter-spacing: 0.06em;
+		}
+		.rk-tag.you   { background: #22c55e; color: #052e16; }
+		.rk-tag.next  { background: #facc15; color: #0b0f19; }
+		.rk-tag.rival { background: #dc2626; color: #ffffff; }
+		.rk-rec { flex-shrink: 0; }
+		.rk-mov {
+			width: 26px;
+			text-align: right;
+			font-family: 'Barlow Condensed', sans-serif;
+			font-size: 12px;
+			font-weight: 900;
+			flex-shrink: 0;
+		}
+		.rk-delta.up   { color: #4ade80; }
+		.rk-delta.dn   { color: #ff4b64; }
+		.rk-delta.flat { color: #64748b; }
+		.career-ranks-news {
+			flex-shrink: 0;
+			background: rgba(8, 16, 36, 0.90);
+			border: 1px solid rgba(250, 204, 21, 0.35);
+			border-radius: 6px;
+			padding: 6px 10px;
+		}
+		.rk-news-head { margin-bottom: 4px; }
+		.rk-news-grid {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 3px 10px;
+		}
+
+		/* ==================== IN-GAME CREATE-A-FIGHTER (CAF) STUDIO (100% NATIVE ARCADE) ==================== */
+		.caf-overlay {
+			position: fixed;
+			inset: 0;
+			z-index: 1250;
+			display: none;
+			align-items: center;
+			justify-content: center;
+			background: rgba(0, 0, 0, 0.90);
+		}
+		.caf-screen {
+			padding: 2.2% 2.8%;
+			gap: 1.8%;
+		}
+		.caf-slots-bar {
+			display: flex;
+			gap: 6px;
+			flex-wrap: wrap;
+			flex-shrink: 0;
+			align-items: center;
+		}
+		.caf-body {
+			flex: 1;
+			min-height: 0;
+			display: grid;
+			grid-template-columns: 34% 66%;
+			gap: 1.8%;
+		}
+		.caf-preview-col {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+			padding: 10px;
+			min-height: 0;
+		}
+		.caf-stage-box {
+			flex: 1;
+			width: 100%;
+			min-height: 0;
+			background:
+				repeating-conic-gradient(from 0deg at 50% 48%, rgba(255,255,255,0.06) 0deg 15deg, transparent 15deg 30deg),
+				radial-gradient(circle at 50% 48%, #1d4e9e 0%, #0b1b3a 75%);
+			border: 3px solid #1b4380;
+			box-shadow: inset 0 0 0 2px #071022;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			overflow: hidden;
+		}
+		#caf-preview-canvas {
+			max-width: 100%;
+			max-height: 100%;
+			width: auto;
+			height: 100%;
+			image-rendering: pixelated;
+		}
+		.caf-preview-meta {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			min-height: 18px;
+		}
+		.caf-name-in {
+			width: 100%;
+			text-align: center;
+		}
+		.caf-controls-col {
+			display: flex;
+			flex-direction: column;
+			justify-content: center;
+			padding: 10px 14px;
+			min-height: 0;
+			overflow-y: auto;
+		}
+		.caf-look-grid {
+			display: flex;
+			flex-direction: column;
+			gap: 9px;
+		}
+		.caf-row {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+		}
+		.caf-row-head {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+		.caf-swatches {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+		.caf-swatch {
+			width: 28px;
+			height: 24px;
+			border: 3px solid #091326;
+			box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+			cursor: pointer;
+			transition: transform 0.1s ease;
+		}
+		.caf-swatch:hover {
+			transform: scale(1.08);
+		}
+		.caf-swatch.active {
+			border-color: #ffea52;
+			box-shadow: 0 0 0 2px #000, 0 0 10px rgba(255, 234, 82, 0.75);
+			transform: scale(1.1);
+		}
+		.caf-picker-wrap {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			height: 24px;
+			padding: 0 7px;
+			background: #143061;
+			border: 2px solid #3c78d8;
+			cursor: pointer;
+		}
+		.caf-color-input {
+			width: 18px;
+			height: 18px;
+			border: none;
+			padding: 0;
+			background: transparent;
+			cursor: pointer;
+		}
+		.caf-dual-pickers {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 10px;
+			margin-top: 2px;
+		}
+		.caf-cycle-box {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			padding: 6px 8px;
+			background: rgba(6, 16, 36, 0.78);
+			border: 2px solid #244a84;
+		}
+		.caf-cycle-ctrl {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+		}
+		.caf-cycle-val {
+			flex: 1;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			min-height: 22px;
+		}
+		.caf-style-grid {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+		.caf-arch-grid {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 6px;
+		}
+		.caf-arch-opt {
+			padding: 6px 8px;
+			min-height: 44px;
+		}
+		.caf-stats-list {
+			display: flex;
+			flex-direction: column;
+			gap: 7px;
+		}
+		.caf-stat-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 5px 8px;
+			background: rgba(6, 16, 36, 0.78);
+			border: 2px solid #244a84;
+		}
+		.caf-stat-lbl {
+			width: 78px;
+			flex-shrink: 0;
+		}
+		.caf-stat-btn {
+			min-height: 26px !important;
+			min-width: 28px;
+			padding: 2px 6px !important;
+		}
+		.caf-pips {
+			flex: 1;
+		}
+		.caf-stat-val {
+			width: 68px;
+			text-align: right;
+			flex-shrink: 0;
+		}
+		.caf-footer {
+			justify-content: space-between;
+		}
+
+		/* ==================== CAREER PREVIEW POLISH: BELTS, FIGHT CARD PILLS, FACE-OFF, CAGEGRAM & JUMP MENU ==================== */
+		.career-belt-emblem {
+			display: inline-flex;
+			align-items: center;
+			gap: 3px;
+			padding: 2px 7px;
+			border-radius: 3px;
+			font-family: 'Barlow Condensed', 'Impact', sans-serif;
+			font-size: 11px;
+			font-weight: 900;
+			letter-spacing: 0.08em;
+			color: #0b0f19;
+			border: 1px solid #fff3b0;
+			box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+		}
+		.career-belt-emblem.yard { background: linear-gradient(180deg, #86efac, #16a34a); border-color: #dcfce7; }
+		.career-belt-emblem.gold { background: linear-gradient(180deg, #fde047, #ca8a04); }
+		.career-belt-emblem.twin { background: linear-gradient(180deg, #fef08a, #f59e0b, #b45309); box-shadow: 0 0 10px rgba(250, 204, 21, 0.7); }
+
+		.cf-badges-row {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 4px;
+			flex-wrap: wrap;
+			margin-top: 2px;
+		}
+		.cf-rank-pill,
+		.cf-rec-pill,
+		.cf-arch-pill {
+			font-family: 'Barlow Condensed', 'Impact', sans-serif;
+			font-size: 11px;
+			font-weight: 900;
+			letter-spacing: 0.06em;
+			padding: 1px 5px;
+			border-radius: 3px;
+			line-height: 1.15;
+		}
+		.cf-rank-pill { background: #facc15; color: #0b0f19; }
+		.cf-rank-pill.opp { background: #dc2626; color: #ffffff; }
+		.cf-rec-pill { background: rgba(15, 29, 58, 0.92); color: #e2e8f0; border: 1px solid #475569; }
+		.cf-arch-pill { background: rgba(7, 13, 28, 0.92); border: 1px solid #38bdf8; }
+
+		/* CageGram Mini Avatars & Verified Checkmarks */
+		.cg-author-wrap {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+		.cg-ava {
+			width: 26px;
+			height: 26px;
+			border: 2px solid #38bdf8;
+			border-radius: 3px;
+			flex-shrink: 0;
+		}
+		.cg-ava.rival { border-color: #ff4b64; }
+		.cg-ava-badge {
+			width: 26px;
+			height: 26px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			background: rgba(8, 16, 36, 0.95);
+			border: 2px solid #38bdf8;
+			border-radius: 3px;
+			font-family: 'Barlow Condensed', 'Impact', sans-serif;
+			font-size: 13px;
+			font-weight: 900;
+			flex-shrink: 0;
+		}
+		.cg-verified {
+			width: 15px;
+			height: 15px;
+			border-radius: 50%;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 10px;
+			font-weight: 900;
+			line-height: 1;
+			flex-shrink: 0;
+		}
+		.cg-verified.blue { background: #38bdf8; color: #061326; }
+		.cg-verified.gold { background: #facc15; color: #0b0f19; box-shadow: 0 0 6px rgba(250, 204, 21, 0.6); }
+
+		/* Real Nose-to-Nose Fighter Sprite Face-Off Stage */
+		.cs-faceoff-stage {
+			position: relative;
+			flex: 1;
+			display: flex;
+			align-items: flex-end;
+			justify-content: center;
+			padding: 0 4%;
+			min-height: 0;
+			overflow: hidden;
+		}
+		.cs-fo-sprite-wrap {
+			position: relative;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: flex-end;
+			height: 100%;
+			transition: transform 0.2s ease, filter 0.2s ease;
+		}
+		.cs-fo-sprite-wrap.left { margin-right: -34px; z-index: 3; }
+		.cs-fo-sprite-wrap.right { margin-left: -34px; z-index: 3; }
+		.cs-fo-sprite-wrap.speaking {
+			transform: scale(1.06);
+			filter: drop-shadow(0 0 18px rgba(250, 204, 21, 0.55)) drop-shadow(0 10px 14px rgba(0, 0, 0, 0.85));
+			z-index: 4;
+		}
+		.cs-fo-sprite-wrap.listening {
+			transform: scale(0.96);
+			filter: brightness(0.76) drop-shadow(0 10px 14px rgba(0, 0, 0, 0.85));
+		}
+		.cs-fo-sprite {
+			height: 94%;
+			width: auto;
+			max-height: 280px;
+			object-fit: contain;
+			image-rendering: pixelated;
+			display: block;
+		}
+		.cs-fo-nametag {
+			position: absolute;
+			bottom: 6px;
+			padding: 2px 10px;
+			border-radius: 3px;
+			border: 2px solid #000;
+			box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
+			white-space: nowrap;
+		}
+		.cs-fo-nametag.red { background: linear-gradient(180deg, #dc2626, #7f1d1d); }
+		.cs-fo-nametag.blue { background: linear-gradient(180deg, #2563eb, #1e3a8a); }
+		.cs-fo-center-badge {
+			position: absolute;
+			top: 8px;
+			left: 50%;
+			transform: translateX(-50%);
+			z-index: 6;
+		}
+		.cs-fo-pill {
+			padding: 3px 12px;
+			background: linear-gradient(180deg, #fde047, #d97706);
+			border: 2px solid #fffbeb;
+			border-radius: 3px;
+			box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+		}
+
+		/* Hidden Filming / Preview Jump Menu (Shift+P) */
+		.cpj-backdrop {
+			position: fixed;
+			inset: 0;
+			z-index: 1600;
+			background: rgba(2, 6, 14, 0.84);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.cpj-card {
+			width: min(640px, 92vw);
+			padding: 14px 16px;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+		.cpj-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+		}
+		.cpj-grid {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 8px;
+		}
+		.cpj-btn {
+			min-height: 34px !important;
+			padding: 5px 10px !important;
+		}
+		.cpj-foot {
+			display: flex;
+			justify-content: space-between;
+			gap: 8px;
+			padding-top: 6px;
+			border-top: 2px solid rgba(140, 194, 255, 0.25);
 		}
 	</style>
 </head>
@@ -3273,9 +3960,14 @@
 							<span class="px-txt" data-font="80" data-scale="0.60" data-text="2 PLAYER"></span>
 						</button>
 					</div>
-					<button id="close-menu-btn" class="bsb-btn blue-btn" type="button">
-						<span class="px-txt" data-font="80" data-scale="0.72" data-text="BACK"></span>
-					</button>
+					<div style="display:flex;gap:8px;align-items:center;">
+						<button id="open-caf-menu-btn" class="bsb-btn gold-btn" type="button">
+							<span class="px-txt" data-font="80" data-scale="0.56" data-text="+ CAF"></span>
+						</button>
+						<button id="close-menu-btn" class="bsb-btn blue-btn" type="button">
+							<span class="px-txt" data-font="80" data-scale="0.72" data-text="BACK"></span>
+						</button>
+					</div>
 				</div>
 
 				<!-- Main 3-Column Selection -->
@@ -3634,7 +4326,15 @@
 			3: 3, 4: 4, 5: 5, 6: 6, 9: 7, 11: 2, 13: 8, 14: 9, 15: 10, 16: 11,
 			17: 12, 18: 13, 19: 1, 20: 15, 23: 14, 24: 17, 27: 18, 28: 20, 29: 19, 30: 21
 		};
-		(function mergeCustomFighters() {
+		var BASE_P1_ROSTER = P1_ROSTER.map(function (f) { return Object.assign({}, f); });
+		var BASE_P2_ROSTER = P2_ROSTER.map(function (f) { return Object.assign({}, f); });
+
+		function mergeCustomFighters() {
+			P1_ROSTER.length = 0;
+			BASE_P1_ROSTER.forEach(function (f) { P1_ROSTER.push(Object.assign({}, f)); });
+			P2_ROSTER.length = 0;
+			BASE_P2_ROSTER.forEach(function (f) { P2_ROSTER.push(Object.assign({}, f)); });
+
 			var cf = window.__CUSTOM_FIGHTERS__;
 			if (!cf) return;
 			var ov = cf.overrides || {};
@@ -3656,16 +4356,23 @@
 			if (Array.isArray(cf.custom)) {
 				cf.custom.forEach(function (c) {
 					if (!c || !c.id) return;
-					var relPortrait = (c.assets && c.assets.portrait) ? ("./" + c.assets.portrait.replace(/^\.?\//, "")) : "";
-					var offlineUri = (window.__OFFLINE_DATA_URIS__ && relPortrait && window.__OFFLINE_DATA_URIS__[relPortrait]) ? window.__OFFLINE_DATA_URIS__[relPortrait] : null;
-					var pSrc = offlineUri || (relPortrait ? (relPortrait + "?v=" + Date.now()) : "./assets/portraits/p1_1.png");
-					var entry = { id: Number(c.id), name: String(c.name || ("CUSTOM " + c.id)).toUpperCase(), portraitUrl: pSrc, isCustom: true };
+					var rawP = (c.assets && c.assets.portrait) ? String(c.assets.portrait) : "";
+					var pSrc = "./assets/portraits/p1_1.png";
+					if (rawP.indexOf("data:") === 0) {
+						pSrc = rawP;
+					} else if (rawP) {
+						var relPortrait = "./" + rawP.replace(/^\.?\//, "");
+						var offlineUri = (window.__OFFLINE_DATA_URIS__ && window.__OFFLINE_DATA_URIS__[relPortrait]) ? window.__OFFLINE_DATA_URIS__[relPortrait] : null;
+						pSrc = offlineUri || (relPortrait + "?v=" + Date.now());
+					}
+					var entry = { id: Number(c.id), name: String(c.name || ("CUSTOM " + c.id)).toUpperCase(), portraitUrl: pSrc, isCustom: true, isCAF: !!c.isCAF };
 					var side = c.side || "both";
 					if (side === "p1" || side === "both") P1_ROSTER.push(entry);
 					if (side === "p2" || side === "both") P2_ROSTER.push(entry);
 				});
 			}
-		})();
+		}
+		mergeCustomFighters();
 
 		function getFighterPortraitSrc(f, prefix) {
 			if (f && f.portraitUrl) return f.portraitUrl;
@@ -3920,25 +4627,50 @@
 		champBtn.onclick = function () {
 			window.__CHAMP_VENUE_OPEN__ = true;
 			champModal.style.display = "flex";
+			void champModal.offsetWidth;
+			champModal.classList.add("modal-open");
 			buildChampVenueCards();
 			updateChampVenueUI();
 		};
 
 		document.getElementById("close-champ-venue-btn").onclick = function () {
 			window.__CHAMP_VENUE_OPEN__ = false;
-			champModal.style.display = "none";
+			champModal.classList.remove("modal-open");
+			setTimeout(function () {
+				if (!window.__CHAMP_VENUE_OPEN__) champModal.style.display = "none";
+			}, 160);
 		};
 
 		// ==================== FIGHT NOW MODAL CONTROLS ====================
 		var menuElem = document.getElementById("mma-fight-menu");
 		var closeBtn = document.getElementById("close-menu-btn");
 		var enterBtn = document.getElementById("enter-cage-btn");
+		var openCafBtn = document.getElementById("open-caf-menu-btn");
 
 		window.__FIGHT_NOW_OPEN__ = false;
+
+		window.refreshFightNowRosters = function () {
+			mergeCustomFighters();
+			if (p1Idx >= P1_ROSTER.length) p1Idx = Math.max(0, P1_ROSTER.length - 1);
+			if (p2Idx >= P2_ROSTER.length) p2Idx = Math.max(0, P2_ROSTER.length - 1);
+			if (typeof buildStrip === "function") {
+				buildStrip("p1-strip", P1_ROSTER, "p1", function (i) { p1Idx = i; updateP1Card(); });
+				buildStrip("p2-strip", P2_ROSTER, "p2", function (i) { p2Idx = i; updateP2Card(); });
+			}
+			if (window.__FIGHT_NOW_OPEN__) {
+				updateP1Card();
+				updateP2Card();
+			}
+		};
 
 		window.openFightNowMenu = function () {
 			window.__FIGHT_NOW_OPEN__ = true;
 			menuElem.style.display = "flex";
+			void menuElem.offsetWidth;
+			menuElem.classList.add("modal-open");
+			if (typeof window.syncGrandPrixMainMenuButton === "function") {
+				window.syncGrandPrixMainMenuButton();
+			}
 			renderAllStaticPixelText();
 			updateP1Card();
 			updateP2Card();
@@ -3960,12 +4692,32 @@
 
 		window.closeFightNowMenu = function () {
 			window.__FIGHT_NOW_OPEN__ = false;
-			menuElem.style.display = "none";
+			menuElem.classList.remove("modal-open");
+			setTimeout(function () {
+				if (!window.__FIGHT_NOW_OPEN__) menuElem.style.display = "none";
+			}, 160);
 			if (typeof window.resetFightNowButton === "function") {
 				window.resetFightNowButton();
 			}
+			if (typeof window.syncGrandPrixMainMenuButton === "function") {
+				window.syncGrandPrixMainMenuButton();
+			}
 			focusGameCanvas();
 		};
+
+		if (openCafBtn) {
+			openCafBtn.onclick = function () {
+				if (window.CAFEngine && typeof window.CAFEngine.openStudio === "function") {
+					window.CAFEngine.openStudio({
+						onSave: function (savedCaf) {
+							window.refreshFightNowRosters();
+							var idx = P1_ROSTER.findIndex(function (x) { return Number(x.id) === Number(savedCaf.id); });
+							if (idx >= 0) { p1Idx = idx; updateP1Card(); }
+						}
+					});
+				}
+			};
+		}
 
 		closeBtn.onclick = function () {
 			window.closeFightNowMenu();
@@ -3990,6 +4742,13 @@
 		// Keyboard navigation while Fight Now, Story Career, or Champ Venue modal is open
 		window.addEventListener("keydown", function (e) {
 			var code = e.keyCode || e.which;
+			if (window.__CAF_STUDIO_OPEN__) {
+				if (document.activeElement && document.activeElement.tagName === "INPUT") {
+					e.stopImmediatePropagation();
+					return;
+				}
+				return;
+			}
 			if (window.__STORY_CAREER_OPEN__) {
 				if (document.activeElement && document.activeElement.tagName === "INPUT") {
 					e.stopImmediatePropagation();
@@ -4096,7 +4855,7 @@
 			btn.addEventListener("click", function (e) {
 				e.preventDefault();
 				e.stopPropagation();
-				if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__) return;
+				if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ || window.__CAF_STUDIO_OPEN__ || window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__) return;
 				btn.classList.add("gp-pressed");
 				img.src = dnSrc;
 				try {
@@ -4118,7 +4877,7 @@
 
 		// Mobile tap to advance Tutorial or Post-Fight "PRESS SPACE TO CONTINUE" (ActorType 42)
 		window.addEventListener("touchend", function (e) {
-			if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ || window.__TALE_OF_TAPE_OPEN__) return;
+			if (window.__FIGHT_NOW_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ || window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || window.__CAF_STUDIO_OPEN__) return;
 			var HX = window.__SB_HX__;
 			var Script = HX ? HX["com.stencyl.behavior.Script"] : null;
 			if (!Script) return;

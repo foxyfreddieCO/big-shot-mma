@@ -143,24 +143,47 @@
   }
   function pad2(n) { return n < 10 ? "0" + n : String(n); }
 
-  function pxSpan(text, fontId, scale, color) {
+  function pxSpan(text, fontId, scale, color, maxWidth, align) {
     var colAttr = color ? (' data-color="' + color + '"') : "";
+    var maxAttr = maxWidth ? (' data-maxw="' + maxWidth + '"') : "";
+    var alignAttr = align ? (' data-align="' + align + '"') : "";
     var safe = String(text || "").replace(/"/g, "&quot;");
-    return '<span class="px-txt" data-font="' + (fontId || "80") + '" data-scale="' + (scale || 0.62) + '" data-text="' + safe + '"' + colAttr + '></span>';
+    return '<span class="px-txt" data-font="' + (fontId || "80") + '" data-scale="' + (scale || 0.62) + '" data-text="' + safe + '"' + colAttr + maxAttr + alignAttr + '></span>';
   }
+
+  function scaleExtraModesStage(root) {
+    var modal = root || getModalEl();
+    if (!modal) return;
+    var scr = modal.querySelector(".em-screen");
+    if (!scr) return;
+    var vw = window.innerWidth || 1024;
+    var vh = window.innerHeight || 576;
+    var s = Math.min(vw / 1024, vh / 576);
+    scr.style.transform = "scale(" + s.toFixed(4) + ")";
+  }
+  window.addEventListener("resize", function () {
+    if (window.__MODES_HUB_OPEN__) scaleExtraModesStage();
+  });
 
   function hydrateFonts(root) {
     if (!root || typeof window.renderBitmapText !== "function") return;
     root.querySelectorAll(".px-txt[data-text]").forEach(function (el) {
       var col = el.getAttribute("data-color");
+      var mw = parseFloat(el.getAttribute("data-maxw") || "0");
+      var al = el.getAttribute("data-align") || "left";
+      var opts = {};
+      if (col) opts.color = col;
+      if (mw > 0) opts.maxWidth = mw;
+      if (al) opts.align = al;
       window.renderBitmapText(
         el,
         el.getAttribute("data-text") || "",
         el.getAttribute("data-font") || "80",
         parseFloat(el.getAttribute("data-scale") || "0.62"),
-        col ? { color: col } : null
+        opts
       );
     });
+    scaleExtraModesStage(root);
   }
 
   function getBaseFighterHp(fighter) {
@@ -304,30 +327,30 @@
       '<div class="bsb-screen em-screen">' +
         '<div class="bsb-header">' +
           '<div class="bsb-title-wrap">' +
-            pxSpan("EXTRA GAME MODES", "140", 0.28, "#ffc92b") +
+            pxSpan("EXTRA GAME MODES", "140", 0.34, "#ffc92b") +
           '</div>' +
-          '<div style="display:flex;gap:8px;align-items:center;">' +
+          '<div style="display:flex;gap:10px;align-items:center;">' +
             '<button id="em-hub-trophies" class="bsb-btn gold-btn" type="button">' +
-              pxSpan("TROPHIES", "80", 0.60) +
+              pxSpan("TROPHIES", "80", 0.66) +
             '</button>' +
             '<button id="em-hub-back" class="bsb-btn blue-btn" type="button">' +
-              pxSpan("BACK", "80", 0.70) +
+              pxSpan("BACK", "80", 0.72) +
             '</button>' +
           '</div>' +
         '</div>' +
 
         '<div class="em-hub-grid">' +
-          modes.map(function (m) {
+          modes.map(function (m, idx) {
             return (
               '<button type="button" class="em-mode-card" data-mode="' + m.id + '" style="border-color:' + m.accent + ';">' +
                 '<div class="em-card-head">' +
-                  pxSpan(m.name, "80", 0.56, m.accent) +
-                  '<span class="em-card-badge" style="border-color:' + m.accent + ';">' + pxSpan(m.badge, "80", 0.36, "#ffffff") + '</span>' +
+                  pxSpan(m.name, "80", idx === 0 ? 0.74 : 0.66, m.accent) +
+                  '<span class="em-card-badge" style="border-color:' + m.accent + ';">' + pxSpan(m.badge, "80", 0.44, "#ffffff") + '</span>' +
                 '</div>' +
-                '<div class="em-card-desc">' + pxSpan(m.desc, "80", 0.38, "#dbeafe") + '</div>' +
+                '<div class="em-card-desc">' + pxSpan(m.desc, "80", 0.46, "#e6f1ff", idx === 0 ? 920 : 445) + '</div>' +
                 '<div class="em-card-foot">' +
-                  '<span class="em-card-stat">' + pxSpan(m.stat, "80", 0.42, m.accent) + '</span>' +
-                  '<span class="em-card-play">' + pxSpan("PLAY >", "80", 0.46, "#ffffff") + '</span>' +
+                  '<span class="em-card-stat">' + pxSpan(m.stat, "80", 0.48, m.accent) + '</span>' +
+                  '<span class="em-card-play">' + pxSpan("PLAY >", "80", 0.54, "#ffffff") + '</span>' +
                 '</div>' +
               '</button>'
             );
@@ -335,7 +358,7 @@
         '</div>' +
 
         '<div class="bsb-footer">' +
-          pxSpan("ALL MODES SUPPORT CUSTOM FIGHTERS & TRACK YOUR BEST RECORDS!", "80", 0.48, "#93c5fd") +
+          pxSpan("ALL MODES SUPPORT CUSTOM FIGHTERS & TRACK YOUR BEST RECORDS!", "80", 0.54, "#93c5fd") +
         '</div>' +
       '</div>';
 
@@ -526,7 +549,7 @@
         '</div>' +
         '<div class="em-rules-box" style="border-color:' + meta.accent + ';">' +
           meta.rules.map(function (r) {
-            return '<div class="em-rule-line">' + pxSpan("• " + r, "80", 0.42, "#ffffff") + '</div>';
+            return '<div class="em-rule-line">' + pxSpan("* " + r, "80", 0.50, "#ffffff", 415) + '</div>';
           }).join("") +
         '</div>';
     }
@@ -556,7 +579,7 @@
             '<div class="bsb-nameplate"><span id="em-p1-name">' + pxSpan(f.name, "80", f.name.length > 14 ? 0.64 : 0.78) + '</span></div>' +
             (typeof window.getFighterArchetype === "function" ? (function () {
               var a = window.getFighterArchetype(true, f.id);
-              return '<div id="em-p1-arch" style="text-align:center;margin-top:2px;">' + pxSpan("STYLE: " + a.name + " (" + a.perk + ")", "80", 0.36, a.color) + '</div>';
+              return '<div id="em-p1-arch" style="text-align:center;margin-top:2px;">' + pxSpan("STYLE: " + a.name + " (" + a.perk + ")", "80", 0.44, a.color, 420, "center") + '</div>';
             })() : '') +
             '<div id="em-p1-strip" class="bsb-strip"></div>' +
           '</div>' +
@@ -814,7 +837,11 @@
     st.lastResult = result;
 
     var modal = getModalEl();
-    if (modal) modal.style.display = "flex";
+    if (modal) {
+      modal.style.display = "flex";
+      void modal.offsetWidth;
+      modal.classList.add("modal-open");
+    }
     window.__MODES_HUB_OPEN__ = true;
 
     if (result.won) {
@@ -1167,6 +1194,11 @@
     if (!modal) return;
     window.__MODES_HUB_OPEN__ = true;
     modal.style.display = "flex";
+    void modal.offsetWidth;
+    modal.classList.add("modal-open");
+    if (typeof window.syncGrandPrixMainMenuButton === "function") {
+      window.syncGrandPrixMainMenuButton();
+    }
     renderModesHub();
   };
 
@@ -1186,9 +1218,17 @@
     window.abortExtraModeRun();
     window.__MODES_HUB_OPEN__ = false;
     var modal = getModalEl();
-    if (modal) modal.style.display = "none";
+    if (modal) {
+      modal.classList.remove("modal-open");
+      setTimeout(function () {
+        if (!window.__MODES_HUB_OPEN__) modal.style.display = "none";
+      }, 160);
+    }
     if (typeof window.resetGrandPrixButton === "function") {
       window.resetGrandPrixButton();
+    }
+    if (typeof window.syncGrandPrixMainMenuButton === "function") {
+      window.syncGrandPrixMainMenuButton();
     }
     if (typeof window.focusGameCanvas === "function") {
       window.focusGameCanvas();

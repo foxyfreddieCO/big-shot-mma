@@ -68,7 +68,10 @@
     { id: "max_four_stats", cat: "combat", name: "ELITE ATHLETE",     desc: "TRAIN 4 DIFFERENT STATS TO LV 10" },
     { id: "max_all_stats",  cat: "combat", name: "PERFECT FIGHTER",   desc: "MAX ALL 8 TRAINING STATS TO LV 10" },
     { id: "defenses_3",     cat: "combat", name: "REIGNING KING",     desc: "RECORD 3 POST-GAME TITLE DEFENSES" },
-    { id: "defenses_10",    cat: "combat", name: "ETERNAL CHAMPION",  desc: "RECORD 10 POST-GAME TITLE DEFENSES" }
+    { id: "defenses_10",    cat: "combat", name: "ETERNAL CHAMPION",  desc: "RECORD 10 POST-GAME TITLE DEFENSES" },
+    { id: "grudge_settled", cat: "story",  name: "BLOOD FEUD",        desc: "WIN A GRUDGE MATCH AGAINST A CAREER RIVAL" },
+    { id: "double_champ",   cat: "story",  name: "DOUBLE CHAMP",      desc: "HOLD TWO CHAMPIONSHIP BELTS AT ONCE" },
+    { id: "caf_champ",      cat: "combat", name: "SELF-MADE LEGEND",  desc: "WIN A CAREER FIGHT WITH A CREATED FIGHTER" }
   ];
 
   var BACKGROUNDS = [
@@ -607,6 +610,10 @@
       socialPosts: [],
       socialPostUsedFor: -1,
       socialBuffs: { purseBonusPct: 0, powerBonus: 0, kickBonus: 0, hpBonus: 0, chinBonus: 0, koBounty: 0, r1MysticBonus: false },
+      rivals: {},
+      rankings: [],
+      recentDivBouts: [],
+      doubleChamp: false,
       pendingChoice: null,
       pendingTwist: null,
       twistRolledFor: -1,
@@ -632,11 +639,164 @@
     if (!s.socialBuffs || typeof s.socialBuffs !== "object") {
       s.socialBuffs = { purseBonusPct: 0, powerBonus: 0, kickBonus: 0, hpBonus: 0, chinBonus: 0, koBounty: 0, r1MysticBonus: false };
     }
+    if (!s.rivals || typeof s.rivals !== "object") s.rivals = {};
+    if (!Array.isArray(s.rankings)) s.rankings = [];
+    if (!Array.isArray(s.recentDivBouts)) s.recentDivBouts = [];
+    if (typeof s.doubleChamp !== "boolean") s.doubleChamp = false;
     if (!s.sandboxOppId) s.sandboxOppId = resolveOpponentForSave(17, s);
     if (!s.sandboxMode) s.sandboxMode = "defense";
     if (s.twistRolledFor === undefined) s.twistRolledFor = -1;
-    s.version = 2;
+    s.version = 3;
     return s;
+  }
+
+  // ==================== RIVALRIES & LIVING TOP-15 RANKINGS ENGINE ====================
+  function getRivalry(save, oppId) {
+    if (!save || !save.rivals) return null;
+    var r = save.rivals[String(oppId)];
+    return (r && r.heat >= 2) ? r : null;
+  }
+
+  function escalateRivalry(save, oppId, delta, reason) {
+    if (!save) return null;
+    if (!save.rivals || typeof save.rivals !== "object") save.rivals = {};
+    var k = String(oppId);
+    var cur = save.rivals[k] || { heat: 0, wins: 0, losses: 0, reason: reason || "BAD BLOOD" };
+    cur.heat = Math.min(3, Math.max(0, (cur.heat || 0) + (delta || 1)));
+    if (reason) cur.reason = reason;
+    save.rivals[k] = cur;
+    return cur;
+  }
+
+  function ensureLivingRankings(save) {
+    if (!save) return [];
+    if (!Array.isArray(save.rankings) || save.rankings.length < 16) {
+      var elig = getEligibleOpponents(save);
+      // Put Gerard Steele (17) / top legends near the top initially
+      var priority = [17, 30, 27, 24, 18, 28, 29, 21, 22, 16, 20, 15, 14, 12, 10, 8, 6, 4, 2, 1];
+      var picked = [];
+      priority.forEach(function (pid) {
+        if (picked.length < 16 && elig.some(function (o) { return o.id === pid; }) && picked.indexOf(pid) === -1) {
+          picked.push(pid);
+        }
+      });
+      elig.forEach(function (o) {
+        if (picked.length < 16 && picked.indexOf(o.id) === -1) picked.push(o.id);
+      });
+      save.rankings = picked.slice(0, 16).map(function (id, idx) {
+        var baseW = Math.max(6, 22 - idx);
+        var baseL = Math.min(8, Math.floor(idx / 2) + (idx === 0 ? 1 : 2));
+        return {
+          id: id,
+          isPlayer: false,
+          name: getOpponentName(id),
+          wins: baseW,
+          losses: baseL,
+          kos: Math.max(2, Math.round(baseW * 0.58)),
+          streak: idx < 4 ? (4 - idx) : (idx % 2),
+          delta: 0
+        };
+      });
+    }
+    // Sync player into Top-15 once they reach Act III (boutIndex >= 6) or become World Champ!
+    var isChamp = !!(save.boutIndex >= 13 || (save.trophies && save.trophies.indexOf("world_champ") !== -1));
+    var playerRow = save.rankings.find(function (r) { return r.isPlayer; });
+    if (isChamp || save.boutIndex >= 6) {
+      var targetIdx = isChamp ? 0
+        : save.boutIndex >= 12 ? 1
+        : save.boutIndex >= 11 ? 2
+        : save.boutIndex >= 10 ? 4
+        : save.boutIndex >= 9  ? 6
+        : save.boutIndex >= 8  ? 9
+        : save.boutIndex >= 7  ? 11 : 14;
+      if (!playerRow) {
+        playerRow = { id: save.fighterId, isPlayer: true, name: save.fighterName, wins: save.wins || 0, losses: save.losses || 0, kos: save.kos || 0, streak: save.streak || 0, delta: 1 };
+        save.rankings.splice(targetIdx, 0, playerRow);
+        if (save.rankings.length > 16) save.rankings.pop();
+      } else {
+        var curIdx = save.rankings.indexOf(playerRow);
+        playerRow.id = save.fighterId;
+        playerRow.name = save.fighterName;
+        playerRow.wins = save.wins || 0;
+        playerRow.losses = save.losses || 0;
+        playerRow.kos = save.kos || 0;
+        playerRow.streak = save.streak || 0;
+        if (curIdx !== targetIdx && curIdx !== -1) {
+          playerRow.delta = curIdx - targetIdx;
+          save.rankings.splice(curIdx, 1);
+          save.rankings.splice(Math.min(targetIdx, save.rankings.length), 0, playerRow);
+        }
+      }
+    }
+    // Keep names live with any Mod Studio edits
+    save.rankings.forEach(function (r) {
+      if (!r.isPlayer) r.name = getOpponentName(r.id);
+    });
+    return save.rankings;
+  }
+
+  function simulateDivisionalWeek(save, foughtOppId, playerWon) {
+    var board = ensureLivingRankings(save);
+    if (!Array.isArray(save.recentDivBouts)) save.recentDivBouts = [];
+    // Reset previous deltas
+    board.forEach(function (r) { r.delta = 0; });
+
+    // Update opponent's record on the rankings board if ranked
+    var oppEntry = board.find(function (r) { return !r.isPlayer && Number(r.id) === Number(foughtOppId); });
+    if (oppEntry) {
+      if (playerWon) { oppEntry.losses++; oppEntry.streak = 0; }
+      else { oppEntry.wins++; oppEntry.streak = (oppEntry.streak || 0) + 1; }
+    }
+
+    // Simulate 4 organic AI vs AI ranked bouts among contenders not fighting the player
+    var used = {};
+    used[String(foughtOppId)] = true;
+    var headlines = [];
+    var pairsTried = 0;
+    for (var s = 0; s < 4 && pairsTried < 24; pairsTried++) {
+      var idxA = 1 + Math.floor(Math.random() * (board.length - 2));
+      var idxB = idxA + 1;
+      var a = board[idxA], b = board[idxB];
+      if (!a || !b || a.isPlayer || b.isPlayer || used[String(a.id)] || used[String(b.id)]) continue;
+      used[String(a.id)] = true;
+      used[String(b.id)] = true;
+      s++;
+      var upset = Math.random() < 0.44;
+      var winner = upset ? b : a;
+      var loser  = upset ? a : b;
+      var isKo   = Math.random() < 0.56;
+      var rd     = 1 + Math.floor(Math.random() * 3);
+      winner.wins++;
+      if (isKo) winner.kos++;
+      winner.streak = (winner.streak || 0) + 1;
+      loser.losses++;
+      loser.streak = 0;
+      if (upset) {
+        board[idxA] = b;
+        board[idxB] = a;
+        b.delta = +1;
+        a.delta = -1;
+      }
+      var mStr = isKo ? ("KO R" + rd) : "DEC";
+      headlines.push("#" + (upset ? idxA : idxA) + " " + winner.name + " DEF. " + loser.name + " (" + mStr + ")");
+    }
+    if (headlines.length) {
+      save.recentDivBouts = headlines.concat(save.recentDivBouts).slice(0, 6);
+    }
+    ensureLivingRankings(save);
+  }
+
+  function getOpponentRankInfo(save, oppId) {
+    var board = ensureLivingRankings(save);
+    for (var i = 0; i < board.length; i++) {
+      if (!board[i].isPlayer && Number(board[i].id) === Number(oppId)) {
+        return {
+          rank: i === 0 ? "C" : String(i),
+          record: board[i].wins + "-" + board[i].losses
+        };
+      }
+    }
+    return null;
   }
 
   function loadSave() {
@@ -743,18 +903,24 @@
         }
       }
 
+      var rivalInfo = getRivalry(save, resolvedOppId);
+      var baseHp = Math.max(55, raw.oppHp + oppHpAdj);
+      var finalOppHp = rivalInfo ? Math.round(baseHp * 1.15) : baseHp;
+      var finalDiff = rivalInfo ? Math.min(3, (raw.diff || 1) + 1) : raw.diff;
       return {
         idx: raw.idx,
         act: raw.act,
-        title: isShortNotice ? (raw.title + " (SHORT NOTICE)") : raw.title,
+        title: isShortNotice ? (raw.title + " (SHORT NOTICE)") : (rivalInfo ? (raw.title + " • GRUDGE") : raw.title),
         venue: raw.venue,
         oppId: resolvedOppId,
         oppName: getOpponentName(resolvedOppId),
-        diff: raw.diff,
-        oppHp: Math.max(55, raw.oppHp + oppHpAdj),
+        diff: finalDiff,
+        oppHp: finalOppHp,
         purse: Math.round(raw.purse * extraPurseMult),
         isTitle: raw.isTitle,
         isShortNotice: isShortNotice,
+        isRival: !!rivalInfo,
+        rivalReason: rivalInfo ? rivalInfo.reason : null,
         trophy: raw.trophy,
         actTrophy: raw.actTrophy,
         preScene: raw.preScene,
@@ -800,12 +966,15 @@
     }
 
     var modeCfg = {
-      defense:  { title: "TITLE DEFENSE #" + ((save.defenses || 0) + 1), hp: 134, purse: 240000 + (save.defenses || 0) * 18000, koBounty: 0 },
-      boss:     { title: "BOSS SUPERFIGHT (2X PURSE)",                   hp: 164, purse: 480000, koBounty: 0 },
-      bounty:   { title: "KO BOUNTY GRUDGE CALLOUT",                     hp: 142, purse: 220000, koBounty: 90000 },
-      gauntlet: { title: "IRONMAN GAUNTLET (3-FIGHT TOURNEY)",           hp: 132, purse: 180000, koBounty: 0 }
+      defense:    { title: "TITLE DEFENSE #" + ((save.defenses || 0) + 1), hp: 134, purse: 240000 + (save.defenses || 0) * 18000, koBounty: 0 },
+      boss:       { title: "BOSS SUPERFIGHT (2X PURSE)",                   hp: 164, purse: 480000, koBounty: 0 },
+      bounty:     { title: "KO BOUNTY GRUDGE CALLOUT",                     hp: 142, purse: 220000, koBounty: 90000 },
+      gauntlet:   { title: "IRONMAN GAUNTLET (3-FIGHT TOURNEY)",           hp: 132, purse: 180000, koBounty: 0 },
+      superfight: { title: "DOUBLE-CHAMP SUPERFIGHT (2 BELTS)",            hp: 172, purse: 750000, koBounty: 100000, isSuperfight: true }
     }[mode] || { title: "TITLE DEFENSE", hp: 134, purse: 240000, koBounty: 0 };
 
+    var sbRival = getRivalry(save, pickedId);
+    var sbOppHp = sbRival ? Math.round(modeCfg.hp * 1.15) : modeCfg.hp;
     return {
       idx: save.boutIndex,
       act: 6,
@@ -814,23 +983,31 @@
       oppId: pickedId,
       oppName: getOpponentName(pickedId),
       diff: 3,
-      oppHp: modeCfg.hp,
+      oppHp: sbOppHp,
       purse: modeCfg.purse,
       sandboxKoBounty: modeCfg.koBounty,
       isTitle: true,
+      isSuperfight: !!modeCfg.isSuperfight,
+      isRival: !!sbRival,
+      rivalReason: sbRival ? sbRival.reason : null,
       isEndless: true,
       sandboxMode: mode,
       preScene: {
         bg: "story_press", speaker: "{OPP}", speakerRole: "opp",
-        text: mode === "boss"
-          ? "YOU ASKED FOR THE HARDEST FIGHT ON EARTH, CHAMP! DOUBLE PURSE, MAXIMUM DANGER - LET US GO TO WAR!"
-          : "YOU CALLED ME OUT IN YOUR OWN SANDBOX, CHAMP! TONIGHT THE GOLD CHANGES HANDS!",
+        text: modeCfg.isSuperfight
+          ? "YOU WANT MY BELT TOO, CHAMP?! TWO DIVISION KINGS, ONE CAGE — STEP UP AND PROVE YOU ARE THE GREATEST OF ALL TIME!"
+          : (mode === "boss"
+              ? "YOU ASKED FOR THE HARDEST FIGHT ON EARTH, CHAMP! DOUBLE PURSE, MAXIMUM DANGER - LET US GO TO WAR!"
+              : "YOU CALLED ME OUT IN YOUR OWN SANDBOX, CHAMP! TONIGHT THE GOLD CHANGES HANDS!"),
         choices: [
           { label: "CALL FOR A FINISH (+35 HYPE, +$40K KO)", effect: { hype: 35, koBounty: 40000, showman: 12 } },
           { label: "CHAMPION POISE (+20 HP, +18% ALL)", effect: { tempHp: 20, tempPower: 0.18, tempKick: 0.18, respect: 12 } }
         ]
       },
-      winScene: {
+      winScene: modeCfg.isSuperfight ? {
+        bg: "story_belt", speaker: "TERRY EARNS (COACH)",
+        text: "TWO BELTS!! TWO DIVISIONS!! YOU JUST KNOCKED OFF {OPP} IN THE SUPERFIGHT OF THE CENTURY — IMMORTAL DOUBLE CHAMP!!"
+      } : {
         bg: "story_belt", speaker: "TERRY EARNS (COACH)",
         text: "ANOTHER DOMINANT VICTORY OVER {OPP}! YOUR HALL OF FAME LEGACY KEEPS GROWING, CHAMP!"
       }
@@ -1123,10 +1300,23 @@
 
     var postsHtml = (save.socialPosts || []).map(function (p) {
       var kind = inferPostKind(p);
+      var isOwnPost = p.author === makeHandle(save.fighterName);
       var badgeCol = kind === "rival" ? "#ff6b81"
                    : kind === "sponsor" ? "#4ade80"
                    : kind === "coach" ? "#ffc92b"
                    : kind === "media" ? "#38bdf8" : "#c084fc";
+      var avaHtml = "";
+      if (isOwnPost) {
+        avaHtml = '<img class="px-img cg-ava" src="' + getPortraitForId(true, save.fighterId) + '" alt="">';
+      } else if (kind === "rival") {
+        avaHtml = '<img class="px-img cg-ava rival" src="' + getPortraitForId(false, bout.oppId) + '" alt="">';
+      } else {
+        var iconTxt = kind === "media" ? "TV" : (kind === "sponsor" ? "$" : (kind === "coach" ? "C" : "★"));
+        avaHtml = '<span class="cg-ava-badge" style="border-color:' + badgeCol + ';color:' + badgeCol + ';">' + iconTxt + '</span>';
+      }
+      var verifiedHtml = (kind === "media" || kind === "sponsor" || isOwnPost || kind === "rival" || kind === "coach")
+        ? '<span class="cg-verified ' + ((kind === "media" || kind === "sponsor" || save.doubleChamp && isOwnPost) ? 'gold' : 'blue') + '" title="Verified">&#10003;</span>'
+        : '';
       var replyHtml = p.reply
         ? '<div class="social-reply-box">' + pxSpan(p.reply, "80", 0.44, "#ffea52", 680, "left") + '</div>'
         : '';
@@ -1142,7 +1332,7 @@
           '</div>';
       return '<div class="social-post-card' + (kind === "rival" ? ' rival-post' : '') + '">' +
         '<div class="social-post-head">' +
-          pxSpan(p.author + "  [" + p.badge + "]", "80", 0.48, badgeCol) +
+          '<div class="cg-author-wrap">' + avaHtml + pxSpan(p.author, "80", 0.48, badgeCol) + verifiedHtml + pxSpan("[" + p.badge + "]", "80", 0.38, "#9eb7de") + '</div>' +
           pxSpan(p.likes + " LIKES", "80", 0.40, "#9eb7de") +
         '</div>' +
         pxSpan(p.text, "80", 0.46, "#ffffff", 700, "left") +
@@ -1194,6 +1384,11 @@
           text: myCall, likes: 380 + save.hype * 9, acted: true,
           reply: oppRep + "  (+12 HYPE, +15% NEXT PURSE!)"
         });
+        if (typeof act === "string" && (act === "sponsor_accept" || act === "sponsor_neg" || act === "media_interview" || act === "fan_merch")) {
+          playCareerCash();
+        } else {
+          playCareerClick();
+        }
         writeSave(save);
         renderCareerHub(root, save);
       };
@@ -1217,6 +1412,11 @@
           text: gymTxt, likes: 290 + save.hype * 6, acted: true,
           reply: "@COACH_TERRY REPLIED: LOCKED IN! (+1 FREE CAMP SESSION, +5% NEXT FIGHT POWER!)"
         });
+        if (typeof act === "string" && (act === "sponsor_accept" || act === "sponsor_neg" || act === "media_interview" || act === "fan_merch")) {
+          playCareerCash();
+        } else {
+          playCareerClick();
+        }
         writeSave(save);
         renderCareerHub(root, save);
       };
@@ -1239,6 +1439,11 @@
           text: merchTxt, likes: 410 + save.hype * 8, acted: true,
           reply: "MERCH SOLD OUT! YOU BANKED +" + fmtMoney(weeklyMerch) + " CASH!"
         });
+        if (typeof act === "string" && (act === "sponsor_accept" || act === "sponsor_neg" || act === "media_interview" || act === "fan_merch")) {
+          playCareerCash();
+        } else {
+          playCareerClick();
+        }
         writeSave(save);
         renderCareerHub(root, save);
       };
@@ -1258,12 +1463,13 @@
           save.hype += 14;
           save.showman = (save.showman || 0) + 7;
           buffs.purseBonusPct = Math.min(80, (buffs.purseBonusPct || 0) + 20);
+          escalateRivalry(save, bout.oppId, 2, "CAGEGRAM BEEF");
           var fireLines = [
             "KEEP THAT ENERGY WHEN THE CAGE DOOR LOCKS! YOU ONLY WIN ON TWITTER!",
             "IM ABOUT TO TURN YOUR HIGHLIGHT REEL INTO A CAUTIONARY TALE!",
             "TALK IS CHEAP — GOOD THING PPV BUYS ARENT! THANKS FOR THE PROMO!"
           ];
-          post.reply = makeHandle(save.fighterName) + ": " + pickRand(fireLines) + "  (+20% NEXT PURSE, +14 HYPE!)";
+          post.reply = makeHandle(save.fighterName) + ": " + pickRand(fireLines) + "  (GRUDGE MATCH SPARKED! +20% PURSE, +14 HYPE!)";
         } else if (act === "rival_cool") {
           post.likes += 52;
           save.hype += 8;
@@ -1299,7 +1505,7 @@
           post.likes += 64;
           save.hype += 6;
           save.respect = (save.respect || 0) + 7;
-          save.campSessionsLeft = (save.campSessionsLeft || 0) + 1;
+          save.campActionsLeft = (save.campActionsLeft || 0) + 1;
           post.reply = "TEAM MORALE MAXED! COACH TERRY GAVE YOU +1 FREE TRAINING CAMP SESSION!";
         } else if (act === "sponsor_accept") {
           var payout = post.offerCash || calcSocialCash(save, 0.28);
@@ -1330,7 +1536,7 @@
         } else if (act === "coach_camp") {
           post.likes += 45;
           save.respect = (save.respect || 0) + 4;
-          save.campSessionsLeft = (save.campSessionsLeft || 0) + 1;
+          save.campActionsLeft = (save.campActionsLeft || 0) + 1;
           post.reply = "PUT IN EXTRA ROUNDS! GAINED +1 FREE TRAINING CAMP SESSION!";
         } else if (act === "fan_repost") {
           post.likes += 180;
@@ -1345,6 +1551,11 @@
           save.respect = (save.respect || 0) + 5;
           post.reply = "FANS LOVED THE SIGNED MERCH! +" + fmtMoney(mCash) + " CASH & +5 RESPECT!";
         }
+        if (typeof act === "string" && (act === "sponsor_accept" || act === "sponsor_neg" || act === "media_interview" || act === "fan_merch")) {
+          playCareerCash();
+        } else {
+          playCareerClick();
+        }
         writeSave(save);
         renderCareerHub(root, save);
       };
@@ -1355,6 +1566,23 @@
     if (typeof window.hydratePixelTexts === "function") {
       window.hydratePixelTexts(root);
     }
+  }
+
+  // Native Arcade Audio Juice for Career Hub interactions, Camp upgrades & Payouts!
+  function playCareerClick() {
+    try {
+      var HX = window.__SB_HX__;
+      var Script = HX && HX["com.stencyl.behavior.Script"];
+      if (Script) Script.playSound(Script.getSound(214));
+    } catch (e) {}
+  }
+
+  function playCareerCash() {
+    try {
+      var HX = window.__SB_HX__;
+      var Script = HX && HX["com.stencyl.behavior.Script"];
+      if (Script) Script.playSound(Script.getSound(217));
+    } catch (e) {}
   }
 
   // ==================== DOM & UI CONTROLLER ====================
@@ -1420,6 +1648,7 @@
             '</div>' +
             pxSpan((creatorP1Idx + 1) + "/" + roster.length + " - " + f.name, "80", 0.54, "#ffffff") +
             '<input id="cr-custom-name" class="career-name-input" type="text" maxlength="20" value="' + escAttr(f.name) + '" placeholder="FIGHTER NAME" />' +
+            '<button id="cr-caf-btn" class="bsb-btn blue-btn" type="button" style="min-height:32px;padding:4px 14px;margin-top:4px;">' + pxSpan("+ CREATE CUSTOM FIGHTER", "80", 0.44, "#ffea52") + '</button>' +
           '</div>' +
           '<div class="bsb-panel career-new-right">' +
             pxSpan("FIGHTING BACKGROUND", "80", 0.60, "#ffea52") +
@@ -1450,6 +1679,21 @@
       creatorP1Idx = (creatorP1Idx + 1) % roster.length;
       renderNewCareerScreen(root);
     };
+    var cafBtn = document.getElementById("cr-caf-btn");
+    if (cafBtn) {
+      cafBtn.onclick = function () {
+        if (window.CAFEngine && typeof window.CAFEngine.openStudio === "function") {
+          window.CAFEngine.openStudio({
+            onSave: function (savedCaf) {
+              var freshRoster = window.__P1_ROSTER__ || [];
+              var foundIdx = freshRoster.findIndex(function (x) { return Number(x.id) === Number(savedCaf.id); });
+              if (foundIdx >= 0) creatorP1Idx = foundIdx;
+              renderNewCareerScreen(root);
+            }
+          });
+        }
+      };
+    }
     document.getElementById("cr-exit-btn").onclick = function () { window.closeCareerMode(); };
     document.getElementById("cr-tut-btn").onclick = function () {
       window.closeCareerMode();
@@ -1467,6 +1711,7 @@
   // ---------- 2. MAIN CAREER HUB ----------
   function renderCareerHub(root, save) {
     ensureFightWeekTwist(save);
+    ensureLivingRankings(save);
     var bout = getCurrentBout(save);
     var act = getActInfo(bout.act);
     var sponsor = getSponsor(save.hype);
@@ -1474,9 +1719,20 @@
     var p1Url = getPortraitForId(true, save.fighterId);
     var p2Url = getPortraitForId(false, bout.oppId);
     var venueObj = (window.__VENUES__ || []).find(function (v) { return v.id === bout.venue; }) || { name: bout.venue.toUpperCase(), img: "./assets/venue_streetbeefs.png" };
-    var hubBg = (activeSubTab === "camp") ? "story_gym" : (activeSubTab === "trophies" ? "story_belt" : "story_locker");
+    var hubBg = (activeSubTab === "camp") ? "story_gym" : (activeSubTab === "trophies" || activeSubTab === "ranks" ? "story_belt" : "story_locker");
     var isPostGame = save.boutIndex >= STORY_BOUTS.length;
     var recStr = save.wins + "-" + save.losses + (save.draws ? "-" + save.draws : "") + " (" + save.kos + " KO)";
+    var isCafFighter = Number(save.fighterId) >= 901;
+    var hasWorldBelt = !!(save.boutIndex >= 13 || (save.trophies && save.trophies.indexOf("world_champ") !== -1));
+    var hasYardBelt = !!(save.trophies && save.trophies.indexOf("backyard_champ") !== -1);
+    var beltBadgeHtml = "";
+    if (save.doubleChamp) {
+      beltBadgeHtml = '<span class="career-belt-emblem twin" title="Two-Division Undisputed Champion">&#127942;&#127942; 2X BELT</span>';
+    } else if (hasWorldBelt) {
+      beltBadgeHtml = '<span class="career-belt-emblem gold" title="Undisputed World Champion">&#127942; CHAMP</span>';
+    } else if (hasYardBelt) {
+      beltBadgeHtml = '<span class="career-belt-emblem yard" title="Streetbeefs Backyard Champion">&#127942; YARD BELT</span>';
+    }
 
     root.innerHTML =
       '<div class="bsb-screen career-screen" style="background-image:linear-gradient(rgba(7,12,24,0.78),rgba(7,12,24,0.92)),url(\'' + resolveBgUrl(hubBg) + '\');">' +
@@ -1487,6 +1743,8 @@
               '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
                 pxSpan(save.fighterName, "80", save.fighterName.length > 14 ? 0.48 : 0.56, "#ffffff") +
                 '<span class="career-act-pill" style="background:' + act.color + ';">' + pxSpan(act.badge, "80", 0.40, "#000000") + '</span>' +
+                beltBadgeHtml +
+                (isCafFighter ? '<button id="ch-edit-caf" type="button" class="career-v-pill" style="padding:2px 6px;">' + pxSpan("EDIT LOOK", "80", 0.34, "#ffea52") + '</button>' : '') +
               '</div>' +
               '<div class="career-hud-stats">' +
                 pxSpan("REC " + recStr, "80", 0.42, "#dbe7ff") +
@@ -1496,12 +1754,13 @@
               '</div>' +
             '</div>' +
           '</div>' +
-          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-            '<button class="bsb-btn ' + (activeSubTab === "fight" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="fight" type="button">' + pxSpan(isPostGame ? "SANDBOX" : "FIGHT", "80", 0.50) + '</button>' +
-            '<button class="bsb-btn ' + (activeSubTab === "camp" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="camp" type="button">' + pxSpan("CAMP (" + save.campActionsLeft + ")", "80", 0.48) + '</button>' +
-            '<button class="bsb-btn ' + (activeSubTab === "feed" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="feed" type="button">' + pxSpan("FEED", "80", 0.50) + '</button>' +
-            '<button class="bsb-btn ' + (activeSubTab === "trophies" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="trophies" type="button">' + pxSpan("TROPHIES " + save.trophies.length + "/" + TROPHIES.length, "80", 0.44) + '</button>' +
-            '<button id="ch-menu-btn" class="bsb-btn career-tab-btn" type="button">' + pxSpan("MENU", "80", 0.50) + '</button>' +
+          '<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">' +
+            '<button class="bsb-btn ' + (activeSubTab === "fight" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="fight" type="button">' + pxSpan(isPostGame ? "SANDBOX" : "FIGHT", "80", 0.46) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "camp" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="camp" type="button">' + pxSpan("CAMP(" + save.campActionsLeft + ")", "80", 0.44) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "ranks" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="ranks" type="button">' + pxSpan("RANKS", "80", 0.46) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "feed" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="feed" type="button">' + pxSpan("FEED", "80", 0.46) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "trophies" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="trophies" type="button">' + pxSpan("TROPHIES " + save.trophies.length + "/" + TROPHIES.length, "80", 0.40) + '</button>' +
+            '<button id="ch-menu-btn" class="bsb-btn career-tab-btn" type="button">' + pxSpan("MENU", "80", 0.46) + '</button>' +
           '</div>' +
         '</div>' +
         '<div class="career-body" id="career-body-slot"></div>' +
@@ -1509,17 +1768,35 @@
 
     root.querySelectorAll(".career-tab-btn[data-ctab]").forEach(function (b) {
       b.onclick = function () {
+        playCareerClick();
         activeSubTab = b.getAttribute("data-ctab");
         renderCareerHub(root, save);
       };
     });
-    document.getElementById("ch-menu-btn").onclick = function () { window.closeCareerMode(); };
+    document.getElementById("ch-menu-btn").onclick = function () { playCareerClick(); window.closeCareerMode(); };
+    var editCafBtn = document.getElementById("ch-edit-caf");
+    if (editCafBtn) {
+      editCafBtn.onclick = function () {
+        if (window.CAFEngine && typeof window.CAFEngine.openStudio === "function") {
+          window.CAFEngine.openStudio({
+            editId: save.fighterId,
+            onSave: function (updated) {
+              save.fighterName = updated.name || save.fighterName;
+              writeSave(save);
+              renderCareerHub(root, save);
+            }
+          });
+        }
+      };
+    }
 
     var slot = document.getElementById("career-body-slot");
     if (activeSubTab === "fight") {
       renderFightCardTab(slot, root, save, bout, act, sponsor, p1Url, p2Url, venueObj, isPostGame);
     } else if (activeSubTab === "camp") {
       renderCampTab(slot, root, save);
+    } else if (activeSubTab === "ranks") {
+      renderRankingsTab(slot, root, save);
     } else if (activeSubTab === "feed") {
       renderFeedTab(slot, root, save);
     } else {
@@ -1532,6 +1809,16 @@
     var progressPct = Math.min(100, Math.round((Math.min(save.boutIndex, STORY_BOUTS.length) / STORY_BOUTS.length) * 100));
     var diffLbl = bout.diff === 1 ? "EASY AI" : (bout.diff === 2 ? "PRO AI" : "CHAMPION AI");
     var p1Meta = "PWR " + save.stats.power + "  KCK " + save.stats.kick + "  SPD " + save.stats.speed + "  HP " + (70 + save.stats.hp * 6);
+    var p1ArchCard = (typeof window.getFighterArchetype === "function") ? window.getFighterArchetype(true, save.fighterId) : { name: "FIGHTER", color: "#38bdf8" };
+    var p2ArchCard = (typeof window.getFighterArchetype === "function") ? window.getFighterArchetype(false, bout.oppId) : { name: "CONTENDER", color: "#ff6b81" };
+    var boardCard = ensureLivingRankings(save);
+    var pIdxCard = boardCard.findIndex(function (r) { return r.isPlayer; });
+    var isChampCard = !!(save.boutIndex >= 13 || (save.trophies && save.trophies.indexOf("world_champ") !== -1));
+    var p1RankTxt = isChampCard ? (save.doubleChamp ? "2C" : "C") : (pIdxCard >= 0 ? (pIdxCard === 0 ? "C" : "#" + pIdxCard) : "UR");
+    var oppRkCard = getOpponentRankInfo(save, bout.oppId);
+    var p2RankTxt = bout.isSuperfight ? "C" : (oppRkCard ? (oppRkCard.rank === "C" ? "C" : "#" + oppRkCard.rank) : (bout.isTitle ? "C" : "UR"));
+    var p1RecCard = (save.wins || 0) + "-" + (save.losses || 0);
+    var p2RecCard = oppRkCard ? oppRkCard.record : (bout.diff === 3 ? "18-2" : (bout.diff === 2 ? "11-3" : "5-2"));
 
     // Fight Week Twist interactive banner (if unresolved for current story bout!)
     var twistBannerHtml = "";
@@ -1546,16 +1833,18 @@
       }
     }
 
-    // Post-Game Champion Sandbox Controls (Pick ANY Opponent, ANY Venue, 4 Contract Modes!)
+    // Post-Game Champion Sandbox Controls (Pick ANY Opponent, ANY Venue, 5 Contract Modes incl. Double-Champ Superfight!)
     var bottomPanelHtml = "";
     if (isPostGame && !save.gauntlet) {
       var venues = window.__VENUES__ || [];
       var eligibleOpps = getEligibleOpponents(save);
+      var superUnlocked = (save.defenses || 0) >= 2 || !!save.doubleChamp;
       var modes = [
-        { id: "defense",  label: "TITLE DEFENSE" },
-        { id: "boss",     label: "BOSS 2X PURSE" },
-        { id: "bounty",   label: "KO BOUNTY" },
-        { id: "gauntlet", label: "3-FIGHT GAUNTLET" }
+        { id: "defense",    label: "TITLE DEFENSE" },
+        { id: "boss",       label: "BOSS 2X PURSE" },
+        { id: "bounty",     label: "KO BOUNTY" },
+        { id: "gauntlet",   label: "3-FIGHT GAUNTLET" },
+        { id: "superfight", label: superUnlocked ? (save.doubleChamp ? "2-BELT DEFENSE" : "2-BELT SUPERFIGHT") : "2-BELT (2 DEF)", locked: !superUnlocked }
       ];
       bottomPanelHtml =
         '<div class="career-sandbox-controls">' +
@@ -1563,8 +1852,8 @@
             '<div class="csb-pills">' +
               modes.map(function (m) {
                 var actM = (save.sandboxMode || "defense") === m.id;
-                return '<button type="button" class="career-v-pill' + (actM ? ' active' : '') + '" data-sbmode="' + m.id + '">' +
-                  pxSpan(m.label, "80", 0.40, actM ? "#000000" : "#dbe7ff") +
+                return '<button type="button" class="career-v-pill' + (actM ? ' active' : '') + (m.locked ? ' locked' : '') + '" data-sbmode="' + m.id + '" ' + (m.locked ? 'disabled title="Win 2 Title Defenses to unlock the Double-Champ Superfight!"' : '') + '>' +
+                  pxSpan(m.label, "80", 0.38, actM ? "#000000" : (m.id === "superfight" && !m.locked ? "#ffea52" : "#dbe7ff")) +
                 '</button>';
               }).join("") +
             '</div>' +
@@ -1606,9 +1895,19 @@
         '</div>';
     }
 
+    var rivalBarHtml = bout.isRival
+      ? ('<div class="career-rival-banner">' +
+           pxSpan("* GRUDGE MATCH: +40% PURSE & 2X HYPE | RISK: ENRAGED FOE (+15% HP/+15% DMG) & -25 HYPE ON LOSS *", "80", 0.34, "#ffea52") +
+         '</div>')
+      : ('<div class="career-rival-cta">' +
+           pxSpan("SPARK RIVALRY? (+40% PURSE / 2X HYPE VS ENRAGED FOE +15% HP/DMG & -25 HYPE IF YOU LOSE)", "80", 0.32, "#9eb7de") +
+           '<button id="cf-spark-rival" type="button" class="career-v-pill" style="border-color:#ff4b64;">' + pxSpan("CALL OUT (-5 RESPECT)", "80", 0.34, "#ff6b81") + '</button>' +
+         '</div>');
+
     slot.innerHTML =
       '<div class="career-fight-layout">' +
         twistBannerHtml +
+        rivalBarHtml +
         '<div class="bsb-panel career-card-main">' +
           '<div class="career-act-banner">' +
             pxSpan(isPostGame ? ("CHAMPION SANDBOX - " + (save.defenses || 0) + " DEFENSES") : (act.title + " - BOUT " + (save.boutIndex + 1) + "/" + STORY_BOUTS.length), "80", 0.48, "#8cc2ff") +
@@ -1617,8 +1916,13 @@
           '<div class="career-matchup">' +
             '<div class="career-fighter-col">' +
               '<div class="bsb-portrait-frame" style="height:76px;width:76px;"><img class="px-img" src="' + p1Url + '" alt=""></div>' +
+              '<div class="cf-badges-row">' +
+                '<span class="cf-rank-pill">' + p1RankTxt + '</span>' +
+                '<span class="cf-rec-pill">' + p1RecCard + '</span>' +
+                '<span class="cf-arch-pill" style="border-color:' + p1ArchCard.color + ';color:' + p1ArchCard.color + ';">' + p1ArchCard.short + '</span>' +
+              '</div>' +
               pxSpan(save.fighterName, "80", save.fighterName.length > 14 ? 0.46 : 0.54, "#ffffff") +
-              pxSpan(p1Meta, "80", 0.39, "#9bb4d8") +
+              pxSpan(p1Meta, "80", 0.37, "#9bb4d8") +
             '</div>' +
             '<div class="career-vs-col">' +
               pxSpan("VS", "140", 0.23) +
@@ -1628,8 +1932,13 @@
             '</div>' +
             '<div class="career-fighter-col">' +
               '<div class="bsb-portrait-frame" style="height:76px;width:76px;border-color:#ff1e42;"><img class="px-img" src="' + p2Url + '" alt=""></div>' +
+              '<div class="cf-badges-row">' +
+                '<span class="cf-rank-pill opp">' + p2RankTxt + '</span>' +
+                '<span class="cf-rec-pill">' + p2RecCard + '</span>' +
+                '<span class="cf-arch-pill" style="border-color:' + p2ArchCard.color + ';color:' + p2ArchCard.color + ';">' + p2ArchCard.short + '</span>' +
+              '</div>' +
               pxSpan(bout.oppName, "80", bout.oppName.length > 14 ? 0.46 : 0.54, "#ff6b81") +
-              pxSpan("HP " + bout.oppHp + "  -  " + diffLbl, "80", 0.39, "#9bb4d8") +
+              pxSpan("HP " + bout.oppHp + "  -  " + diffLbl, "80", 0.37, "#9bb4d8") +
             '</div>' +
           '</div>' +
           bottomPanelHtml +
@@ -1647,10 +1956,42 @@
     if (twistBtn) {
       twistBtn.onclick = function () { openFightWeekTwistModal(root, save, bout); };
     }
+    var sparkBtn = document.getElementById("cf-spark-rival");
+    if (sparkBtn) {
+      sparkBtn.onclick = function () {
+        escalateRivalry(save, bout.oppId, 2, "CAGEGRAM CALLOUT");
+        save.hype = (save.hype || 0) + 8;
+        save.showman = (save.showman || 0) + 6;
+        save.respect = Math.max(0, (save.respect || 0) - 5);
+        if (!Array.isArray(save.socialPosts)) save.socialPosts = [];
+        save.socialPosts.unshift({
+          id: "rival_spark_" + Date.now(),
+          kind: "rival",
+          isRival: true,
+          author: makeHandle(bout.oppName),
+          badge: "GRUDGE MATCH",
+          text: "YOU JUST MADE IT PERSONAL, " + save.fighterName + "!! WHEN THAT CAGE LOCKS, IM TAKING YOUR HEAD OFF!",
+          likes: 520 + (save.hype || 0) * 6,
+          acted: false
+        });
+        if (typeof act === "string" && (act === "sponsor_accept" || act === "sponsor_neg" || act === "media_interview" || act === "fan_merch")) {
+          playCareerCash();
+        } else {
+          playCareerClick();
+        }
+        writeSave(save);
+        renderCareerHub(root, save);
+      };
+    }
 
     slot.querySelectorAll("[data-vid]").forEach(function (btn) {
       btn.onclick = function () {
         save.champVenue = btn.getAttribute("data-vid");
+        if (typeof act === "string" && (act === "sponsor_accept" || act === "sponsor_neg" || act === "media_interview" || act === "fan_merch")) {
+          playCareerCash();
+        } else {
+          playCareerClick();
+        }
         writeSave(save);
         renderCareerHub(root, save);
       };
@@ -1658,6 +1999,11 @@
     slot.querySelectorAll("[data-sbmode]").forEach(function (btn) {
       btn.onclick = function () {
         save.sandboxMode = btn.getAttribute("data-sbmode");
+        if (typeof act === "string" && (act === "sponsor_accept" || act === "sponsor_neg" || act === "media_interview" || act === "fan_merch")) {
+          playCareerCash();
+        } else {
+          playCareerClick();
+        }
         writeSave(save);
         renderCareerHub(root, save);
       };
@@ -1665,6 +2011,11 @@
     slot.querySelectorAll("[data-sbopp]").forEach(function (btn) {
       btn.onclick = function () {
         save.sandboxOppId = Number(btn.getAttribute("data-sbopp"));
+        if (typeof act === "string" && (act === "sponsor_accept" || act === "sponsor_neg" || act === "media_interview" || act === "fan_merch")) {
+          playCareerCash();
+        } else {
+          playCareerClick();
+        }
         writeSave(save);
         renderCareerHub(root, save);
       };
@@ -1802,6 +2153,7 @@
         save.campActionsLeft--;
         save.stats[k]++;
         checkStatTrophies();
+        playCareerCash();
         writeSave(save);
         renderCareerHub(root, save);
       };
@@ -1814,10 +2166,62 @@
         save.cash -= cost;
         save.stats[k]++;
         checkStatTrophies();
+        playCareerCash();
         writeSave(save);
         renderCareerHub(root, save);
       };
     });
+  }
+
+  // ---------- 3b. LIVING TOP-15 DIVISIONAL RANKINGS BOARD ----------
+  function renderRankingsTab(slot, root, save) {
+    var board = ensureLivingRankings(save);
+    var bout = getCurrentBout(save);
+    var rowsHtml = board.map(function (f, idx) {
+      var rankLbl = idx === 0 ? "C" : ("#" + idx);
+      var isYou = !!f.isPlayer;
+      var isNextOpp = !isYou && Number(f.id) === Number(bout.oppId);
+      var isRiv = !isYou && !!getRivalry(save, f.id);
+      var pUrl = getPortraitForId(isYou, f.id);
+      var deltaHtml = f.delta > 0
+        ? '<span class="rk-delta up">+' + f.delta + '</span>'
+        : (f.delta < 0 ? '<span class="rk-delta dn">' + f.delta + '</span>' : '<span class="rk-delta flat">-</span>');
+      var tags = "";
+      if (isYou) tags += '<span class="rk-tag you">' + (save.doubleChamp ? "2X CHAMP" : "YOU") + '</span>';
+      if (isNextOpp) tags += '<span class="rk-tag next">NEXT BOUT</span>';
+      if (isRiv) tags += '<span class="rk-tag rival">RIVAL</span>';
+      var recStr = f.wins + "-" + f.losses + " (" + (f.kos || 0) + " KO)";
+      return (
+        '<div class="rk-row' + (idx === 0 ? ' rk-champ' : '') + (isYou ? ' rk-you' : '') + (isRiv ? ' rk-rival' : '') + '">' +
+          '<div class="rk-pos">' + pxSpan(rankLbl, "80", idx === 0 ? 0.50 : 0.44, idx === 0 ? "#ffea52" : "#8cc2ff") + '</div>' +
+          '<img class="px-img rk-ava" src="' + pUrl + '" alt="">' +
+          '<div class="rk-name-col">' +
+            '<div class="rk-name-line">' + pxSpan(f.name, "80", 0.44, isYou ? "#4ade80" : (idx === 0 ? "#ffea52" : "#ffffff")) + tags + '</div>' +
+          '</div>' +
+          '<div class="rk-rec">' + pxSpan(recStr, "80", 0.40, "#dbe7ff") + '</div>' +
+          '<div class="rk-mov">' + deltaHtml + '</div>' +
+        '</div>'
+      );
+    }).join("");
+
+    var recent = (save.recentDivBouts && save.recentDivBouts.length)
+      ? save.recentDivBouts.map(function (ln) {
+          return '<div class="rk-news-item">' + pxSpan("• " + ln, "80", 0.36, "#9eb7de") + '</div>';
+        }).join("")
+      : '<div class="rk-news-item">' + pxSpan("AI CONTENDERS FIGHT EVERY WEEK AFTER YOUR BOUTS — CHECK BACK AFTER FIGHT NIGHT!", "80", 0.36, "#9eb7de") + '</div>';
+
+    slot.innerHTML =
+      '<div class="career-ranks-wrap">' +
+        '<div class="career-ranks-top">' +
+          pxSpan("LIVING TOP-15 DIVISIONAL RANKINGS (AI FIGHTS SIMULATED WEEKLY)", "80", 0.42, "#ffea52") +
+          pxSpan(save.doubleChamp ? "STATUS: DOUBLE CHAMP (2 BELTS)" : ("RIVALS: " + Object.keys(save.rivals || {}).filter(function (k) { return save.rivals[k] && save.rivals[k].heat >= 2; }).length), "80", 0.40, "#38bdf8") +
+        '</div>' +
+        '<div class="career-ranks-list">' + rowsHtml + '</div>' +
+        '<div class="career-ranks-news">' +
+          '<div class="rk-news-head">' + pxSpan("RECENT DIVISIONAL RESULTS", "80", 0.38, "#ffea52") + '</div>' +
+          '<div class="rk-news-grid">' + recent + '</div>' +
+        '</div>' +
+      '</div>';
   }
 
   // ---------- 4. 37 TROPHIES & LEGACY TAB ----------
@@ -1893,12 +2297,14 @@
     };
   }
 
-  // ---------- 5. STORY CUTSCENE / PRESS CONFERENCE STAGE ----------
+  // ---------- 5. STORY CUTSCENE / FACE-OFF PRESS CONFERENCE STAGE ----------
   function renderStoryCutscene(root, save, scene, isPreFight, onDone) {
     var boutOppId = activeBout ? activeBout.oppId : 1;
     var speakerOppId = scene.speakerOppId ? resolveOpponentForSave(scene.speakerOppId, save) : boutOppId;
+    var p1Url = getPortraitForId(true, save.fighterId);
     var oppUrl = getPortraitForId(false, speakerOppId);
-    var speakerImg = (scene.speakerRole === "opp") ? oppUrl : getPortraitForId(true, save.fighterId);
+    var isOppSpeaking = (scene.speakerRole === "opp");
+    var speakerImg = isOppSpeaking ? oppUrl : p1Url;
     var resolvedSpeaker = resolveDynamicText(scene.speaker, boutOppId, save);
     var resolvedText = resolveDynamicText(scene.text, boutOppId, save);
 
@@ -1915,12 +2321,33 @@
       '</button></div>';
     }
 
+    // Real UFC-Style Nose-to-Nose Fighter Sprite Face-Off Stage (actual assembled waist-up in-game sprites!)
+    var faceoffTag = (activeBout && activeBout.isSuperfight) ? "SUPERFIGHT FACE-OFF"
+                   : (activeBout && activeBout.isRival) ? "GRUDGE MATCH FACE-OFF"
+                   : (activeBout && activeBout.isTitle) ? "TITLE FIGHT FACE-OFF"
+                   : "FIGHT NIGHT FACE-OFF";
+    var faceoffHtml = isPreFight
+      ? ('<div class="cs-faceoff-stage">' +
+           '<div class="cs-fo-sprite-wrap left' + (!isOppSpeaking ? ' speaking' : ' listening') + '">' +
+             '<img id="cs-fo-p1-sprite" class="px-img cs-fo-sprite" src="' + p1Url + '" alt="">' +
+             '<div class="cs-fo-nametag red">' + pxSpan(save.fighterName, "80", 0.40, "#ffffff") + '</div>' +
+           '</div>' +
+           '<div class="cs-fo-center-badge">' +
+             '<div class="cs-fo-pill">' + pxSpan(faceoffTag, "80", 0.34, "#0b0f19") + '</div>' +
+           '</div>' +
+           '<div class="cs-fo-sprite-wrap right' + (isOppSpeaking ? ' speaking' : ' listening') + '">' +
+             '<img id="cs-fo-p2-sprite" class="px-img cs-fo-sprite" src="' + oppUrl + '" alt="">' +
+             '<div class="cs-fo-nametag blue">' + pxSpan(activeBout ? activeBout.oppName : "OPPONENT", "80", 0.40, "#ffea52") + '</div>' +
+           '</div>' +
+         '</div>')
+      : '<div class="cs-spacer"></div>';
+
     root.innerHTML =
-      '<div class="bsb-screen career-cutscene" style="background-image:linear-gradient(rgba(6,10,20,0.32),rgba(6,10,20,0.92)),url(\'' + resolveBgUrl(scene.bg || "story_press") + '\');">' +
+      '<div class="bsb-screen career-cutscene" style="background-image:linear-gradient(rgba(6,10,20,0.38),rgba(6,10,20,0.92)),url(\'' + resolveBgUrl(scene.bg || "story_press") + '\');">' +
         '<div class="cs-top-tag">' +
           pxSpan((isPreFight ? "PRE-FIGHT STORY" : "POST-FIGHT STORY") + " - " + (activeBout ? activeBout.title : ""), "80", 0.50, "#ffea52") +
         '</div>' +
-        '<div class="cs-spacer"></div>' +
+        faceoffHtml +
         '<div class="cs-dialogue-box">' +
           '<div class="cs-avatar"><img class="px-img" src="' + speakerImg + '" alt=""></div>' +
           '<div class="cs-content">' +
@@ -1933,14 +2360,23 @@
 
     hydrate(root);
 
+    // Hydrate BOTH fighters with their actual transparent waist-up in-game fighting sprites standing nose-to-nose!
+    if (isPreFight && typeof window.renderFighterFreezeFrame === "function") {
+      var p1Spr = document.getElementById("cs-fo-p1-sprite");
+      var p2Spr = document.getElementById("cs-fo-p2-sprite");
+      if (p1Spr) window.renderFighterFreezeFrame(p1Spr, true, save.fighterId, false, p1Url);
+      if (p2Spr) window.renderFighterFreezeFrame(p2Spr, false, speakerOppId, false, oppUrl);
+    }
+
     root.querySelectorAll("[data-cidx]").forEach(function (b) {
       b.onclick = function () {
+        playCareerClick();
         var idx = Number(b.getAttribute("data-cidx"));
         onDone(scene.choices[idx].effect);
       };
     });
     var cont = document.getElementById("cs-cont-btn");
-    if (cont) cont.onclick = function () { onDone(null); };
+    if (cont) cont.onclick = function () { playCareerClick(); onDone(null); };
   }
 
   // ---------- 6. POST-FIGHT PAYOUT & BONUS BREAKDOWN ----------
@@ -1975,7 +2411,8 @@
       '</div>';
 
     hydrate(root);
-    document.getElementById("pf-next-btn").onclick = nextFn;
+    playCareerCash();
+    document.getElementById("pf-next-btn").onclick = function () { playCareerClick(); nextFn(); };
   }
 
   // ---------- 7. LAUNCH FIGHT & PROCESS RESULT ----------
@@ -1997,36 +2434,24 @@
     if (root) root.style.display = "none";
 
     var isWorldChamp = !!(save.boutIndex >= 13 || (save.trophies && save.trophies.indexOf("world_champ") !== -1));
-    var p1Rank = "UR";
-    var p2Rank = bout.isTitle ? "C" : "UR";
-    if (isWorldChamp) {
-      p1Rank = "C";
-      p2Rank = bout.isTitle ? "1" : String(Math.max(1, Math.min(5, ((save.boutIndex || 13) % 4) + 1)));
-    } else if (save.boutIndex === 12) {
-      p1Rank = "1"; p2Rank = "C";
-    } else if (save.boutIndex === 11) {
-      p1Rank = "3"; p2Rank = "2";
-    } else if (save.boutIndex === 10) {
-      p1Rank = "5"; p2Rank = "4";
-    } else if (save.boutIndex === 9) {
-      p1Rank = "7"; p2Rank = "6";
-    } else if (save.boutIndex === 8) {
-      p1Rank = "10"; p2Rank = "8";
-    } else if (save.boutIndex === 7) {
-      p1Rank = "12"; p2Rank = "10";
-    } else if (save.boutIndex === 6) {
-      p1Rank = "15"; p2Rank = "12";
-    }
+    var boardLive = ensureLivingRankings(save);
+    var playerIdx = boardLive.findIndex(function (r) { return r.isPlayer; });
+    var oppInfo = getOpponentRankInfo(save, bout.oppId);
+    var p1Rank = isWorldChamp ? (save.doubleChamp ? "2C" : "C") : (playerIdx >= 0 ? (playerIdx === 0 ? "C" : String(playerIdx)) : "UR");
+    var p2Rank = bout.isSuperfight ? "C" : (oppInfo ? oppInfo.rank : (bout.isTitle ? "C" : "UR"));
     var p1RecordStr = (save.wins || 0) + "-" + (save.losses || 0) + (save.draws ? ("-" + save.draws) : "");
+    var p2RecordStr = oppInfo ? oppInfo.record : null;
 
     window.__STORY_FIGHT_ACTIVE__ = {
       bout: bout,
       p1Stats: {
         name: save.fighterName,
         record: p1RecordStr,
+        oppRecord: p2RecordStr,
         rank: p1Rank,
         oppRank: p2Rank,
         isChamp: isWorldChamp,
+        doubleChamp: !!save.doubleChamp,
         maxHp: maxHp,
         powerMult: pwrMult,
         kickMult: kickMult,
@@ -2100,6 +2525,30 @@
       if (save.venuesWon.length >= 7) unlock("world_tour");
 
       unlock("first_win");
+      if (Number(save.fighterId) >= 901) unlock("caf_champ");
+      if (bout.isRival) {
+        var grudgeBonus = Math.round(showPurse * 0.40);
+        totalCash += grudgeBonus;
+        hypeGain *= 2;
+        lines.push(["GRUDGE MATCH RIVALRY (+40%)", fmtMoney(grudgeBonus)]);
+        unlock("grudge_settled");
+        if (save.rivals && save.rivals[String(bout.oppId)]) {
+          save.rivals[String(bout.oppId)].wins = (save.rivals[String(bout.oppId)].wins || 0) + 1;
+          save.rivals[String(bout.oppId)].heat = 1; // settled for now!
+        }
+      }
+      if (bout.isSuperfight) {
+        save.doubleChamp = true;
+        unlock("double_champ");
+        unlock("superfight_win");
+        lines.push(["DOUBLE-CHAMP 2-BELT BONUS", fmtMoney(150000)]);
+        totalCash += 150000;
+        hypeGain += 60;
+      }
+      if (result.method !== "KO" || Number(result.p1Knockdowns || 0) >= 1) {
+        // Close wars / decisions build organic rivalry heat!
+        escalateRivalry(save, bout.oppId, 1, "BACK-AND-FORTH WAR");
+      }
       if (save.streak >= 5) unlock("streak_5");
       if (save.streak >= 10) unlock("streak_10");
       if (bout.isShortNotice) unlock("short_notice");
@@ -2189,13 +2638,24 @@
     } else {
       save.losses++;
       save.streak = 0;
-      hypeGain += 3;
+      if (bout.isRival) {
+        // Brutal Grudge Match loss penalty: viral humiliation (-25 hype) & -25% show purse fine!
+        var grudgeFine = Math.round(showPurse * 0.25);
+        totalCash = Math.max(0, totalCash - grudgeFine);
+        hypeGain -= 25;
+        lines.push(["GRUDGE LOSS FINE (-25% PURSE & -25 HYPE)", "-" + fmtMoney(grudgeFine)]);
+      } else {
+        hypeGain += 3;
+      }
       save.gauntlet = null;
+      // Losing to an opponent instantly makes them your Bitter Rival!
+      var rvLoss = escalateRivalry(save, bout.oppId, 2, "AVENGING DEFEAT");
+      if (rvLoss) rvLoss.losses = (rvLoss.losses || 0) + 1;
     }
 
     save.cash += totalCash;
     save.totalEarnings = (save.totalEarnings || 0) + totalCash;
-    save.hype += hypeGain;
+    save.hype = Math.max(0, (save.hype || 0) + hypeGain);
     if ((save.totalEarnings || 0) >= 1000000) unlock("millionaire");
     if ((save.showman || 0) >= 45) unlock("showman_star");
     if ((save.respect || 0) >= 45) unlock("martial_master");
@@ -2204,16 +2664,19 @@
     if (!save.gauntlet) {
       save.campActionsLeft = 1;
       save.pendingChoice = null;
-    save.socialBuffs = { purseBonusPct: 0, powerBonus: 0, kickBonus: 0, hpBonus: 0, chinBonus: 0, koBounty: 0, r1MysticBonus: false };
+      save.socialBuffs = { purseBonusPct: 0, powerBonus: 0, kickBonus: 0, hpBonus: 0, chinBonus: 0, koBounty: 0, r1MysticBonus: false };
       save.pendingTwist = null;
       save.preCutsceneDoneFor = -1;
     }
+    simulateDivisionalWeek(save, bout.oppId, !!result.won);
     pushPostFightSocial(save, bout, result);
     writeSave(save);
 
     var root = ensureOverlay();
     window.__STORY_CAREER_OPEN__ = true;
     root.style.display = "flex";
+    void root.offsetWidth;
+    root.classList.add("modal-open");
     activeBout = bout;
 
     renderPostFightModal(root, save, bout, result, { lines: lines, totalCash: totalCash, hypeGain: hypeGain, newTrophies: newTrophies }, function () {
@@ -2245,18 +2708,169 @@
     if (!root) return;
     window.__STORY_CAREER_OPEN__ = true;
     root.style.display = "flex";
+    void root.offsetWidth;
+    root.classList.add("modal-open");
+    if (typeof window.syncGrandPrixMainMenuButton === "function") {
+      window.syncGrandPrixMainMenuButton();
+    }
     renderCareerUI();
   };
 
   window.closeCareerMode = function () {
     var root = ensureOverlay();
     window.__STORY_CAREER_OPEN__ = false;
-    if (root) root.style.display = "none";
+    if (root) {
+      root.classList.remove("modal-open");
+      setTimeout(function () {
+        if (!window.__STORY_CAREER_OPEN__) root.style.display = "none";
+      }, 160);
+    }
     if (typeof window.resetCareerButton === "function") {
       window.resetCareerButton();
+    }
+    if (typeof window.syncGrandPrixMainMenuButton === "function") {
+      window.syncGrandPrixMainMenuButton();
     }
     if (typeof window.focusGameCanvas === "function") {
       window.focusGameCanvas();
     }
   };
+
+  // ==================== HIDDEN PREVIEW / FILMING JUMP MENU (SHIFT + P IN CAREER HUB) ====================
+  var BACKUP_KEY = "bsmma_story_career_backup_v1";
+  function openPreviewJumpModal() {
+    var save = loadSave();
+    if (!save) return;
+    var existing = document.getElementById("career-preview-jump");
+    if (existing) { existing.remove(); return; }
+
+    var hasBackup = !!(window.localStorage && window.localStorage.getItem(BACKUP_KEY));
+    var wrap = document.createElement("div");
+    wrap.id = "career-preview-jump";
+    wrap.className = "cpj-backdrop";
+    wrap.innerHTML =
+      '<div class="bsb-panel cpj-card">' +
+        '<div class="cpj-head">' +
+          pxSpan("PREVIEW / FILMING JUMP MENU (SHIFT+P)", "80", 0.48, "#ffea52") +
+          '<button id="cpj-close" type="button" class="bsb-btn blue-btn" style="min-height:28px;padding:3px 10px;">' + pxSpan("CLOSE", "80", 0.42) + '</button>' +
+        '</div>' +
+        '<div class="cpj-grid">' +
+          '<button type="button" class="bsb-btn blue-btn cpj-btn" data-jump="act1">' + pxSpan("ACT I: BACKYARD (BOUT 1)", "80", 0.40) + '</button>' +
+          '<button type="button" class="bsb-btn blue-btn cpj-btn" data-jump="act2">' + pxSpan("ACT II: VEGAS (BOUT 4)", "80", 0.40) + '</button>' +
+          '<button type="button" class="bsb-btn blue-btn cpj-btn" data-jump="act3">' + pxSpan("ACT III: UFC TOP-15 (BOUT 7)", "80", 0.40) + '</button>' +
+          '<button type="button" class="bsb-btn blue-btn cpj-btn" data-jump="act4">' + pxSpan("ACT IV: TOKYO TOUR (BOUT 11)", "80", 0.40) + '</button>' +
+          '<button type="button" class="bsb-btn gold-btn cpj-btn" data-jump="act5">' + pxSpan("ACT V: WHITE HOUSE TITLE", "80", 0.40) + '</button>' +
+          '<button type="button" class="bsb-btn gold-btn cpj-btn" data-jump="act6">' + pxSpan("ACT VI: CHAMP SANDBOX", "80", 0.40) + '</button>' +
+        '</div>' +
+        '<div class="cpj-grid" style="margin-top:4px;">' +
+          '<button type="button" class="bsb-btn cpj-btn" data-jump="rival">' + pxSpan("SPARK GRUDGE RIVALRY", "80", 0.38, "#ffea52") + '</button>' +
+          '<button type="button" class="bsb-btn cpj-btn" data-jump="twist">' + pxSpan("TRIGGER FIGHT WEEK TWIST", "80", 0.38, "#ffea52") + '</button>' +
+          '<button type="button" class="bsb-btn blue-btn cpj-btn" data-jump="boost">' + pxSpan("+$250K & +5 CAMP PTS", "80", 0.38, "#4ade80") + '</button>' +
+          '<button type="button" class="bsb-btn gold-btn cpj-btn" data-jump="double">' + pxSpan("CROWN 2X DOUBLE CHAMP", "80", 0.38) + '</button>' +
+        '</div>' +
+        '<div class="cpj-foot">' +
+          '<button type="button" class="bsb-btn blue-btn cpj-btn" data-jump="backup">' + pxSpan("BACKUP REAL SAVE", "80", 0.38, "#38bdf8") + '</button>' +
+          '<button type="button" class="bsb-btn gold-btn cpj-btn" data-jump="restore" ' + (hasBackup ? '' : 'disabled') + '>' + pxSpan("RESTORE REAL SAVE", "80", 0.38) + '</button>' +
+        '</div>' +
+      '</div>';
+
+    var root = ensureOverlay();
+    (root || document.body).appendChild(wrap);
+    hydrate(wrap);
+
+    function applyJump(kind) {
+      playCareerClick();
+      var s = loadSave();
+      if (!s) return;
+      if (kind === "backup") {
+        try { window.localStorage.setItem(BACKUP_KEY, JSON.stringify(s)); } catch (e) {}
+        playCareerCash();
+        wrap.remove();
+        openPreviewJumpModal();
+        return;
+      }
+      if (kind === "restore") {
+        try {
+          var rawB = window.localStorage.getItem(BACKUP_KEY);
+          if (rawB) {
+            window.localStorage.setItem(SAVE_KEY, rawB);
+            playCareerCash();
+            wrap.remove();
+            renderCareerUI();
+          }
+        } catch (e) {}
+        return;
+      }
+      var setAct = function (bIdx, w, kos, cash, hype, statLv, trophies) {
+        s.boutIndex = bIdx;
+        s.wins = w; s.losses = Math.min(1, Math.floor(bIdx / 6)); s.kos = kos;
+        s.streak = Math.min(w, 6); s.bestStreak = Math.max(s.bestStreak || 0, s.streak);
+        s.cash = cash; s.totalEarnings = Math.max(s.totalEarnings || 0, cash);
+        s.hype = hype; s.campActionsLeft = 2; s.gauntlet = null;
+        s.preCutsceneDoneFor = -1; s.twistRolledFor = -1; s.pendingTwist = null;
+        Object.keys(s.stats).forEach(function (k) { s.stats[k] = statLv; });
+        trophies.forEach(function (t) { if (s.trophies.indexOf(t) === -1) s.trophies.push(t); });
+        ensureLivingRankings(s);
+      };
+      if (kind === "act1") setAct(0, 0, 0, 1200, 12, 2, []);
+      if (kind === "act2") setAct(3, 3, 2, 12000, 55, 3, ["first_win", "backyard_champ"]);
+      if (kind === "act3") setAct(6, 6, 4, 48000, 130, 5, ["first_win", "backyard_champ", "regional_king", "ufc_contract"]);
+      if (kind === "act4") setAct(10, 10, 7, 165000, 250, 7, ["first_win", "backyard_champ", "regional_king", "ufc_contract", "top_10_ranked"]);
+      if (kind === "act5") setAct(12, 12, 9, 320000, 340, 8, ["first_win", "backyard_champ", "regional_king", "ufc_contract", "top_10_ranked", "tokyo_legend"]);
+      if (kind === "act6") {
+        setAct(STORY_BOUTS.length, 18, 14, 950000, 480, 9, ["first_win", "backyard_champ", "regional_king", "ufc_contract", "top_10_ranked", "tokyo_legend", "world_champ", "freedom_250", "story_complete"]);
+        s.defenses = Math.max(s.defenses || 0, 2);
+        s.sandboxMode = "superfight";
+      }
+      if (kind === "rival") {
+        var curB = getCurrentBout(s);
+        escalateRivalry(s, curB.oppId, 3, "BLOOD FEUD");
+      }
+      if (kind === "twist") {
+        var tw = FIGHT_WEEK_TWISTS[Math.floor(Math.random() * FIGHT_WEEK_TWISTS.length)];
+        s.twistRolledFor = s.boutIndex;
+        s.pendingTwist = { id: tw.id, resolved: false, acceptedShortNotice: false };
+      }
+      if (kind === "boost") {
+        s.cash += 250000;
+        s.totalEarnings = (s.totalEarnings || 0) + 250000;
+        s.campActionsLeft += 5;
+        playCareerCash();
+      }
+      if (kind === "double") {
+        s.doubleChamp = true;
+        if (s.trophies.indexOf("world_champ") === -1) s.trophies.push("world_champ");
+        if (s.trophies.indexOf("double_champ") === -1) s.trophies.push("double_champ");
+        playCareerCash();
+      }
+      writeSave(s);
+      wrap.remove();
+      activeSubTab = "fight";
+      renderCareerUI();
+    }
+
+    wrap.querySelectorAll("[data-jump]").forEach(function (b) {
+      b.onclick = function () { applyJump(b.getAttribute("data-jump")); };
+    });
+    document.getElementById("cpj-close").onclick = function () { playCareerClick(); wrap.remove(); };
+    wrap.onclick = function (e) { if (e.target === wrap) wrap.remove(); };
+  }
+
+  window.addEventListener("keydown", function (e) {
+    if (!window.__STORY_CAREER_OPEN__ || window.__CAF_STUDIO_OPEN__) return;
+    if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+    if (e.shiftKey && (e.key === "P" || e.key === "p")) {
+      e.preventDefault();
+      e.stopPropagation();
+      openPreviewJumpModal();
+      return;
+    }
+    if (e.key === "Escape") {
+      var pj = document.getElementById("career-preview-jump");
+      if (pj) { e.preventDefault(); e.stopPropagation(); pj.remove(); return; }
+      e.preventDefault();
+      e.stopPropagation();
+      window.closeCareerMode();
+    }
+  }, true);
 })();

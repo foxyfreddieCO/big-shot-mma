@@ -234,20 +234,28 @@
 
   function loadImageUrl(url, cb) {
     if (!url) { cb(null); return; }
-    var resolved = (window.__OFFLINE_DATA_URIS__ && window.__OFFLINE_DATA_URIS__[url]) || url;
-    if (imgLoadCache[resolved]) {
+    var isData = url.indexOf("data:") === 0;
+    var resolved = isData ? url : ((window.__OFFLINE_DATA_URIS__ && window.__OFFLINE_DATA_URIS__[url]) || url);
+    if (!isData && imgLoadCache[resolved]) {
       cb(imgLoadCache[resolved]);
       return;
     }
     var im = new Image();
-    im.crossOrigin = "anonymous";
+    if (!isData) im.crossOrigin = "anonymous";
     im.onload = function () {
-      imgLoadCache[resolved] = im;
+      if (!isData) imgLoadCache[resolved] = im;
       cb(im);
     };
     im.onerror = function () { cb(null); };
     im.src = resolved;
   }
+
+  window.clearTotFreezeCache = function (fighterId) {
+    var keys = Object.keys(freezeFrameCache);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].indexOf(":" + fighterId + ":") !== -1) delete freezeFrameCache[keys[i]];
+    }
+  };
 
   // Extract a single frame from a custom limb PNG (handles 2x2 head sheets or horizontal strips)
   function imageToSingleFrameCanvas(img, targetW, targetH, isHead) {
@@ -462,6 +470,7 @@
       });
     }
   }
+  window.renderFighterFreezeFrame = renderFighterFreezeFrame;
 
   // Fallback portrait cutout (only used if Stencyl sprites haven't loaded yet)
   function applyCutoutPortrait(imgEl, srcUrl) {
@@ -760,6 +769,9 @@
     if (storyActive && storyActive.p1Stats && storyActive.p1Stats.record) {
       p1Phys.record = storyActive.p1Stats.record;
     }
+    if (storyActive && storyActive.p1Stats && storyActive.p1Stats.oppRecord) {
+      p2Phys.record = storyActive.p1Stats.oppRecord;
+    }
     var p1Stats = computeFighterStats(true, p1, cfg);
     var p2Stats = computeFighterStats(false, p2, cfg);
     var isBoxingMode = !!(cfg.opts && cfg.opts.extraMode && cfg.opts.extraMode.boxingMode);
@@ -775,6 +787,7 @@
     var towerSub = theme.subTitle;
     var p1Badge = "1";
     var p2Badge = "2";
+    var hypeBanner = null;
     if (cfg.opts && cfg.opts.grandPrix) {
       towerTitle = "PRIDE GRAND PRIX";
       towerSub = "BOUT " + cfg.opts.grandPrix.boutNumber + " OF 4";
@@ -783,10 +796,19 @@
       towerSub = cfg.opts.extraMode.chyronText || "SPECIAL BOUT";
     } else if (storyActive && storyActive.bout) {
       towerTitle = storyActive.bout.title || theme.division;
-      towerSub = storyActive.bout.isTitle ? "CHAMPIONSHIP" : "CAREER BOUT";
+      towerSub = storyActive.bout.isSuperfight ? "DOUBLE-CHAMP SUPERFIGHT"
+               : storyActive.bout.isRival ? "GRUDGE MATCH • RIVALRY"
+               : (storyActive.bout.isTitle ? "CHAMPIONSHIP" : "CAREER BOUT");
       if (storyActive.p1Stats && storyActive.p1Stats.rank) p1Badge = storyActive.p1Stats.rank;
       if (storyActive.p1Stats && storyActive.p1Stats.oppRank) p2Badge = storyActive.p1Stats.oppRank;
       else if (storyActive.bout.isTitle) p2Badge = "C";
+      if (storyActive.bout.isSuperfight) {
+        hypeBanner = { text: "★ DOUBLE-CHAMP SUPERFIGHT • 2 BELTS ON THE LINE ★", cls: "gold" };
+      } else if (storyActive.bout.isRival) {
+        hypeBanner = { text: "🔥 GRUDGE MATCH • BITTER RIVALRY (+40% PURSE) 🔥", cls: "rival" };
+      } else if (storyActive.p1Stats && storyActive.p1Stats.doubleChamp) {
+        hypeBanner = { text: "★★ TWO-DIVISION UNDISPUTED CHAMPION ★★", cls: "gold" };
+      }
     }
 
     var rows = [
@@ -825,7 +847,9 @@
       rows: rows,
       isBoxingMode: isBoxingMode,
       winnerSide: null,
-      canRematch: false
+      canRematch: false,
+      hypeBanner: hypeBanner,
+      koSnapshot: null
     }, overlay, onDone, null);
   };
 
@@ -843,8 +867,19 @@
     activePostRematch = null;
     var overlay = document.getElementById("mma-tale-overlay");
     if (overlay) {
-      overlay.style.display = "none";
-      overlay.innerHTML = "";
+      overlay.classList.add("tot-fade-out");
+      setTimeout(function () {
+        if (!window.__TALE_OF_TAPE_OPEN__ && !window.__POST_FIGHT_STATS_OPEN__) {
+          overlay.style.display = "none";
+          overlay.classList.remove("tot-fade-out");
+          overlay.innerHTML = "";
+        }
+        if (typeof window.syncGrandPrixMainMenuButton === "function") {
+          window.syncGrandPrixMainMenuButton();
+        }
+        if (typeof cb === "function") cb();
+      }, 160);
+      return;
     }
     if (typeof window.syncGrandPrixMainMenuButton === "function") {
       window.syncGrandPrixMainMenuButton();
@@ -921,7 +956,9 @@
       rows: statRows,
       isBoxingMode: !!summary.isBoxingMode,
       winnerSide: winnerSide,
-      canRematch: !!(summary.canRematch && typeof onRematch === "function")
+      canRematch: !!(summary.canRematch && typeof onRematch === "function"),
+      koSnapshot: summary.koSnapshot || null,
+      hypeBanner: null
     }, overlay, onContinue, onRematch);
   };
 
@@ -951,6 +988,12 @@
     var f2Top = d.p2Lines[1] ? d.p2Lines[0] : "BLUE CORNER";
     var f2Bot = d.p2Lines[1] ? d.p2Lines[1] : d.p2Lines[0];
     var progHtml = isPost ? '' : '<div class="tot-prog-track"><div class="tot-prog-fill"></div></div>';
+    function pxBtnSpan(label, scale) {
+      return '<span class="px-txt" data-font="80" data-scale="' + scale + '" data-text="' + escHtml(label) + '"></span>';
+    }
+    var finishBtnHtml = (isPost && d.koSnapshot)
+      ? '<div class="tot-finish-btn-wrap"><button id="tot-finish-btn" class="bsb-btn gold-btn tot-finish-btn" type="button">' + pxBtnSpan("* FINISH MOMENT *", 0.72) + '</button></div>'
+      : '';
     var stageBody = "";
 
     // ==================== 1. WHITE HOUSE — UFC FREEDOM 250 ====================
@@ -992,7 +1035,7 @@
                 '<div class="tot-f250-div">' + escHtml(d.towerTitle) + '</div>' +
                 '<div class="tot-f250-sub"><i>&#9733;</i> ' + escHtml(d.towerSub) + ' <i>&#9733;</i></div>' +
               '</div>' +
-              '<div class="tot-f250-rows">' + f250RowsHtml + '</div>' +
+              '<div class="tot-f250-rows">' + f250RowsHtml + finishBtnHtml + '</div>' +
               '<div class="tot-f250-foot">' +
                 '<div class="tot-f250-brand">' + escHtml(theme.bottomBrand) + '</div>' +
                 progHtml +
@@ -1048,7 +1091,7 @@
               '<div class="tot-pride-jp left">プライド・ファイティング</div>' +
               '<div class="tot-pride-jp right">さいたまスーパーアリーナ</div>' +
               '<div class="tot-pride-head"><div class="tot-pride-div">' + escHtml(d.towerTitle) + '</div><div class="tot-pride-sub">' + escHtml(d.towerSub) + '</div></div>' +
-              '<div class="tot-pride-rows">' + prideRowsHtml + '</div>' +
+              '<div class="tot-pride-rows">' + prideRowsHtml + finishBtnHtml + '</div>' +
               '<div class="tot-pride-foot"><div class="tot-pride-brand">' + escHtml(theme.bottomBrand) + '</div>' + progHtml + '</div>' +
             '</div>' +
           '</div>' +
@@ -1092,7 +1135,7 @@
               '<div class="tot-col-pillar"></div>' +
               '<div class="tot-col-tablet">' +
                 '<div class="tot-col-head"><div class="tot-col-div">' + escHtml(d.towerTitle) + '</div><div class="tot-col-sub">' + escHtml(d.towerSub) + '</div></div>' +
-                '<div class="tot-col-rows">' + colRowsHtml + '</div>' +
+                '<div class="tot-col-rows">' + colRowsHtml + finishBtnHtml + '</div>' +
                 '<div class="tot-col-foot"><div class="tot-col-brand">' + escHtml(theme.bottomBrand) + '</div>' + progHtml + '</div>' +
               '</div>' +
               '<div class="tot-col-pillar"></div>' +
@@ -1133,7 +1176,7 @@
             '<div class="tot-veg-glass">' +
               '<div class="tot-veg-tube left"></div><div class="tot-veg-tube right"></div>' +
               '<div class="tot-veg-head"><div class="tot-veg-div">' + escHtml(d.towerTitle) + '</div><div class="tot-veg-sub">' + escHtml(d.towerSub) + '</div></div>' +
-              '<div class="tot-veg-rows">' + vegRowsHtml + '</div>' +
+              '<div class="tot-veg-rows">' + vegRowsHtml + finishBtnHtml + '</div>' +
               '<div class="tot-veg-foot"><div class="tot-veg-brand">' + escHtml(theme.bottomBrand) + '</div>' + progHtml + '</div>' +
             '</div>' +
           '</div>' +
@@ -1170,7 +1213,7 @@
             '<div class="tot-tok-hud">' +
               '<div class="tot-tok-topbar"><span>戦 // NEO-TOKYO</span><span>' + (isPost ? 'FINAL DATA' : 'LIVE FEED') + '</span></div>' +
               '<div class="tot-tok-head"><div class="tot-tok-div">' + escHtml(d.towerTitle) + '</div><div class="tot-tok-sub">' + escHtml(d.towerSub) + '</div></div>' +
-              '<div class="tot-tok-rows">' + tokRowsHtml + '</div>' +
+              '<div class="tot-tok-rows">' + tokRowsHtml + finishBtnHtml + '</div>' +
               '<div class="tot-tok-foot"><div class="tot-tok-brand">' + escHtml(theme.bottomBrand) + '</div>' + progHtml + '</div>' +
             '</div>' +
           '</div>' +
@@ -1213,7 +1256,7 @@
             '<div class="tot-ufc-tower">' +
               '<div class="tot-ufc-crest"><div class="tot-ufc-crest-top">' + escHtml(theme.crestTop) + '</div><div class="tot-ufc-crest-line"></div><div class="tot-ufc-crest-sub">' + escHtml(theme.crestSub) + '</div></div>' +
               '<div class="tot-ufc-head"><div class="tot-ufc-div">' + escHtml(d.towerTitle) + '</div><div class="tot-ufc-sub">' + escHtml(d.towerSub) + '</div></div>' +
-              '<div class="tot-ufc-rows">' + ufcRowsHtml + '</div>' +
+              '<div class="tot-ufc-rows">' + ufcRowsHtml + finishBtnHtml + '</div>' +
               '<div class="tot-ufc-foot"><div class="tot-ufc-brand">' + escHtml(theme.bottomBrand) + '</div>' + progHtml + '</div>' +
             '</div>' +
             '<div class="tot-ufc-rail right"><span>' + escHtml(theme.ticker + theme.ticker) + '</span></div>' +
@@ -1236,19 +1279,42 @@
 
     var actionControlsHtml = isPost
       ? ('<div class="tot-post-actions">' +
-           (d.canRematch ? '<button id="tot-rematch-btn" class="tot-post-btn rematch" type="button">REMATCH</button>' : '') +
-           '<button id="tot-continue-btn" class="tot-post-btn cont" type="button">CONTINUE &rsaquo;</button>' +
+           (d.canRematch ? '<button id="tot-rematch-btn" class="bsb-btn blue-btn tot-post-btn" type="button">' + pxBtnSpan("REMATCH", 0.88) + '</button>' : '') +
+           '<button id="tot-continue-btn" class="bsb-btn gold-btn tot-post-btn" type="button">' + pxBtnSpan("CONTINUE >", 0.88) + '</button>' +
          '</div>')
-      : '<button id="tot-skip-btn" class="tot-skip-btn" type="button">SKIP &rsaquo;</button>';
+      : '<button id="tot-skip-btn" class="bsb-btn tot-skip-btn" type="button">' + pxBtnSpan("SKIP >", 0.86) + '</button>';
+
+    var hypeBannerHtml = d.hypeBanner
+      ? '<div class="tot-hype-banner ' + escHtml(d.hypeBanner.cls || '') + '">' + escHtml(d.hypeBanner.text) + '</div>'
+      : '';
+
+    var koModalHtml = (isPost && d.koSnapshot)
+      ? ('<div id="tot-ko-modal" class="tot-ko-modal">' +
+           '<div class="tot-ko-modal-card">' +
+             '<div class="tot-ko-modal-head">' +
+               '<div class="tot-ko-modal-title">&#9733; FINISH MOMENT</div>' +
+               '<div class="tot-ko-modal-sub">' + escHtml(d.towerSub || "KNOCKOUT") + '</div>' +
+             '</div>' +
+             '<img src="' + d.koSnapshot + '" alt="Finish Moment" />' +
+             '<button id="tot-ko-modal-close" class="bsb-btn tot-ko-modal-close" type="button">' + pxBtnSpan("CLOSE", 0.82) + '</button>' +
+           '</div>' +
+         '</div>')
+      : '';
 
     overlay.innerHTML =
       '<div class="tot-stage ' + theme.cls + (isPost ? ' tot-postfight-mode' : '') + '">' +
         '<img class="tot-venue-bg" src="' + d.venueBgUrl + '" alt="Arena" />' +
         '<div class="tot-venue-tint"></div>' +
         fxHtml +
+        hypeBannerHtml +
         actionControlsHtml +
         stageBody +
+        koModalHtml +
       '</div>';
+
+    if (typeof window.hydratePixelTexts === "function") {
+      window.hydratePixelTexts(overlay);
+    }
 
     overlay.classList.remove("tot-fade-out");
     overlay.style.display = "flex";
@@ -1276,6 +1342,29 @@
     }
 
     if (isPost) {
+      var finBtn = document.getElementById("tot-finish-btn");
+      var koModal = document.getElementById("tot-ko-modal");
+      var koClose = document.getElementById("tot-ko-modal-close");
+      if (finBtn && koModal) {
+        finBtn.onclick = function (e) {
+          e.preventDefault(); e.stopPropagation();
+          playSubtleTick(520, 0.05, 0.05);
+          koModal.classList.add("open");
+        };
+        koModal.onclick = function (e) {
+          if (e.target === koModal) {
+            e.preventDefault(); e.stopPropagation();
+            koModal.classList.remove("open");
+          }
+        };
+      }
+      if (koClose && koModal) {
+        koClose.onclick = function (e) {
+          e.preventDefault(); e.stopPropagation();
+          playSubtleTick(360, 0.04, 0.04);
+          koModal.classList.remove("open");
+        };
+      }
       var contBtn = document.getElementById("tot-continue-btn");
       if (contBtn) {
         contBtn.onclick = function (e) {
@@ -1314,6 +1403,15 @@
       return;
     }
     if (window.__POST_FIGHT_STATS_OPEN__) {
+      var koMod = document.getElementById("tot-ko-modal");
+      if (koMod && koMod.classList.contains("open")) {
+        if (e.key === " " || e.key === "Enter" || e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          koMod.classList.remove("open");
+        }
+        return;
+      }
       if (e.key === " " || e.key === "Enter" || e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
