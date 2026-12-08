@@ -1734,9 +1734,46 @@
     } catch (e) {}
   }
 
+  // Procedural arena crowd roar (filtered noise swell) for KOs, knockdowns & big combos
+  var lastCrowdRoarMs = 0;
+  function playCrowdRoarSfx(intensity) {
+    var now = Date.now();
+    if (now - lastCrowdRoarMs < 900) return;
+    var ctx = getModAudioCtx();
+    if (!ctx || ctx.state !== "running") return;
+    lastCrowdRoarMs = now;
+    try {
+      var k = Math.max(0.2, Math.min(1, intensity || 0.5));
+      var dur = 0.7 + k * 1.1;
+      var t0 = ctx.currentTime;
+      var len = Math.floor(ctx.sampleRate * dur);
+      var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      var ch = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      var src = ctx.createBufferSource();
+      src.buffer = buf;
+      var bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(700, t0);
+      bp.frequency.linearRampToValueAtTime(1100 + k * 500, t0 + dur * 0.35);
+      bp.frequency.linearRampToValueAtTime(600, t0 + dur);
+      bp.Q.setValueAtTime(0.7, t0);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.10 + k * 0.16, t0 + dur * 0.28);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(ctx.destination);
+      src.start(t0);
+      src.stop(t0 + dur);
+    } catch (e) {}
+  }
+
   function clearKoSlowMo() {}
   function triggerKoSlowMo() {
     if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring) return;
+    playCrowdRoarSfx(1);
     // Grab the exact clean impact frame FIRST before the brief white flash overlays it!
     captureKoSnapshot();
     state.koFlashUntil = Date.now() + 180;
@@ -1850,6 +1887,8 @@
       state.p1ComboCount = 1;
     }
     state.p1ComboExpires = now + comboWinMs;
+    if (state.p1ComboCount === 4) playCrowdRoarSfx(0.45);
+    else if (state.p1ComboCount === 7) playCrowdRoarSfx(0.8);
     state.sparringP2LastHitMs = now;
     if (state.fightStats) {
       state.fightStats.p1Strikes++;
