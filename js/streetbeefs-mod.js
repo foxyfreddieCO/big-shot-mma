@@ -1406,7 +1406,7 @@
     { name: "CHRIS LEE",    short: "J3", lens: "CONTROL" }
   ];
 
-  function resetRoundStats() {
+  function resetRoundStats(ga) {
     state.roundStats = {
       p1Strikes: 0, p2Strikes: 0,
       p1Kicks: 0,   p2Kicks: 0,
@@ -1415,7 +1415,9 @@
       p1Counters: 0,
       p1MaxCombo: 0,
       p1Kds: 0, p2Kds: 0,
-      p1Dmg: 0, p2Dmg: 0
+      p1Dmg: 0, p2Dmg: 0,
+      startP1Hp: ga ? Number(ga.getGameAttribute("P1HP") || 75) : null,
+      startP2Hp: ga ? Number(ga.getGameAttribute("P2HP") || 80) : null
     };
   }
 
@@ -1433,51 +1435,75 @@
     var p1LK = rs.p1LowKicks || 0;
     var p2LK = rs.p2LowKicks || 0;
     var p1C = rs.p1Counters || 0;
-    // Note: rs.p2Kds = times P2 was knocked down (i.e. knockdowns SCORED by P1!)
+    // rs.p2Kds = knockdowns SCORED by P1; rs.p1Kds = knockdowns SCORED by P2
     var p1ScoredKds = Math.max(rs.p2Kds || 0, Number(ga ? (ga.getGameAttribute("P2Knockdowns") || 0) : 0));
     var p2ScoredKds = Math.max(rs.p1Kds || 0, Number(ga ? (ga.getGameAttribute("P1Knockdowns") || 0) : 0));
-    var p1Dmg = rs.p1Dmg || (p1S * 3);
-    var p2Dmg = rs.p2Dmg || (p2S * 3);
+
+    // Measure TRUE HP damage dealt this round (actual HP bar lost + tracked strike damage + KD bonus)
+    var curP1Hp = ga ? Number(ga.getGameAttribute("P1HP") || 0) : 0;
+    var curP2Hp = ga ? Number(ga.getGameAttribute("P2HP") || 0) : 0;
+    var maxP1Hp = ga ? Math.max(1, Number(ga.getGameAttribute("P1MaxHP") || (state.p1HeadBeh && state.p1HeadBeh._Barend) || 75)) : 75;
+    var maxP2Hp = ga ? Math.max(1, Number(ga.getGameAttribute("P2MaxHP") || (state.p2HeadBeh && state.p2HeadBeh._Barend) || 80)) : 80;
+    var startP1 = (typeof rs.startP1Hp === "number") ? rs.startP1Hp : maxP1Hp;
+    var startP2 = (typeof rs.startP2Hp === "number") ? rs.startP2Hp : maxP2Hp;
+    var hpLostByP2 = Math.max(0, startP2 - curP2Hp) + p1ScoredKds * Math.round(maxP2Hp * 0.45);
+    var hpLostByP1 = Math.max(0, startP1 - curP1Hp) + p2ScoredKds * Math.round(maxP1Hp * 0.45);
+    // Percentage of opponent's health bar taken this round (fair even when max HP differs!)
+    var p1HpPctDealt = (hpLostByP2 / maxP2Hp) * 100;
+    var p2HpPctDealt = (hpLostByP1 / maxP1Hp) * 100;
+    var p1Dmg = Math.max(rs.p1Dmg || 0, Math.round(hpLostByP2));
+    var p2Dmg = Math.max(rs.p2Dmg || 0, Math.round(hpLostByP1));
     var p1RawScore = Number(ga ? (ga.getGameAttribute("P1Score") || 0) : 0);
     var p2RawScore = Number(ga ? (ga.getGameAttribute("P2Score") || 0) : 0);
+    var kdDiff = p1ScoredKds - p2ScoredKds;
 
-    // 3 distinct judge scoring lenses so close rounds can produce real Split/Majority decisions!
+    // Clear-winner sanity check: if one fighter clearly won BOTH volume AND actual HP damage (without losing KDs),
+    // all 3 judges MUST agree on the winner! Judges only split on genuinely close/contrasting rounds.
+    var p1ClearDom = (kdDiff > 0) || (kdDiff === 0 && p1S >= p2S && p1HpPctDealt > p2HpPctDealt + 4);
+    var p2ClearDom = (kdDiff < 0) || (kdDiff === 0 && p2S >= p1S && p2HpPctDealt > p1HpPctDealt + 4);
+
+    // 3 distinct judge scoring lenses using TRUE HP damage, strikes, kicks, counters & KDs
     var judgeMetrics = [
       // J1: Volume & clean strikes
       {
-        p1: p1S * 1.45 + p1RawScore * 0.45 + p1C * 1.6 + (p1HK + p1LK) * 1.2 + p1ScoredKds * 15,
-        p2: p2S * 1.45 + p2RawScore * 0.45 + (p2HK + p2LK) * 1.2 + p2ScoredKds * 15
+        p1: p1S * 1.5 + p1RawScore * 0.4 + p1HpPctDealt * 0.35 + p1C * 1.5 + p1ScoredKds * 28,
+        p2: p2S * 1.5 + p2RawScore * 0.4 + p2HpPctDealt * 0.35 + p2ScoredKds * 28
       },
-      // J2: Damage, head kicks & knockdowns
+      // J2: Impact (TRUE HP% taken + head kicks + knockdowns)
       {
-        p1: p1Dmg * 0.52 + p1S * 0.85 + p1HK * 3.8 + p1LK * 1.4 + p1ScoredKds * 18,
-        p2: p2Dmg * 0.52 + p2S * 0.85 + p2HK * 3.8 + p2LK * 1.4 + p2ScoredKds * 18
+        p1: p1HpPctDealt * 1.35 + p1HK * 4.0 + p1S * 0.55 + p1ScoredKds * 32,
+        p2: p2HpPctDealt * 1.35 + p2HK * 4.0 + p2S * 0.55 + p2ScoredKds * 32
       },
-      // J3: Precision, counters & kicks
+      // J3: Control & Precision (counters + kicks + balanced damage & volume)
       {
-        p1: p1S * 1.10 + p1C * 4.2 + p1HK * 2.6 + p1LK * 1.8 + p1ScoredKds * 16,
-        p2: p2S * 1.10 + p2HK * 2.6 + p2LK * 1.8 + p2ScoredKds * 16 + (p2Dmg > p1Dmg ? 1.8 : 0)
+        p1: p1S * 1.0 + p1HpPctDealt * 0.8 + p1C * 4.5 + (p1HK + p1LK) * 1.8 + p1ScoredKds * 30,
+        p2: p2S * 1.0 + p2HpPctDealt * 0.8 + (p2HK + p2LK) * 1.8 + p2ScoredKds * 30
       }
     ];
 
     var judgeScores = judgeMetrics.map(function (m, idx) {
-      var kdDiff = p1ScoredKds - p2ScoredKds;
-      var diff = m.p1 - m.p2;
+      var p1WinsRound;
+      if (p1ClearDom) p1WinsRound = true;
+      else if (p2ClearDom) p1WinsRound = false;
+      else if (Math.abs(m.p1 - m.p2) < 0.8) {
+        p1WinsRound = (p1HpPctDealt >= p2HpPctDealt);
+      } else {
+        p1WinsRound = (m.p1 > m.p2);
+      }
+
+      // STRICT 10-Point Must: 10-8 ONLY with a knockdown OR an overwhelming 3x blowout!
       var s1 = 10, s2 = 9;
-      if (Math.abs(diff) < 1.0 && kdDiff === 0) {
-        // Razor-close round: slight deterministic tiebreak per judge lens
-        if (idx === 0) { s1 = p1S >= p2S ? 10 : 9; s2 = s1 === 10 ? 9 : 10; }
-        else if (idx === 1) { s1 = p1Dmg >= p2Dmg ? 10 : 9; s2 = s1 === 10 ? 9 : 10; }
-        else { s1 = (p1C > 0 || p1HK >= p2HK) ? 10 : 9; s2 = s1 === 10 ? 9 : 10; }
-      } else if (diff >= 0) {
+      if (p1WinsRound) {
         s1 = 10;
+        var blowoutP1 = (p1HpPctDealt >= Math.max(38, p2HpPctDealt * 3 + 22)) && (p1S >= p2S * 2.5 + 8);
         if (kdDiff >= 2) s2 = 7;
-        else if (kdDiff >= 1 || diff >= 22) s2 = 8;
+        else if (kdDiff >= 1 || blowoutP1) s2 = 8;
         else s2 = 9;
       } else {
         s2 = 10;
+        var blowoutP2 = (p2HpPctDealt >= Math.max(38, p1HpPctDealt * 3 + 22)) && (p2S >= p1S * 2.5 + 8);
         if (kdDiff <= -2) s1 = 7;
-        else if (kdDiff <= -1 || diff <= -22) s1 = 8;
+        else if (kdDiff <= -1 || blowoutP2) s1 = 8;
         else s1 = 9;
       }
       return { judge: MMA_JUDGES[idx].name, short: MMA_JUDGES[idx].short, lens: MMA_JUDGES[idx].lens, p1: s1, p2: s2 };
@@ -1499,15 +1525,19 @@
     }
     if (p1S !== p2S) {
       var hiN = p1S > p2S ? n1 : n2;
-      reasons.push(hiN + " LED CLEAN STRIKES " + Math.max(p1S, p2S) + "-" + Math.min(p1S, p2S));
+      reasons.push(hiN + " LED STRIKES " + Math.max(p1S, p2S) + "-" + Math.min(p1S, p2S));
     } else {
-      reasons.push("DEAD-EVEN STRIKING (" + p1S + "-" + p2S + ")");
+      reasons.push("EVEN STRIKES (" + p1S + "-" + p2S + ")");
+    }
+    if (Math.abs(p1HpPctDealt - p2HpPctDealt) >= 5) {
+      var dmgN = p1HpPctDealt > p2HpPctDealt ? n1 : n2;
+      reasons.push(dmgN + " DEALT MORE DAMAGE (" + Math.round(Math.max(p1HpPctDealt, p2HpPctDealt)) + "% VS " + Math.round(Math.min(p1HpPctDealt, p2HpPctDealt)) + "% HP)");
     }
     if (p1HK > 0 && p1Votes >= p2Votes) reasons.push(p1HK + " HEAD KICK" + (p1HK > 1 ? "S" : ""));
     else if (p2HK > 0 && p2Votes > p1Votes) reasons.push(p2HK + " HEAD KICK" + (p2HK > 1 ? "S" : ""));
     if (p1C > 0 && p1Votes >= p2Votes) reasons.push(p1C + " COUNTER" + (p1C > 1 ? "S" : ""));
-    var splitNote = (p1Votes === 2 || p2Votes === 2) ? " (SPLIT 2-1 AMONG JUDGES)" : "";
-    var explanation = winnerName + " TOOK RD " + rNum + ": " + reasons.join(" • ") + splitNote;
+    var splitNote = (p1Votes === 2 || p2Votes === 2) ? " (2-1 SPLIT)" : "";
+    var explanation = winnerName + " WON RD " + rNum + ": " + reasons.join(" • ") + splitNote;
 
     var entry = {
       round: rNum,
@@ -3143,7 +3173,7 @@
           var curRound = Number(h.Round || 1);
           if (curRound > state.lastRoundNum && !h.RoundOver) {
             state.lastRoundNum = curRound;
-            resetRoundStats();
+            resetRoundStats(ga);
             state.cornerAdviceRound = -1;
             state.cornerAdviceLines = null;
             state.p1Guard = 100;
@@ -4522,6 +4552,9 @@
         }
         layoutMainMenu();
         Script.runLater(10, layoutMainMenu, null);
+        if (typeof window.hideBsmmaLoadingScreen === "function") {
+          window.hideBsmmaLoadingScreen();
+        }
         return res;
       };
 
@@ -5256,8 +5289,8 @@
             }
           }
 
-          // 0-scorecard. Redesigned 16-Bit UFC Broadcast 3-Judge Scorecard UI (covers vanilla bright-red box completely!)
-          if (roundOverHud && !fightOver) {
+          // 0-scorecard. Redesigned 16-Bit UFC Broadcast 3-Judge Scorecard UI (covers vanilla bright-red box on BOTH between-rounds AND KO!)
+          if (roundOverHud) {
             var curRSc = Math.max(1, Number(ga.getGameAttribute("Round") || 1));
             var p1ScName = getDisplayFighterName(true, Engine);
             var p2ScName = getDisplayFighterName(false, Engine);

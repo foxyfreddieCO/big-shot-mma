@@ -49,7 +49,7 @@
 	<script type="text/javascript" src="./js/tale-of-the-tape.js?v=24"></script>
 	<script type="text/javascript" src="./assets/caf_base_bundle.js?v=2"></script>
 	<script type="text/javascript" src="./js/caf-engine.js?v=3"></script>
-	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=53"></script>
+	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=54"></script>
 
 	<script>
 		window.addEventListener("touchmove", function (event) { event.preventDefault(); }, { capture: false, passive: false });
@@ -309,8 +309,12 @@
 		}
 
 		.bsb-portrait-box.p2-box {
-			aspect-ratio: 46 / 62;
+			aspect-ratio: 88 / 86;
 			background: #235599;
+		}
+		.bsb-portrait-box.p2-box img {
+			object-fit: cover;
+			object-position: center top;
 		}
 
 		.bsb-portrait-box img {
@@ -3983,10 +3987,83 @@
 			padding-top: 6px;
 			border-top: 2px solid rgba(140, 194, 255, 0.25);
 		}
+		/* 16-Bit Pixel-Art UFC Championship Belt Loading Screen */
+		#bsmma-loading-screen {
+			position: fixed;
+			inset: 0;
+			z-index: 99999;
+			background: #060a14 url("./assets/loading_ufc_belt.png?v=1") center/contain no-repeat;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: flex-end;
+			padding-bottom: 5.5vh;
+			transition: opacity 0.28s ease-out;
+		}
+		#bsmma-loading-screen.loaded {
+			opacity: 0;
+			pointer-events: none;
+		}
+		.bsmma-load-wrap {
+			width: min(440px, 78vw);
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 8px;
+			background: rgba(6, 10, 20, 0.84);
+			border: 3px solid #000000;
+			box-shadow: inset 0 0 0 2px #facc15, 0 6px 22px rgba(0, 0, 0, 0.85);
+			border-radius: 4px;
+			padding: 10px 16px 12px;
+		}
+		.bsmma-load-title {
+			font-family: 'Barlow Condensed', 'Impact', sans-serif;
+			font-size: 20px;
+			font-weight: 900;
+			letter-spacing: 0.18em;
+			color: #facc15;
+			text-shadow: 2px 2px 0 #000;
+			text-transform: uppercase;
+		}
+		.bsmma-load-track {
+			width: 100%;
+			height: 12px;
+			background: #0d1628;
+			border: 2px solid #000;
+			box-shadow: inset 0 0 0 1px #3c78c8;
+			border-radius: 2px;
+			overflow: hidden;
+		}
+		.bsmma-load-bar {
+			width: 35%;
+			height: 100%;
+			background: linear-gradient(90deg, #d97706, #facc15, #fef08a);
+			animation: bsmmaLoadPulse 1.35s ease-in-out infinite;
+		}
+		@keyframes bsmmaLoadPulse {
+			0%   { width: 12%; margin-left: 0%; }
+			50%  { width: 58%; margin-left: 28%; }
+			100% { width: 18%; margin-left: 82%; }
+		}
 	</style>
 </head>
 
 <body>
+	<div id="bsmma-loading-screen">
+		<div class="bsmma-load-wrap">
+			<div class="bsmma-load-title">BIG SHOT MMA &bull; LOADING ARENA...</div>
+			<div class="bsmma-load-track"><div class="bsmma-load-bar"></div></div>
+		</div>
+	</div>
+	<script>
+		window.hideBsmmaLoadingScreen = function () {
+			var el = document.getElementById("bsmma-loading-screen");
+			if (!el || el.classList.contains("loaded")) return;
+			el.classList.add("loaded");
+			setTimeout(function () { try { el.style.display = "none"; } catch (e) {} }, 320);
+		};
+		setTimeout(function () { if (window.hideBsmmaLoadingScreen) window.hideBsmmaLoadingScreen(); }, 7500);
+	</script>
 	<div id="stage-wrap">
 		<div id="noncontent"></div>
 
