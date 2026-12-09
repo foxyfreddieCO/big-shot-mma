@@ -1233,7 +1233,9 @@
         likes: 230, acted: false, reply: ""
       });
     }
-    save.socialPosts = newPosts.concat(save.socialPosts || []).slice(0, 12);
+    // Keep only the fresh current fight-week posts (drop stale posts from previous fights!)
+    save.socialPosts = newPosts;
+    activeFeedSubTab = "pending";
   }
 
   function getPostActionButtons(p, save) {
@@ -1276,11 +1278,18 @@
     ];
   }
 
+  var activeFeedSubTab = "pending"; // "pending" | "answered"
+
   function renderFeedTab(slot, root, save) {
     seedInitialSocialFeed(save);
     var buffs = ensureSocialBuffs(save);
     var bout = getCurrentBout(save);
     var canPost = save.socialPostUsedFor !== save.boutIndex;
+
+    var allPosts = Array.isArray(save.socialPosts) ? save.socialPosts : [];
+    var pendingPosts = allPosts.filter(function (p) { return !p.acted; });
+    var answeredPosts = allPosts.filter(function (p) { return !!p.acted; });
+    var shownPosts = (activeFeedSubTab === "answered") ? answeredPosts : pendingPosts;
 
     // Summarize active stacked CageGram fight-week buffs so the player sees the real payoff!
     var buffTags = [];
@@ -1298,7 +1307,7 @@
         '</div>'
       : '';
 
-    var postsHtml = (save.socialPosts || []).map(function (p) {
+    var postsHtml = shownPosts.length ? shownPosts.map(function (p) {
       var kind = inferPostKind(p);
       var isOwnPost = p.author === makeHandle(save.fighterName);
       var badgeCol = kind === "rival" ? "#ff6b81"
@@ -1339,7 +1348,26 @@
         replyHtml +
         actionsHtml +
       '</div>';
-    }).join("");
+    }).join("") : (
+      '<div class="social-post-card" style="text-align:center;padding:18px 12px;">' +
+        pxSpan(
+          activeFeedSubTab === "answered"
+            ? "NO ANSWERED POSTS YET THIS FIGHT WEEK. REPLY TO POSTS IN NEEDS REPLY!"
+            : "ALL CAUGHT UP! YOU RESPONDED TO EVERY POST THIS FIGHT WEEK.",
+          "80", 0.44, "#9eb7de", 660, "center"
+        ) +
+      '</div>'
+    );
+
+    var feedSubTabsHtml =
+      '<div class="career-feed-subtabs">' +
+        '<button type="button" class="bsb-btn ' + (activeFeedSubTab === "pending" ? "gold-btn" : "blue-btn") + ' cf-subtab-btn" data-ftab="pending">' +
+          pxSpan("NEEDS REPLY (" + pendingPosts.length + ")", "80", 0.42) +
+        '</button>' +
+        '<button type="button" class="bsb-btn ' + (activeFeedSubTab === "answered" ? "gold-btn" : "blue-btn") + ' cf-subtab-btn" data-ftab="answered">' +
+          pxSpan("RECENT ANSWERED (" + answeredPosts.length + ")", "80", 0.42) +
+        '</button>' +
+      '</div>';
 
     var weeklyMerch = calcSocialCash(save, 0.22);
     var postBarHtml = canPost
@@ -1356,9 +1384,18 @@
           pxSpan("CAGEGRAM - EARN CASH, FREE CAMPS & FIGHT BUFFS!", "80", 0.46, "#ffea52") +
           postBarHtml +
         '</div>' +
+        feedSubTabsHtml +
         activeBuffsHtml +
         '<div class="career-feed-list">' + postsHtml + '</div>' +
       '</div>';
+
+    slot.querySelectorAll(".cf-subtab-btn[data-ftab]").forEach(function (tb) {
+      tb.onclick = function () {
+        playCareerClick();
+        activeFeedSubTab = tb.getAttribute("data-ftab") || "pending";
+        renderCareerHub(root, save);
+      };
+    });
 
     // Wire 3 distinct weekly post buttons!
     var btnCallout = document.getElementById("cf-post-callout");
@@ -1734,6 +1771,31 @@
       beltBadgeHtml = '<span class="career-belt-emblem yard" title="Streetbeefs Backyard Champion">&#127942; YARD BELT</span>';
     }
 
+    seedInitialSocialFeed(save);
+    var pendingFeedCount = (save.socialPosts || []).filter(function (p) { return !p.acted; }).length;
+    var freeCampCount = (!save.gauntlet && (save.campActionsLeft || 0) > 0) ? save.campActionsLeft : 0;
+
+    var cornerPills = [];
+    if (freeCampCount > 0 && activeSubTab !== "camp") {
+      cornerPills.push(
+        '<button type="button" class="career-corner-pill camp" data-jump-tab="camp">' +
+          '<span class="ccp-dot"></span>' +
+          pxSpan(freeCampCount + " FREE CAMP" + (freeCampCount > 1 ? "S" : "") + " READY!", "80", 0.38, "#4ade80") +
+        '</button>'
+      );
+    }
+    if (pendingFeedCount > 0 && activeSubTab !== "feed") {
+      cornerPills.push(
+        '<button type="button" class="career-corner-pill feed" data-jump-tab="feed">' +
+          '<span class="ccp-dot"></span>' +
+          pxSpan(pendingFeedCount + " NEW CAGEGRAM POST" + (pendingFeedCount > 1 ? "S" : "") + "!", "80", 0.38, "#ffea52") +
+        '</button>'
+      );
+    }
+    var cornerNotifHtml = cornerPills.length
+      ? '<div class="career-corner-notifs">' + cornerPills.join("") + '</div>'
+      : '';
+
     root.innerHTML =
       '<div class="bsb-screen career-screen" style="background-image:linear-gradient(rgba(7,12,24,0.78),rgba(7,12,24,0.92)),url(\'' + resolveBgUrl(hubBg) + '\');">' +
         '<div class="bsb-header">' +
@@ -1756,20 +1818,35 @@
           '</div>' +
           '<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">' +
             '<button class="bsb-btn ' + (activeSubTab === "fight" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="fight" type="button">' + pxSpan(isPostGame ? "SANDBOX" : "FIGHT", "80", 0.46) + '</button>' +
-            '<button class="bsb-btn ' + (activeSubTab === "camp" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="camp" type="button">' + pxSpan("CAMP(" + save.campActionsLeft + ")", "80", 0.44) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "camp" ? "gold-btn" : "blue-btn") + ' career-tab-btn has-notif-anchor" data-ctab="camp" type="button">' +
+              pxSpan("CAMP(" + save.campActionsLeft + ")", "80", 0.44) +
+              (freeCampCount > 0 ? '<span class="career-notif-dot camp">' + freeCampCount + '</span>' : '') +
+            '</button>' +
             '<button class="bsb-btn ' + (activeSubTab === "ranks" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="ranks" type="button">' + pxSpan("RANKS", "80", 0.46) + '</button>' +
-            '<button class="bsb-btn ' + (activeSubTab === "feed" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="feed" type="button">' + pxSpan("FEED", "80", 0.46) + '</button>' +
+            '<button class="bsb-btn ' + (activeSubTab === "feed" ? "gold-btn" : "blue-btn") + ' career-tab-btn has-notif-anchor" data-ctab="feed" type="button">' +
+              pxSpan("FEED", "80", 0.46) +
+              (pendingFeedCount > 0 ? '<span class="career-notif-dot feed">' + pendingFeedCount + '</span>' : '') +
+            '</button>' +
             '<button class="bsb-btn ' + (activeSubTab === "trophies" ? "gold-btn" : "blue-btn") + ' career-tab-btn" data-ctab="trophies" type="button">' + pxSpan("TROPHIES " + save.trophies.length + "/" + TROPHIES.length, "80", 0.40) + '</button>' +
             '<button id="ch-menu-btn" class="bsb-btn career-tab-btn" type="button">' + pxSpan("MENU", "80", 0.46) + '</button>' +
           '</div>' +
         '</div>' +
         '<div class="career-body" id="career-body-slot"></div>' +
+        cornerNotifHtml +
       '</div>';
 
     root.querySelectorAll(".career-tab-btn[data-ctab]").forEach(function (b) {
       b.onclick = function () {
         playCareerClick();
         activeSubTab = b.getAttribute("data-ctab");
+        renderCareerHub(root, save);
+      };
+    });
+    root.querySelectorAll(".career-corner-pill[data-jump-tab]").forEach(function (p) {
+      p.onclick = function () {
+        playCareerClick();
+        activeSubTab = p.getAttribute("data-jump-tab");
+        if (activeSubTab === "feed") activeFeedSubTab = "pending";
         renderCareerHub(root, save);
       };
     });

@@ -60,6 +60,19 @@
         "skinHex": "#6c3a25",
         "shortsHex": "#333f4b",
         "trimHex": "#ffffff"
+      },
+      "11": {
+        "name": "CONOR MCGREGOR",
+        "maxHp": 70,
+        "power": 1.5,
+        "chin": 5,
+        "speed": 7,
+        "kickChance": 65,
+        "aggressive": false,
+        "archetype": "counter_striker",
+        "skinHex": "#e2905e",
+        "shortsHex": "#ffffff",
+        "trimHex": "#121212"
       }
     },
     "p2": {
@@ -122,6 +135,19 @@
         "skinHex": "#6c3a25",
         "shortsHex": "#333f4b",
         "trimHex": "#ffffff"
+      },
+      "16": {
+        "name": "CONOR MCGREGOR",
+        "maxHp": 70,
+        "power": 1.5,
+        "chin": 5,
+        "speed": 7,
+        "kickChance": 65,
+        "aggressive": false,
+        "archetype": "counter_striker",
+        "skinHex": "#e2905e",
+        "shortsHex": "#ffffff",
+        "trimHex": "#121212"
       }
     }
   },

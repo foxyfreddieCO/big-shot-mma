@@ -693,7 +693,124 @@
     stage.style.transform = "scale(" + scale.toFixed(4) + ")";
   }
 
+  var taleThemeAudio = null;
+  var taleThemeFadeTimer = null;
+  var taleThemeDelayTimer = null;
+
+  function isGameMuted() {
+    try {
+      var HX = window.__SB_HX__;
+      var Eng = HX && HX["com.stencyl.Engine"];
+      if (Eng && Eng.engine && Eng.engine.getGameAttribute("Mute")) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function setTapeProgressDuration(sec) {
+    try {
+      var fills = document.querySelectorAll("#mma-tale-overlay .tot-prog-fill");
+      for (var i = 0; i < fills.length; i++) {
+        fills[i].style.animationDuration = Math.max(1, Number(sec) || 34.5).toFixed(2) + "s";
+      }
+    } catch (e) {}
+  }
+
+  function startTaleTheme(onFinishCb, onFallbackCb) {
+    if (taleThemeDelayTimer) {
+      clearTimeout(taleThemeDelayTimer);
+      taleThemeDelayTimer = null;
+    }
+    if (taleThemeFadeTimer) {
+      clearInterval(taleThemeFadeTimer);
+      taleThemeFadeTimer = null;
+    }
+    if (isGameMuted()) {
+      if (typeof onFallbackCb === "function") onFallbackCb();
+      return;
+    }
+    try {
+      if (!taleThemeAudio) {
+        var b64 = window.__OFFLINE_FILES__ && window.__OFFLINE_FILES__["assets/sfx/tale_of_the_tape.mp3"];
+        var src = b64 ? ("data:audio/mpeg;base64," + b64) : "./assets/sfx/tale_of_the_tape.mp3?v=1";
+        taleThemeAudio = new Audio(src);
+        taleThemeAudio.preload = "auto";
+        taleThemeAudio.loop = false;
+      }
+      var aud = taleThemeAudio;
+      aud.pause();
+      aud.currentTime = 0;
+      aud.volume = 0.65;
+      aud.onended = function () {
+        if (window.__TALE_OF_TAPE_OPEN__ && typeof onFinishCb === "function") {
+          onFinishCb();
+        }
+      };
+      var syncDur = function () {
+        if (aud.duration && isFinite(aud.duration) && aud.duration > 1) {
+          setTapeProgressDuration(aud.duration + 0.45);
+        }
+      };
+      aud.onloadedmetadata = syncDur;
+      if (aud.readyState >= 1) syncDur();
+
+      // Slight 450ms cinematic beat before the Tale of the Tape theme kicks in!
+      taleThemeDelayTimer = setTimeout(function () {
+        taleThemeDelayTimer = null;
+        if (!window.__TALE_OF_TAPE_OPEN__ || isGameMuted()) return;
+        try {
+          aud.currentTime = 0;
+          aud.volume = 0.65;
+          var p = aud.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(function () {
+              if (window.__TALE_OF_TAPE_OPEN__ && typeof onFallbackCb === "function") onFallbackCb();
+            });
+          }
+        } catch (e) {
+          if (window.__TALE_OF_TAPE_OPEN__ && typeof onFallbackCb === "function") onFallbackCb();
+        }
+      }, 450);
+    } catch (e) {
+      if (typeof onFallbackCb === "function") onFallbackCb();
+    }
+  }
+
+  function stopTaleTheme(immediate) {
+    if (taleThemeDelayTimer) {
+      clearTimeout(taleThemeDelayTimer);
+      taleThemeDelayTimer = null;
+    }
+    if (taleThemeFadeTimer) {
+      clearInterval(taleThemeFadeTimer);
+      taleThemeFadeTimer = null;
+    }
+    if (!taleThemeAudio) return;
+    try {
+      taleThemeAudio.onended = null;
+      if (immediate) {
+        taleThemeAudio.pause();
+        taleThemeAudio.currentTime = 0;
+        return;
+      }
+      var aud = taleThemeAudio;
+      var startVol = aud.volume || 0.65;
+      var steps = 8;
+      var step = 0;
+      taleThemeFadeTimer = setInterval(function () {
+        step++;
+        var v = Math.max(0, startVol * (1 - step / steps));
+        try { aud.volume = v; } catch (e) {}
+        if (step >= steps) {
+          clearInterval(taleThemeFadeTimer);
+          taleThemeFadeTimer = null;
+          try { aud.pause(); aud.currentTime = 0; } catch (e) {}
+        }
+      }, 40);
+    } catch (e) {}
+  }
+
   function finishTape(immediate) {
+    stopTaleTheme(immediate);
     if (activeTimer) {
       clearTimeout(activeTimer);
       activeTimer = null;
@@ -1465,9 +1582,23 @@
           finishTape(true);
         };
       }
+      // Keep Tale of the Tape open until the theme finishes (with 450ms intro beat); fallback to 4.5s if muted!
+      setTapeProgressDuration(34.5);
       activeTimer = setTimeout(function () {
         finishTape(false);
-      }, 4500);
+      }, 40000);
+      startTaleTheme(
+        function () {
+          finishTape(false);
+        },
+        function () {
+          setTapeProgressDuration(4.5);
+          if (activeTimer) clearTimeout(activeTimer);
+          activeTimer = setTimeout(function () {
+            finishTape(false);
+          }, 4500);
+        }
+      );
     }
   }
 
