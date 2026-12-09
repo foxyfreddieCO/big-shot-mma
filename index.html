@@ -35,7 +35,7 @@
 	<!-- Direct file:// Offline Asset Bundle (only loaded when opened locally via file://; skipped on Vercel/web!) -->
 	<script>
 		if (window.location && window.location.protocol === "file:") {
-			document.write('<script type="text/javascript" src="./assets/offline-bundle.js?v=20"><\/script>');
+			document.write('<script type="text/javascript" src="./assets/offline-bundle.js?v=21"><\/script>');
 		}
 	</script>
 	<script type="text/javascript" src="./js/poki-sdk.js?v=18"></script>
@@ -49,7 +49,7 @@
 	<script type="text/javascript" src="./js/tale-of-the-tape.js?v=26"></script>
 	<script type="text/javascript" src="./assets/caf_base_bundle.js?v=2"></script>
 	<script type="text/javascript" src="./js/caf-engine.js?v=3"></script>
-	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=55"></script>
+	<script type="text/javascript" src="./js/streetbeefs-mod.js?v=56"></script>
 
 	<script>
 		window.addEventListener("touchmove", function (event) { event.preventDefault(); }, { capture: false, passive: false });
@@ -4127,6 +4127,154 @@
 			50%  { width: 58%; margin-left: 28%; }
 			100% { width: 18%; margin-left: 82%; }
 		}
+
+		/* ==================== SMOOTH MENU TRANSITIONS & 3D PERSPECTIVE ANIMATIONS ==================== */
+		#mma-fight-menu,
+		#champ-venue-modal,
+		#story-career-modal,
+		#mma-gp-menu,
+		#mma-modes-menu,
+		#caf-studio-modal {
+			perspective: 1100px;
+			transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+		}
+		/* 3D Spring Entrance for all standard arcade screens (excluding .em-screen which uses inline stage scale) */
+		.bsb-screen:not(.em-screen) {
+			transform-style: preserve-3d;
+			transform: rotateX(9deg) translateY(20px) scale(0.94);
+			opacity: 0;
+			transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease-out;
+		}
+		.modal-open .bsb-screen:not(.em-screen),
+		#mma-gp-menu[style*="flex"] .bsb-screen:not(.em-screen) {
+			transform: rotateX(0deg) translateY(0) scale(1);
+			opacity: 1;
+		}
+		/* Smooth 3D entrance for Extra Modes inner blocks without fighting .em-screen inline scale() */
+		/* IMPORTANT: use `backwards` (NOT `both`) so animations release `transform` for live mouse-follow 3D tilt! */
+		.em-screen > .bsb-header,
+		.em-screen > .em-hub-grid,
+		.em-screen > .gp-select-grid,
+		.em-screen > .bsb-footer {
+			animation: menu3dSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+		}
+		.em-screen > .em-hub-grid,
+		.em-screen > .gp-select-grid { animation-delay: 0.04s; }
+		.em-screen > .bsb-footer { animation-delay: 0.08s; }
+
+		/* Staggered 3D Panel & Card Entrances */
+		.bsb-panel {
+			animation: menu3dCardIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+		}
+		.bsb-grid > .bsb-panel:nth-child(1),
+		.gp-select-grid > .bsb-panel:nth-child(1) { animation-delay: 0.03s; }
+		.bsb-grid > .bsb-panel:nth-child(2),
+		.gp-select-grid > .bsb-panel:nth-child(2) { animation-delay: 0.08s; }
+		.bsb-grid > .bsb-panel:nth-child(3) { animation-delay: 0.13s; }
+
+		/* Extra Modes Cards: 3D Flip-In + Live Mouse-Follow 3D Tilt */
+		.em-mode-card {
+			position: relative;
+			transform-style: preserve-3d;
+			animation: menu3dCardIn 0.30s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+			transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.14s ease, box-shadow 0.18s ease;
+		}
+		.em-mode-card:nth-child(2) { animation-delay: 0.03s; }
+		.em-mode-card:nth-child(3) { animation-delay: 0.05s; }
+		.em-mode-card:nth-child(4) { animation-delay: 0.07s; }
+		.em-mode-card:nth-child(5) { animation-delay: 0.09s; }
+		.em-mode-card:nth-child(6) { animation-delay: 0.11s; }
+		.em-mode-card:nth-child(7) { animation-delay: 0.13s; }
+		.em-mode-card:nth-child(8) { animation-delay: 0.15s; }
+		.em-mode-card:nth-child(9) { animation-delay: 0.17s; }
+		.em-mode-card:hover {
+			box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 10px 22px rgba(0, 0, 0, 0.78), 0 4px 0 rgba(0, 0, 0, 0.9);
+		}
+
+		/* Smooth Career Tab & Card Transitions */
+		.career-body > * {
+			animation: menu3dSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+		}
+		.social-post-card,
+		.career-trophy-card,
+		.cr-rank-row,
+		.camp-drill-card,
+		.career-card-main,
+		.gp-fighter-card,
+		.gp-opp-card,
+		.tot-judge-pill {
+			position: relative;
+			transform-style: preserve-3d;
+			animation: menu3dCardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+			transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+		}
+
+		/* Live Mouse-Follow 3D Fighter Portraits, Venue Stage & Roster Thumbs */
+		.bsb-portrait-box,
+		.bsb-portrait-frame,
+		.bsb-venue-stage,
+		.bsb-thumb {
+			position: relative;
+			transform-style: preserve-3d;
+			transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+		}
+		.bsb-portrait-box:hover,
+		.bsb-portrait-frame:hover,
+		.bsb-venue-stage:hover {
+			box-shadow: 0 0 0 2px #facc15, 0 12px 26px rgba(0, 0, 0, 0.80);
+		}
+		/* Dynamic 3D Specular Sheen while tilting */
+		.bsmma-3d-tilting {
+			transition: transform 0.06s linear, box-shadow 0.16s ease !important;
+			will-change: transform;
+		}
+		.bsmma-3d-tilting::after {
+			content: "";
+			position: absolute;
+			inset: 0;
+			pointer-events: none;
+			border-radius: inherit;
+			background: radial-gradient(circle at var(--tilt-mx, 50%) var(--tilt-my, 50%), rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 64%);
+			z-index: 20;
+		}
+
+		/* Silky Springy 16-Bit Buttons */
+		.bsb-btn {
+			transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.10s ease, box-shadow 0.12s ease;
+		}
+		.bsb-btn:hover {
+			transform: perspective(500px) translateY(-2px) scale(1.06);
+		}
+		.bsb-btn:active {
+			transform: scale(0.97) translateY(2px);
+		}
+
+		@keyframes menu3dSlideIn {
+			from {
+				opacity: 0;
+				transform: perspective(900px) rotateX(9deg) translateY(16px) scale(0.97);
+			}
+			to {
+				opacity: 1;
+				transform: perspective(900px) rotateX(0deg) translateY(0) scale(1);
+			}
+		}
+		@keyframes menu3dCardIn {
+			from {
+				opacity: 0;
+				transform: perspective(800px) rotateX(11deg) translateY(14px) scale(0.96);
+			}
+			to {
+				opacity: 1;
+				transform: perspective(800px) rotateX(0deg) translateY(0) scale(1);
+			}
+		}
+		@media (prefers-reduced-motion: reduce) {
+			.bsb-screen, .bsb-panel, .em-mode-card, .career-body > *, .social-post-card {
+				animation: none !important;
+				transition: opacity 0.15s ease !important;
+			}
+		}
 	</style>
 </head>
 
@@ -4145,6 +4293,76 @@
 			setTimeout(function () { try { el.style.display = "none"; } catch (e) {} }, 320);
 		};
 		setTimeout(function () { if (window.hideBsmmaLoadingScreen) window.hideBsmmaLoadingScreen(); }, 7500);
+
+		// Real-Time Mouse-Follow 3D Perspective Tilt + Specular Sheen across ALL interactive menu cards!
+		(function () {
+			if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) return;
+			var activeCard = null;
+			var TILT_SEL = [
+				".bsb-venue-stage",
+				".bsb-portrait-box",
+				".bsb-portrait-frame",
+				".bsb-thumb",
+				".em-mode-card",
+				".career-card-main",
+				".camp-drill-card",
+				".social-post-card",
+				".career-trophy-card",
+				".gp-fighter-card",
+				".gp-opp-card",
+				".tot-judge-pill"
+			].join(", ");
+
+			function clearTilt(el) {
+				if (!el) return;
+				el.classList.remove("bsmma-3d-tilting");
+				el.style.transform = "";
+				el.style.removeProperty("--tilt-mx");
+				el.style.removeProperty("--tilt-my");
+			}
+
+			document.addEventListener("pointermove", function (e) {
+				var target = e.target && e.target.closest ? e.target.closest(TILT_SEL) : null;
+				if (activeCard && activeCard !== target) {
+					clearTilt(activeCard);
+					activeCard = null;
+				}
+				if (!target) return;
+				activeCard = target;
+				var r = target.getBoundingClientRect();
+				if (!r.width || !r.height) return;
+				var px = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+				var py = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+				var nx = px * 2 - 1;
+				var ny = py * 2 - 1;
+				var maxDeg = 8.0;
+				var liftScale = 1.03;
+				if (target.classList.contains("bsb-venue-stage") || target.classList.contains("bsb-portrait-box") || target.classList.contains("bsb-portrait-frame")) {
+					maxDeg = 12.0; liftScale = 1.05;
+				} else if (target.classList.contains("bsb-thumb")) {
+					maxDeg = 14.0; liftScale = 1.08;
+				} else if (target.classList.contains("career-card-main")) {
+					maxDeg = 4.2; liftScale = 1.012;
+				} else if (target.classList.contains("em-mode-card") || target.classList.contains("social-post-card")) {
+					maxDeg = 6.5; liftScale = 1.022;
+				}
+				var rx = (-ny * maxDeg).toFixed(2);
+				var ry = (nx * maxDeg).toFixed(2);
+				target.classList.add("bsmma-3d-tilting");
+				target.style.setProperty("--tilt-mx", (px * 100).toFixed(1) + "%");
+				target.style.setProperty("--tilt-my", (py * 100).toFixed(1) + "%");
+				target.style.transform = "perspective(650px) rotateX(" + rx + "deg) rotateY(" + ry + "deg) translateY(-3px) scale(" + liftScale + ")";
+			}, { passive: true });
+
+			document.addEventListener("pointerleave", function () {
+				clearTilt(activeCard);
+				activeCard = null;
+			});
+			window.addEventListener("blur", function () {
+				clearTilt(activeCard);
+				activeCard = null;
+			});
+		})();
 	</script>
 	<div id="stage-wrap">
 		<div id="noncontent"></div>

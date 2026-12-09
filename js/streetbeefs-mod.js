@@ -329,8 +329,9 @@
     loadPngBitmap(BitmapData, "callout:rocked",   "./assets/callout_rocked.png",    104, 50);
     loadPngBitmap(BitmapData, "callout:checked",  "./assets/callout_checked.png",   112, 50);
     loadPngBitmap(BitmapData, "callout:blocked",  "./assets/callout_blocked.png",   112, 50);
-    loadPngBitmap(BitmapData, "callout:down",     "./assets/callout_down.png",      100, 50);
-    loadPngBitmap(BitmapData, "callout:counter",  "./assets/callout_counter.png",   116, 50);
+    loadPngBitmap(BitmapData, "callout:down",        "./assets/callout_down.png",        100, 50);
+    loadPngBitmap(BitmapData, "callout:counter",     "./assets/callout_counter.png",     116, 50);
+    loadPngBitmap(BitmapData, "callout:guardbroken", "./assets/callout_guardbroken.png", 138, 50);
   }
 
   function applyBitmapToActor(actor, bmp, cacheKey) {
@@ -2304,7 +2305,8 @@
     "CHECKED!":      "callout:checked",
     "BLOCKED!":      "callout:blocked",
     "DOWN!":         "callout:down",
-    "COUNTER!":      "callout:counter"
+    "COUNTER!":      "callout:counter",
+    "GUARD BROKEN!": "callout:guardbroken"
   };
 
   function pushCallout(text, x, y) {
