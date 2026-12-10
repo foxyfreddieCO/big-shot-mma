@@ -73,6 +73,19 @@
         "skinHex": "#e2905e",
         "shortsHex": "#ffffff",
         "trimHex": "#121212"
+      },
+      "17": {
+        "name": "ISLAM MAKHACHEV",
+        "maxHp": 90,
+        "power": 1.1,
+        "chin": 7,
+        "speed": 7,
+        "kickChance": 65,
+        "aggressive": false,
+        "archetype": "kickboxer",
+        "skinHex": "#d6a389",
+        "shortsHex": "#f4f4f4",
+        "trimHex": "#272526"
       }
     },
     "p2": {
@@ -148,6 +161,19 @@
         "skinHex": "#e2905e",
         "shortsHex": "#ffffff",
         "trimHex": "#121212"
+      },
+      "24": {
+        "name": "ISLAM MAKHACHEV",
+        "maxHp": 90,
+        "power": 1.1,
+        "chin": 7,
+        "speed": 7,
+        "kickChance": 65,
+        "aggressive": false,
+        "archetype": "kickboxer",
+        "skinHex": "#d6a389",
+        "shortsHex": "#f4f4f4",
+        "trimHex": "#272526"
       }
     }
   },
