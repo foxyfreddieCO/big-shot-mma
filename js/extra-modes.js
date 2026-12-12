@@ -509,6 +509,7 @@
     var arrowSrc = getArrowSrc();
 
     var rightContent = "";
+    var showVenuePicker = meta.showVenue !== false && st.mode !== "bossrush";
     if (st.mode === "bossrush") {
       rightContent =
         '<div class="em-boss-preview-list">' +
@@ -525,7 +526,7 @@
             );
           }).join("") +
         '</div>';
-    } else {
+    } else if (showVenuePicker) {
       rightContent =
         '<div class="gp-top-controls">' +
           '<div class="gp-venue-box">' +
@@ -538,6 +539,23 @@
               '<button id="em-venue-next" class="bsb-arrow-btn sm-arrow right" type="button"><img class="px-img" src="' + arrowSrc + '" alt="Next" /></button>' +
             '</div>' +
           '</div>' +
+          '<div class="gp-diff-box">' +
+            pxSpan("CPU LEVEL", "80", 0.50) +
+            '<div class="bsb-diff-row">' +
+              '<button class="bsb-btn blue-btn bsb-diff-btn em-diff-btn' + (st.diff === 1 ? ' active' : '') + '" data-diff="1" type="button">' + pxSpan("EASY", "80", 0.48) + '</button>' +
+              '<button class="bsb-btn blue-btn bsb-diff-btn em-diff-btn' + (st.diff === 2 ? ' active' : '') + '" data-diff="2" type="button">' + pxSpan("PRO", "80", 0.48) + '</button>' +
+              '<button class="bsb-btn blue-btn bsb-diff-btn em-diff-btn' + (st.diff === 3 ? ' active' : '') + '" data-diff="3" type="button">' + pxSpan("CHAMP", "80", 0.48) + '</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="em-rules-box" style="border-color:' + meta.accent + ';">' +
+          meta.rules.map(function (r) {
+            return '<div class="em-rule-line">' + pxSpan("* " + r, "80", 0.50, "#ffffff", 415) + '</div>';
+          }).join("") +
+        '</div>';
+    } else {
+      rightContent =
+        '<div class="gp-top-controls">' +
           '<div class="gp-diff-box">' +
             pxSpan("CPU LEVEL", "80", 0.50) +
             '<div class="bsb-diff-row">' +
@@ -637,7 +655,8 @@
       updateSetupCard();
     };
 
-    if (st.mode !== "bossrush") {
+    var showVenuePicker = meta.showVenue !== false && st.mode !== "bossrush";
+    if (showVenuePicker) {
       var cycleV = function (dir) {
         st.venueIdx = (st.venueIdx + dir + venues.length) % venues.length;
         playUiClick();
@@ -1239,8 +1258,11 @@
     if (!window.__MODES_HUB_OPEN__) return;
     if (e.key === "Escape") {
       e.preventDefault();
-      if (st.screen === "setup" || st.screen === "trophies") renderModesHub();
-      else window.closeModesHub();
+      if (st.screen === "setup" || st.screen === "trophies") {
+        renderModesHub();
+      } else {
+        window.closeModesHub();
+      }
     }
   }, true);
 })();

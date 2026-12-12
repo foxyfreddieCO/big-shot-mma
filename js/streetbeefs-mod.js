@@ -3365,7 +3365,7 @@
           this.actor.setAnimation("ani2");
           swapActorToKeyOrRestore(this.actor, null, "bg:ani2");
         } else {
-          // whitehouse, tokyo, vegas -> swap onto ani2 cleanly at native depth
+          // whitehouse, tokyo, vegas, pride, colosseum -> swap onto ani2 cleanly at native depth
           this.actor.setAnimation("ani2");
           swapActorToKeyOrRestore(this.actor, "bg:" + venue, "bg:ani2");
         }
@@ -3428,7 +3428,7 @@
           this.actor.setAnimation("ani3");
           swapActorToKeyOrRestore(this.actor, null, "ring:ani3");
         } else {
-          // whitehouse, tokyo, vegas -> swap onto ani3 cleanly
+          // whitehouse, tokyo, vegas, pride, colosseum -> swap onto ani3 cleanly
           this.actor.setAnimation("ani3");
           swapActorToKeyOrRestore(this.actor, "ring:" + venue, "ring:ani3");
         }

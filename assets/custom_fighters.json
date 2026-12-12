@@ -86,6 +86,45 @@
         "skinHex": "#d6a389",
         "shortsHex": "#f4f4f4",
         "trimHex": "#272526"
+      },
+      "14": {
+        "name": "ALEXANDER VOLKANOVSKI",
+        "maxHp": 75,
+        "power": 0.9,
+        "chin": 7,
+        "speed": 7,
+        "kickChance": 60,
+        "aggressive": true,
+        "archetype": "",
+        "skinHex": "#ef935f",
+        "shortsHex": "#335538",
+        "trimHex": "#d8972a"
+      },
+      "19": {
+        "name": "SEAN O\u2019 MALLEY",
+        "maxHp": 85,
+        "power": 1.4,
+        "chin": 6,
+        "speed": 8,
+        "kickChance": 75,
+        "aggressive": false,
+        "archetype": "",
+        "skinHex": "#98564d",
+        "shortsHex": "#6e1722",
+        "trimHex": "#ffffff"
+      },
+      "6": {
+        "name": "ALEX PEREIRA",
+        "maxHp": 80,
+        "power": 1.0,
+        "chin": 5,
+        "speed": 5,
+        "kickChance": 45,
+        "aggressive": false,
+        "archetype": "kickboxer",
+        "skinHex": "#f4a972",
+        "shortsHex": "#333f4b",
+        "trimHex": "#ffffff"
       }
     },
     "p2": {
@@ -174,6 +213,45 @@
         "skinHex": "#d6a389",
         "shortsHex": "#f4f4f4",
         "trimHex": "#272526"
+      },
+      "23": {
+        "name": "ALEXANDER VOLKANOVSKI",
+        "maxHp": 75,
+        "power": 0.9,
+        "chin": 7,
+        "speed": 7,
+        "kickChance": 60,
+        "aggressive": true,
+        "archetype": "",
+        "skinHex": "#ef935f",
+        "shortsHex": "#335538",
+        "trimHex": "#d8972a"
+      },
+      "29": {
+        "name": "SEAN O\u2019 MALLEY",
+        "maxHp": 85,
+        "power": 1.4,
+        "chin": 6,
+        "speed": 8,
+        "kickChance": 75,
+        "aggressive": false,
+        "archetype": "",
+        "skinHex": "#98564d",
+        "shortsHex": "#6e1722",
+        "trimHex": "#ffffff"
+      },
+      "6": {
+        "name": "ALEX PEREIRA",
+        "maxHp": 80,
+        "power": 1.0,
+        "chin": 5,
+        "speed": 5,
+        "kickChance": 45,
+        "aggressive": false,
+        "archetype": "kickboxer",
+        "skinHex": "#f4a972",
+        "shortsHex": "#333f4b",
+        "trimHex": "#ffffff"
       }
     }
   },

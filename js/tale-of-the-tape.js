@@ -902,9 +902,12 @@
 
     var towerTitle = theme.division;
     var towerSub = theme.subTitle;
+    var crestTop = theme.crestTop;
+    var crestSub = theme.crestSub;
     var p1Badge = "1";
     var p2Badge = "2";
     var hypeBanner = null;
+
     if (cfg.opts && cfg.opts.grandPrix) {
       towerTitle = "PRIDE GRAND PRIX";
       towerSub = "BOUT " + cfg.opts.grandPrix.boutNumber + " OF 4";
@@ -961,6 +964,8 @@
       p2SubColor: p2Arch.color,
       towerTitle: towerTitle,
       towerSub: towerSub,
+      crestTop: crestTop,
+      crestSub: crestSub,
       rows: rows,
       isBoxingMode: isBoxingMode,
       winnerSide: null,
@@ -1379,7 +1384,7 @@
           '<div class="tot-ufc-tower-wrap">' +
             '<div class="tot-ufc-rail left"><span>' + escHtml(theme.ticker + theme.ticker) + '</span></div>' +
             '<div class="tot-ufc-tower">' +
-              '<div class="tot-ufc-crest"><div class="tot-ufc-crest-top">' + escHtml(theme.crestTop) + '</div><div class="tot-ufc-crest-line"></div><div class="tot-ufc-crest-sub">' + escHtml(theme.crestSub) + '</div></div>' +
+              '<div class="tot-ufc-crest"><div class="tot-ufc-crest-top">' + escHtml(d.crestTop || theme.crestTop) + '</div><div class="tot-ufc-crest-line"></div><div class="tot-ufc-crest-sub">' + escHtml(d.crestSub || theme.crestSub) + '</div></div>' +
               '<div class="tot-ufc-head"><div class="tot-ufc-div">' + escHtml(d.towerTitle) + '</div><div class="tot-ufc-sub">' + escHtml(d.towerSub) + '</div></div>' +
               '<div class="tot-ufc-rows">' + ufcRowsHtml + finishBtnHtml + '</div>' +
               '<div class="tot-ufc-foot"><div class="tot-ufc-brand">' + escHtml(theme.bottomBrand) + '</div>' + progHtml + '</div>' +
