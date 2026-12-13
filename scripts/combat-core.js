@@ -3510,32 +3510,58 @@
       } catch (e) {}
     };
 
-    // Bridge for Grappling Lab (Test Mode) — isolated to extraMode.grapplingTest
+    // Bridge for Grappling Lab (Test Mode) — live in-Octagon physics & effects (isolated to extraMode.grapplingTest)
     window.__BSMMA_GRAPPLE_BRIDGE__ = {
+      getActors: function () {
+        var b1 = (state.p1Body && actorAlive(state.p1Body.actor)) ? state.p1Body : null;
+        var b2 = (state.p2Body && actorAlive(state.p2Body.actor)) ? state.p2Body : null;
+        var h1 = (state.p1HeadBeh && actorAlive(state.p1HeadBeh.actor)) ? state.p1HeadBeh : null;
+        var h2 = (state.p2HeadBeh && actorAlive(state.p2HeadBeh.actor)) ? state.p2HeadBeh : null;
+        return {
+          p1Body: b1,
+          p2Body: b2,
+          p1Head: h1,
+          p2Head: h2,
+          p1Actor: b1 ? b1.actor : null,
+          p2Actor: b2 ? b2.actor : null
+        };
+      },
       getDistance: function () {
         var b1 = state.p1Body && actorAlive(state.p1Body.actor) ? state.p1Body.actor : null;
         var b2 = state.p2Body && actorAlive(state.p2Body.actor) ? state.p2Body.actor : null;
         if (!b1 || !b2) return 120;
         return Math.abs(b2.getXCenter() - b1.getXCenter());
       },
-      getP1Char: function () {
-        var ga = Engine && Engine.engine;
-        return ga ? Number(ga.getGameAttribute("p1Char") || 1) : 1;
+      callout: function (text, x, y) {
+        try { pushCallout(text, x, y); } catch (e) {}
       },
-      getP2Char: function () {
-        var ga = Engine && Engine.engine;
-        return ga ? Number(ga.getGameAttribute("p2Char") || 2) : 2;
+      shockwave: function (x, y, color, radius) {
+        try { spawnShockwave(x, y, color || 0xfacc15, radius || 46); } catch (e) {}
+      },
+      shake: function (mag, dur) {
+        try { Script.startShakingScreen(mag || 0.007, dur || 0.22); } catch (e) {}
+      },
+      setGuard: function (isP1, up) {
+        try {
+          if (isP1 && state.p1Body) {
+            if (up) holdP1GuardUp(state.p1Body, Script, Engine);
+            else releaseP1Guard(state.p1Body, Engine);
+          } else if (!isP1 && state.p2Body) {
+            if (up) holdP2GuardUp(state.p2Body, Script, Engine);
+            else releaseP2Guard(state.p2Body, Engine);
+          }
+        } catch (e) {}
       },
       finishFight: function (loserSide, methodLabel) {
         if (loserSide === 2) {
-          dropFighterP2(Script, Engine, state.p2Head, "submission");
-          if (state.p2Head && actorAlive(state.p2Head.actor) && methodLabel) {
-            pushCallout(methodLabel, state.p2Head.actor.getXCenter() - 54, state.p2Head.actor.getY() - 36);
+          dropFighterP2(Script, Engine, state.p2HeadBeh, "submission");
+          if (state.p2HeadBeh && actorAlive(state.p2HeadBeh.actor) && methodLabel) {
+            pushCallout(methodLabel, state.p2HeadBeh.actor.getXCenter() - 54, state.p2HeadBeh.actor.getY() - 36);
           }
         } else {
-          dropFighterP1(Script, Engine, state.p1Head);
-          if (state.p1Head && actorAlive(state.p1Head.actor) && methodLabel) {
-            pushCallout(methodLabel, state.p1Head.actor.getXCenter() - 54, state.p1Head.actor.getY() - 36);
+          dropFighterP1(Script, Engine, state.p1HeadBeh);
+          if (state.p1HeadBeh && actorAlive(state.p1HeadBeh.actor) && methodLabel) {
+            pushCallout(methodLabel, state.p1HeadBeh.actor.getXCenter() - 54, state.p1HeadBeh.actor.getY() - 36);
           }
         }
       }
@@ -3697,10 +3723,11 @@
       Engine.prototype.__sbSlowMoHooked = true;
       var origEngineOnUpdate = Engine.prototype.onUpdate;
       Engine.prototype.onUpdate = function (a) {
+        var grapplingNow = false;
         if (window.BSMMA_GRAPPLING) {
           if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.grapplingTest && isFightScene(Script)) {
             window.BSMMA_GRAPPLING.tick(Engine, Script);
-            if (window.BSMMA_GRAPPLING.isBlockingStandup()) return;
+            grapplingNow = !!(window.BSMMA_GRAPPLING.isGrapplingActive && window.BSMMA_GRAPPLING.isGrapplingActive());
           } else if (document.getElementById("bsmma-grapple-hud")) {
             window.BSMMA_GRAPPLING.cleanup();
           }
@@ -3788,7 +3815,11 @@
           if (typeof window.syncGrandPrixMainMenuButton === "function") window.syncGrandPrixMainMenuButton();
           if (typeof window.syncMobileKickControls === "function") window.syncMobileKickControls();
         } catch (e) {}
-        return origEngineOnUpdate.apply(this, arguments);
+        var resU = origEngineOnUpdate.apply(this, arguments);
+        if (grapplingNow && window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.applyLivePose === "function") {
+          try { window.BSMMA_GRAPPLING.applyLivePose(Engine, Script); } catch (e) {}
+        }
+        return resU;
       };
     }
 
