@@ -278,6 +278,30 @@
 }
 .ol-code-chip:hover { background: rgba(255, 238, 0, 0.18); }
 
+.ol-rules-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  background: rgba(8, 10, 18, 0.9);
+  border: 2px solid #e10e2d;
+  color: #ffffff;
+  font-family: "Calibri", "Segoe UI", sans-serif;
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.ol-rules-chip.boxing {
+  border-color: #38bdf8;
+  background: rgba(14, 116, 144, 0.35);
+  color: #e0f2fe;
+}
+.ol-rules-chip:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
 .ol-player-tag-row {
   display: inline-flex;
   align-items: center;

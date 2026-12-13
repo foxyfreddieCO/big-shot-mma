@@ -43,6 +43,7 @@
   }
 
   function isOnMenuScreen() {
+    if (document.hidden) return false;
     if (inFightSuppressed) return false;
     var splash = document.getElementById("screen-title-splash");
     if (splash && !splash.hidden) return false;
@@ -281,6 +282,38 @@
       }
     }, { capture: true, passive: true });
   });
+
+  // Mobile Power Button / Screen Lock / App Backgrounding:
+  // Immediately pause soundtrack & clear MediaSession so iOS/Android NEVER keeps playing audio on the lock screen like Spotify!
+  var pausedByBackground = false;
+  function handleAppBackground() {
+    if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+    if (audioEl && !audioEl.paused) {
+      pausedByBackground = true;
+      try { audioEl.pause(); } catch (e) {}
+    }
+    try {
+      if (navigator.mediaSession) {
+        navigator.mediaSession.playbackState = "none";
+        navigator.mediaSession.metadata = null;
+      }
+    } catch (e) {}
+    updatePillUI();
+  }
+  function handleAppForeground() {
+    if (pausedByBackground) {
+      pausedByBackground = false;
+      if (enabled && !userPaused && !window.__BSMMA_MUTED__ && isOnMenuScreen()) {
+        loadAndPlayCurrent(false);
+      }
+    }
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) handleAppBackground();
+    else handleAppForeground();
+  });
+  window.addEventListener("pagehide", handleAppBackground);
+  window.addEventListener("freeze", handleAppBackground);
 
   // Periodic lightweight UI/screen sync (handles Story Mode, CAF Studio, Poster, Tale of the Tape, Fights seamlessly!)
   setInterval(syncState, 450);

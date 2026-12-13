@@ -386,10 +386,11 @@
     }
     return Promise.all(list.map(function (cfg) {
       return compileCaf(cfg).then(function (comp) { return cafToCustomEntry(cfg, comp); });
-    })).then(function (entries) {
-      window.__CUSTOM_FIGHTERS__.custom = nonCaf.concat(entries);
+    })).then(function (compiledEntries) {
+      var existing = window.__CUSTOM_FIGHTERS__.custom || [];
+      window.__CUSTOM_FIGHTERS__.custom = nonCaf.concat(existing.filter(function (c) { return Number(c.id) >= 950; })).concat(compiledEntries);
       if (typeof window.refreshFightNowRosters === "function") window.refreshFightNowRosters();
-      return entries;
+      return compiledEntries;
     }).catch(function (err) {
       console.error("[CAF] Sync failed:", err);
       return [];
@@ -740,6 +741,54 @@
     }
   }
 
+  function renameCaf(id, newName) {
+    var clean = String(newName || "").trim().toUpperCase().slice(0, 26);
+    if (!clean) return null;
+    var list = loadCafList();
+    var target = list.find(function (c) { return Number(c.id) === Number(id); });
+    if (!target) return null;
+    target.name = clean;
+    saveCafList(list);
+    // Also update active Story Career name if it uses this CAF
+    try {
+      var raw = localStorage.getItem("bsmma_story_career_v2");
+      if (raw) {
+        var st = JSON.parse(raw);
+        if (st && Number(st.fighterId) === Number(id)) {
+          st.fighterName = clean;
+          localStorage.setItem("bsmma_story_career_v2", JSON.stringify(st));
+        }
+      }
+    } catch (e) {}
+    return syncAllCafsToGame().then(function () { return target; });
+  }
+
+  function registerRemoteCaf(rawCfg, remoteSlotId) {
+    if (!rawCfg || typeof rawCfg !== "object") return Promise.resolve(null);
+    var slotId = Number(remoteSlotId || 951);
+    var cfg = Object.assign(defaultCaf(slotId), rawCfg, { id: slotId });
+    return compileCaf(cfg).then(function (comp) {
+      var entry = cafToCustomEntry(cfg, comp);
+      entry.isRemoteCAF = true;
+      if (!window.__CUSTOM_FIGHTERS__) {
+        window.__CUSTOM_FIGHTERS__ = { overrides: { p1: {}, p2: {} }, custom: [] };
+      }
+      if (!Array.isArray(window.__CUSTOM_FIGHTERS__.custom)) {
+        window.__CUSTOM_FIGHTERS__.custom = [];
+      }
+      window.__CUSTOM_FIGHTERS__.custom = window.__CUSTOM_FIGHTERS__.custom.filter(function (c) {
+        return Number(c.id) !== slotId;
+      });
+      window.__CUSTOM_FIGHTERS__.custom.push(entry);
+      return entry;
+    }).catch(function () { return null; });
+  }
+
+  function getCafConfigById(id) {
+    var list = loadCafList();
+    return list.find(function (c) { return Number(c.id) === Number(id); }) || null;
+  }
+
   window.openCafStudio = openStudio;
   window.closeCafStudio = closeStudio;
   window.syncAllCafsToGame = syncAllCafsToGame;
@@ -748,7 +797,10 @@
     openStudio: openStudio,
     closeStudio: closeStudio,
     syncAll: syncAllCafsToGame,
-    getList: loadCafList
+    getList: loadCafList,
+    getConfigById: getCafConfigById,
+    renameCaf: renameCaf,
+    registerRemoteCaf: registerRemoteCaf
   };
 
   if (document.readyState === "loading") {

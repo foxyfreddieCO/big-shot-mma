@@ -386,23 +386,58 @@
 
   var gridsBuilt = false;
 
+  function getFightNowFighters() {
+    var list = fighters.slice();
+    var customs = (window.__CUSTOM_FIGHTERS__ && Array.isArray(window.__CUSTOM_FIGHTERS__.custom))
+      ? window.__CUSTOM_FIGHTERS__.custom
+      : [];
+    customs.forEach(function (c) {
+      if (!c || !c.id || Number(c.id) >= 950) return;
+      var pUri = c.portraitUrl || c.portrait || (c.assets && c.assets.portrait) || "";
+      list.push({
+        id: "caf_" + c.id,
+        name: String(c.name || "CUSTOM FIGHTER").toUpperCase(),
+        p1EngineId: Number(c.id),
+        p2EngineId: Number(c.id),
+        portrait: pUri,
+        faceOffP1: c.faceOffP1 || "",
+        faceOffP2: c.faceOffP2 || "",
+        isCAF: true,
+        stats: {
+          maxHp: c.maxHp || 80,
+          power: c.power || 1.15,
+          chin: c.chin || 5,
+          speed: c.speed || 5
+        }
+      });
+    });
+    return list;
+  }
+
+  function resolvePortraitSrc(p) {
+    if (!p) return "";
+    if (p.indexOf("data:") === 0 || p.indexOf("http") === 0 || p.indexOf("./") === 0) return p;
+    return "./" + p;
+  }
+
   function buildPortraitGrids() {
     if (gridsBuilt) return;
     gridsBuilt = true;
+    var fnList = getFightNowFighters();
 
     ["p1", "p2"].forEach(function (side) {
       var listEl = el(side + "-list");
       if (!listEl) return;
       listEl.innerHTML = "";
-      fighters.forEach(function (item, idx) {
+      fnList.forEach(function (item, idx) {
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "fn-portrait-tile";
-        btn.title = item.name + " (" + computeStarRating(item).toFixed(1) + "★)";
+        btn.className = "fn-portrait-tile" + (item.isCAF ? " is-caf-tile" : "");
+        btn.title = item.name + (item.isCAF ? " [CAF]" : "") + " (" + computeStarRating(item).toFixed(1) + "★)";
         btn.setAttribute("data-idx", String(idx));
         var img = document.createElement("img");
         img.className = "px-img";
-        img.src = "./" + item.portrait;
+        img.src = resolvePortraitSrc(item.portrait);
         img.alt = item.name;
         btn.appendChild(img);
         btn.onclick = function () {
@@ -418,7 +453,8 @@
   var lastRenderedFighter = { p1: -1, p2: -1 };
 
   function renderFighterSide(side, fighterIndex, isP1, scrollSelectedIntoView) {
-    var f = fighters[fighterIndex] || fighters[0];
+    var fnList = getFightNowFighters();
+    var f = fnList[fighterIndex] || fnList[0];
     if (!f) return;
 
     var changed = (lastRenderedFighter[side] !== -1 && lastRenderedFighter[side] !== fighterIndex);
@@ -433,8 +469,12 @@
     starsEl.title = stars.toFixed(1) + " / 5.0 Stars";
 
     var faceImg = el(side + "-faceoff-img");
-    if (faceImg && window.BSMMA_RENDERER && typeof window.BSMMA_RENDERER.renderFighterFaceOff === "function") {
-      window.BSMMA_RENDERER.renderFighterFaceOff(faceImg, f, isP1);
+    if (faceImg) {
+      if (f.isCAF && (isP1 ? f.faceOffP1 : f.faceOffP2)) {
+        faceImg.src = isP1 ? f.faceOffP1 : f.faceOffP2;
+      } else if (window.BSMMA_RENDERER && typeof window.BSMMA_RENDERER.renderFighterFaceOff === "function") {
+        window.BSMMA_RENDERER.renderFighterFaceOff(faceImg, f, isP1);
+      }
     }
 
     if (changed) {
@@ -478,7 +518,7 @@
       if (backInner) window.BSMMA_FONT.render(backInner, "BACK", { color: "#ff2442", scale: 1, outline: false, shadow: true, letterSpacing: 1 });
     }
     // Top-left utility buttons (white when active, crimson red when inactive, drop shadow only)
-    ["btn-mode-1p", "btn-mode-2p", "btn-diff-1", "btn-diff-2", "btn-diff-3", "btn-random"].forEach(function (id) {
+    ["btn-mode-1p", "btn-mode-2p", "btn-diff-1", "btn-diff-2", "btn-diff-3", "btn-random", "btn-fn-caf", "btn-fn-rename-caf"].forEach(function (id) {
       var b = el(id);
       if (!b) return;
       var inner = b.querySelector(".fn-pill-inner");
@@ -522,6 +562,18 @@
       if (b) b.classList.toggle("active", uiState.difficulty === d);
     });
 
+    var fnListNow = getFightNowFighters();
+    var p1Cur = fnListNow[uiState.p1Index];
+    var p2Cur = fnListNow[uiState.p2Index];
+    var renBtn = el("btn-fn-rename-caf");
+    if (renBtn) {
+      var activeCaf = (uiState.selectStep === 1 && p2Cur && p2Cur.isCAF) ? p2Cur
+                    : (p1Cur && p1Cur.isCAF) ? p1Cur
+                    : (p2Cur && p2Cur.isCAF) ? p2Cur : null;
+      renBtn.hidden = !activeCaf;
+      renBtn.setAttribute("data-caf-id", activeCaf ? String(activeCaf.p1EngineId) : "");
+      renBtn.setAttribute("data-caf-name", activeCaf ? activeCaf.name : "");
+    }
     renderPixelButtons();
 
     var modeBanner = el("fn-mode-banner");
@@ -1082,8 +1134,9 @@
   }
 
   function launchFight() {
-    var f1 = fighters[uiState.p1Index] || fighters[0];
-    var f2 = fighters[uiState.p2Index] || fighters[1] || fighters[0];
+    var fnList = getFightNowFighters();
+    var f1 = fnList[uiState.p1Index] || fnList[0];
+    var f2 = fnList[uiState.p2Index] || fnList[1] || fnList[0];
     var v = venues[uiState.venueIndex] || venues[0];
     if (!f1 || !f2) return;
 
@@ -1207,15 +1260,51 @@
     if (vCard) vCard.onclick = function () { cycleVenue(1); };
 
     el("btn-random").onclick = function () {
-      uiState.p1Index = Math.floor(Math.random() * fighters.length);
-      uiState.p2Index = Math.floor(Math.random() * fighters.length);
-      if (fighters.length > 1 && uiState.p2Index === uiState.p1Index) {
-        uiState.p2Index = (uiState.p2Index + 1) % fighters.length;
+      var fnList = getFightNowFighters();
+      uiState.p1Index = Math.floor(Math.random() * fnList.length);
+      uiState.p2Index = Math.floor(Math.random() * fnList.length);
+      if (fnList.length > 1 && uiState.p2Index === uiState.p1Index) {
+        uiState.p2Index = (uiState.p2Index + 1) % fnList.length;
       }
       uiState.venueIndex = Math.floor(Math.random() * venues.length);
       uiState.selectStep = 2;
       renderFightNow(true);
     };
+
+    var fnCafBtn = el("btn-fn-caf");
+    if (fnCafBtn) {
+      fnCafBtn.onclick = function () {
+        if (typeof window.openCafStudio !== "function") return;
+        var fnList = getFightNowFighters();
+        var p1Cur = fnList[uiState.p1Index];
+        var p2Cur = fnList[uiState.p2Index];
+        var activeCaf = (uiState.selectStep === 1 && p2Cur && p2Cur.isCAF) ? p2Cur
+                      : (p1Cur && p1Cur.isCAF) ? p1Cur : null;
+        window.openCafStudio({
+          editId: activeCaf ? activeCaf.p1EngineId : null,
+          forceNew: !activeCaf,
+          onSave: function () {
+            if (typeof window.refreshFightNowRosters === "function") window.refreshFightNowRosters();
+          },
+          onDelete: function () {
+            if (typeof window.refreshFightNowRosters === "function") window.refreshFightNowRosters();
+          }
+        });
+      };
+    }
+
+    var fnRenameBtn = el("btn-fn-rename-caf");
+    if (fnRenameBtn) {
+      fnRenameBtn.onclick = function () {
+        var cid = Number(fnRenameBtn.getAttribute("data-caf-id") || 0);
+        var curName = fnRenameBtn.getAttribute("data-caf-name") || "CUSTOM FIGHTER";
+        if (!cid || !window.CAF_ENGINE || typeof window.CAF_ENGINE.renameCaf !== "function") return;
+        var next = window.prompt("Rename Custom Fighter (max 26 chars):", curName);
+        if (next && next.trim()) {
+          window.CAF_ENGINE.renameCaf(cid, next.trim());
+        }
+      };
+    }
 
     function handlePrimaryFightAction() {
       if (uiState.selectStep === 0) {
@@ -1552,13 +1641,14 @@
     startOnlineHostFight: function (cfg) {
       if (!cfg || !cfg.f1 || !cfg.f2) return;
       fadeWithAction(function () {
-        window.__EXTRA_MODE_FIGHT__ = null;
+        window.__EXTRA_MODE_FIGHT__ = cfg.extraMode || null;
         window.__GRAND_PRIX_FIGHT__ = null;
         uiState.inFight = true;
         showScreen("in_fight");
         if (typeof window.startCustomFight === "function") {
           window.startCustomFight(cfg.f1.p1EngineId, cfg.f2.p2EngineId, 2, cfg.venue ? cfg.venue.id : "ufc", true, {
-            _skipTape: true
+            _skipTape: true,
+            extraMode: cfg.extraMode || null
           });
         }
         if (typeof window.focusGameCanvas === "function") {
@@ -1637,6 +1727,16 @@
   window.refreshFightNowRosters = function () {
     window.__P1_ROSTER__ = buildMergedRoster(true);
     window.__P2_ROSTER__ = buildMergedRoster(false);
+    gridsBuilt = false;
+    var fnList = getFightNowFighters();
+    if (uiState.p1Index >= fnList.length) uiState.p1Index = 0;
+    if (uiState.p2Index >= fnList.length) uiState.p2Index = Math.min(1, fnList.length - 1);
+    if (uiState.activeScreen === "fight_now") {
+      renderFightNow(false);
+    }
+    if (window.BSMMA_ONLINE_UI && typeof window.BSMMA_ONLINE_UI.refreshRosters === "function") {
+      window.BSMMA_ONLINE_UI.refreshRosters();
+    }
   };
   window.refreshFightNowRosters();
 

@@ -31,9 +31,88 @@
     }
   }
 
+  var remoteCafCache = { p1Key: "", p1Entry: null, p2Key: "", p2Entry: null };
+
   function getFighters() {
     var reg = window.BSMMA_REGISTRY || { fighters: [] };
-    return reg.fighters || [];
+    var list = (reg.fighters || []).slice();
+    var customs = (window.__CUSTOM_FIGHTERS__ && Array.isArray(window.__CUSTOM_FIGHTERS__.custom))
+      ? window.__CUSTOM_FIGHTERS__.custom
+      : [];
+    customs.forEach(function (c) {
+      if (!c || !c.id || Number(c.id) >= 950) return;
+      var pUri = c.portraitUrl || c.portrait || (c.assets && c.assets.portrait) || "";
+      list.push({
+        id: "caf_" + c.id,
+        name: String(c.name || "CUSTOM FIGHTER").toUpperCase(),
+        p1EngineId: Number(c.id),
+        p2EngineId: Number(c.id),
+        portrait: pUri,
+        faceOffP1: c.faceOffP1 || "",
+        faceOffP2: c.faceOffP2 || "",
+        isCAF: true,
+        stats: {
+          maxHp: c.maxHp || 80,
+          power: c.power || 1.15,
+          chin: c.chin || 5,
+          speed: c.speed || 5
+        }
+      });
+    });
+    return list;
+  }
+
+  function resolvePortraitSrc(p) {
+    if (!p) return "";
+    if (p.indexOf("data:") === 0 || p.indexOf("http") === 0 || p.indexOf("./") === 0) return p;
+    return "./" + p;
+  }
+
+  function getCafPayloadForFighter(f) {
+    if (!f || !f.isCAF || !window.CAF_ENGINE || typeof window.CAF_ENGINE.getConfigById !== "function") return null;
+    var cfg = window.CAF_ENGINE.getConfigById(f.p1EngineId);
+    if (!cfg) return null;
+    return {
+      name: cfg.name,
+      skinHex: cfg.skinHex,
+      hairStyle: cfg.hairStyle,
+      hairHex: cfg.hairHex,
+      beardStyle: cfg.beardStyle,
+      shortsHex: cfg.shortsHex,
+      trimHex: cfg.trimHex,
+      gloveHex: cfg.gloveHex,
+      archetype: cfg.archetype,
+      points: cfg.points
+    };
+  }
+
+  function ensureRemoteCafCompiled(side, cafCfg, onReady) {
+    if (!cafCfg || !window.CAF_ENGINE || typeof window.CAF_ENGINE.registerRemoteCaf !== "function") return null;
+    var key = JSON.stringify(cafCfg);
+    var kProp = side === "p1" ? "p1Key" : "p2Key";
+    var eProp = side === "p1" ? "p1Entry" : "p2Entry";
+    if (remoteCafCache[kProp] === key && remoteCafCache[eProp]) {
+      return remoteCafCache[eProp];
+    }
+    remoteCafCache[kProp] = key;
+    var slotId = side === "p1" ? 951 : 952;
+    window.CAF_ENGINE.registerRemoteCaf(cafCfg, slotId).then(function (entry) {
+      if (entry && remoteCafCache[kProp] === key) {
+        remoteCafCache[eProp] = {
+          id: "caf_" + slotId,
+          name: entry.name,
+          p1EngineId: slotId,
+          p2EngineId: slotId,
+          portrait: entry.portraitUrl || "",
+          faceOffP1: entry.faceOffP1 || "",
+          faceOffP2: entry.faceOffP2 || "",
+          isCAF: true,
+          stats: { maxHp: entry.maxHp, power: entry.power, chin: entry.chin, speed: entry.speed }
+        };
+        if (typeof onReady === "function") onReady(remoteCafCache[eProp]);
+      }
+    });
+    return remoteCafCache[eProp];
   }
 
   function getVenues() {
@@ -352,24 +431,24 @@
         b.disabled = !enabled;
         var img = document.createElement("img");
         img.className = "px-img";
-        img.src = "./" + f.portrait;
+        img.src = resolvePortraitSrc(f.portrait);
         img.alt = f.name;
         b.appendChild(img);
         if (enabled) {
           b.addEventListener("click", function () {
             sfxSelect();
-            onPick(idx);
+            onPick(idx, f);
           });
         }
         g.appendChild(b);
       });
     }
 
-    fill("ol-p1-roster", isHost, function (idx) {
-      OL.updateRoom({ p1Index: idx });
+    fill("ol-p1-roster", isHost, function (idx, f) {
+      OL.updateRoom({ p1Index: idx, p1Caf: getCafPayloadForFighter(f) });
     });
-    fill("ol-p2-roster", !isHost, function (idx) {
-      OL.updateRoom({ p2Index: idx });
+    fill("ol-p2-roster", !isHost, function (idx, f) {
+      OL.updateRoom({ p2Index: idx, p2Caf: getCafPayloadForFighter(f) });
     });
   }
 
@@ -390,8 +469,20 @@
     var nameLbl = el("ol-room-name-lbl");
     if (nameLbl) nameLbl.textContent = room.roomName;
 
-    var p1f = fighters[room.p1Index] || fighters[0];
-    var p2f = fighters[room.p2Index] || fighters[1] || fighters[0];
+    var rulesBtn = el("btn-ol-rules");
+    if (rulesBtn) {
+      var isBox = (room.rules === "boxing");
+      rulesBtn.textContent = isBox ? "RULES: BOXING" : "RULES: MMA";
+      rulesBtn.classList.toggle("boxing", isBox);
+      rulesBtn.disabled = !isHost;
+    }
+
+    var p1f = (!isHost && room.p1Caf)
+      ? (ensureRemoteCafCompiled("p1", room.p1Caf, function () { renderMatchRoom(room); }) || fighters[0])
+      : (fighters[room.p1Index] || fighters[0]);
+    var p2f = (isHost && room.p2Caf)
+      ? (ensureRemoteCafCompiled("p2", room.p2Caf, function () { renderMatchRoom(room); }) || fighters[1] || fighters[0])
+      : (fighters[room.p2Index] || fighters[1] || fighters[0]);
 
     var p1Head = el("ol-p1-player");
     if (p1Head) p1Head.innerHTML = escapeHtml(room.hostName + (isHost ? " (YOU)" : "")) + ' <span class="ol-mini-rank">' + escapeHtml(room.hostRank || "ROOKIE") + '</span>';
@@ -405,7 +496,11 @@
       if (el("ol-p1-first-name")) el("ol-p1-first-name").textContent = p1n.first;
       if (el("ol-p1-last-name")) el("ol-p1-last-name").textContent = p1n.last;
       if (el("ol-p1-stars")) el("ol-p1-stars").innerHTML = renderStarsSvg(computeStarRating(p1f), "p1");
-      if (window.BSMMA_RENDERER) window.BSMMA_RENDERER.renderFighterFaceOff(el("ol-p1-face"), p1f, true);
+      var p1Img = el("ol-p1-face");
+      if (p1Img) {
+        if (p1f.isCAF && p1f.faceOffP1) p1Img.src = p1f.faceOffP1;
+        else if (window.BSMMA_RENDERER) window.BSMMA_RENDERER.renderFighterFaceOff(p1Img, p1f, true);
+      }
     }
 
     var hasGuest = !!room.guestId;
@@ -444,7 +539,10 @@
       if (el("ol-p2-first-name")) el("ol-p2-first-name").textContent = p2n.first;
       if (el("ol-p2-last-name")) el("ol-p2-last-name").textContent = p2n.last;
       if (el("ol-p2-stars")) el("ol-p2-stars").innerHTML = renderStarsSvg(computeStarRating(p2f), "p2");
-      if (window.BSMMA_RENDERER) window.BSMMA_RENDERER.renderFighterFaceOff(p2Face, p2f, false);
+      if (p2Face) {
+        if (p2f.isCAF && p2f.faceOffP2) p2Face.src = p2f.faceOffP2;
+        else if (window.BSMMA_RENDERER) window.BSMMA_RENDERER.renderFighterFaceOff(p2Face, p2f, false);
+      }
     } else {
       if (el("ol-p2-first-name")) el("ol-p2-first-name").textContent = "WAITING";
       if (el("ol-p2-last-name")) el("ol-p2-last-name").textContent = "FOR P2";
@@ -472,6 +570,17 @@
         if (el("ol-venue-name")) el("ol-venue-name").textContent = v.name;
       }
     }
+    var rulesBtn = el("btn-ol-rules");
+    if (rulesBtn) {
+      rulesBtn.addEventListener("click", function () {
+        var st = OL.getState();
+        if (!st.room || st.role !== "host") return;
+        sfxSelect();
+        var nextRules = (st.room.rules === "boxing") ? "mma" : "boxing";
+        OL.updateRoom({ rules: nextRules });
+      });
+    }
+
     var vPrev = el("btn-ol-venue-prev");
     var vNext = el("btn-ol-venue-next");
     if (vPrev) vPrev.disabled = !isHost;
@@ -541,8 +650,10 @@
     var fighters = getFighters();
     var venues = getVenues();
     var f1 = fighters[room.p1Index] || fighters[0];
-    var f2 = fighters[room.p2Index] || fighters[1] || fighters[0];
+    var f2 = (room.p2Caf && remoteCafCache.p2Entry) ? remoteCafCache.p2Entry : (fighters[room.p2Index] || fighters[1] || fighters[0]);
     var v = venues[room.venueIndex] || venues[0];
+    var isBoxing = (room.rules === "boxing");
+    var extraMode = isBoxing ? { mode: "classic_boxing", boxingMode: true, oppName: f2.name } : null;
 
     var matchSeed = Math.floor(Math.random() * 2147483000) + 1;
     var nextSeq = (room.matchSeq || 0) + 1;
@@ -555,6 +666,9 @@
       seed: matchSeed,
       p1Index: room.p1Index,
       p2Index: room.p2Index,
+      p1Caf: room.p1Caf || null,
+      p2Caf: room.p2Caf || null,
+      rules: room.rules || "mma",
       venueIndex: room.venueIndex,
       hostName: room.hostName,
       guestName: room.guestName
@@ -568,11 +682,11 @@
       var pill = el("online-fight-pill");
       if (pill) pill.hidden = false;
       var fpill = el("ol-fight-ping-txt");
-      if (fpill) fpill.textContent = (room.hostName || "P1") + " VS " + (room.guestName || "P2");
+      if (fpill) fpill.textContent = (room.hostName || "P1") + " VS " + (room.guestName || "P2") + (isBoxing ? " • BOXING" : "");
 
       OL.setRngSeed(matchSeed);
       if (window.BSMMA_MENU && typeof window.BSMMA_MENU.startOnlineHostFight === "function") {
-        window.BSMMA_MENU.startOnlineHostFight({ f1: f1, f2: f2, venue: v });
+        window.BSMMA_MENU.startOnlineHostFight({ f1: f1, f2: f2, venue: v, extraMode: extraMode });
       }
       setTimeout(function () {
         OL.startHostSyncLoop();
@@ -597,13 +711,20 @@
     var p1Idx = (msg && typeof msg.p1Index === "number") ? msg.p1Index : (st.room ? st.room.p1Index : 0);
     var p2Idx = (msg && typeof msg.p2Index === "number") ? msg.p2Index : (st.room ? st.room.p2Index : 1);
     var vIdx  = (msg && typeof msg.venueIndex === "number") ? msg.venueIndex : (st.room ? st.room.venueIndex : 0);
-    var f1 = fighters[p1Idx] || fighters[0];
+    var p1CafCfg = (msg && msg.p1Caf) || (st.room && st.room.p1Caf) || null;
+    var rules = (msg && msg.rules) || (st.room && st.room.rules) || "mma";
+    var isBoxing = (rules === "boxing");
+    if (p1CafCfg) ensureRemoteCafCompiled("p1", p1CafCfg);
+
+    var f1 = (p1CafCfg && remoteCafCache.p1Entry) ? remoteCafCache.p1Entry : (fighters[p1Idx] || fighters[0]);
     var f2 = fighters[p2Idx] || fighters[1] || fighters[0];
     var v  = venues[vIdx] || venues[0];
+    var extraMode = isBoxing ? { mode: "classic_boxing", boxingMode: true, oppName: f2.name } : null;
 
     runMatchCountdown(function () {
       window.__ONLINE_HUB_OPEN__ = false;
       if (msg && typeof msg.seed === "number") OL.setRngSeed(msg.seed);
+      if (p1CafCfg && remoteCafCache.p1Entry) f1 = remoteCafCache.p1Entry;
 
       var roomSc = el("screen-online-room");
       if (roomSc) roomSc.hidden = true;
@@ -612,11 +733,11 @@
       var pill = el("online-fight-pill");
       if (pill) pill.hidden = false;
       var fpill = el("ol-fight-ping-txt");
-      if (fpill && st.room) fpill.textContent = (st.room.hostName || "P1") + " VS " + (st.room.guestName || "P2");
+      if (fpill && st.room) fpill.textContent = (st.room.hostName || "P1") + " VS " + (st.room.guestName || "P2") + (isBoxing ? " • BOXING" : "");
 
       // Render the REAL native 60fps fight on Guest's screen (crisp pixels + native audio!)
       if (window.BSMMA_MENU && typeof window.BSMMA_MENU.startOnlineHostFight === "function") {
-        window.BSMMA_MENU.startOnlineHostFight({ f1: f1, f2: f2, venue: v });
+        window.BSMMA_MENU.startOnlineHostFight({ f1: f1, f2: f2, venue: v, extraMode: extraMode });
       }
     });
   }
@@ -903,6 +1024,17 @@
       });
     }
 
+    var rulesBtn = el("btn-ol-rules");
+    if (rulesBtn) {
+      rulesBtn.addEventListener("click", function () {
+        var st = OL.getState();
+        if (!st.room || st.role !== "host") return;
+        sfxSelect();
+        var nextRules = (st.room.rules === "boxing") ? "mma" : "boxing";
+        OL.updateRoom({ rules: nextRules });
+      });
+    }
+
     var vPrev = el("btn-ol-venue-prev");
     var vNext = el("btn-ol-venue-next");
     if (vPrev) {
@@ -968,6 +1100,9 @@
           seed: room.matchSeed || 1337,
           p1Index: room.p1Index,
           p2Index: room.p2Index,
+          p1Caf: room.p1Caf || null,
+          p2Caf: room.p2Caf || null,
+          rules: room.rules || "mma",
           venueIndex: room.venueIndex
         });
         return;
@@ -1042,6 +1177,13 @@
   window.BSMMA_ONLINE_UI = {
     openHub: openOnlineHub,
     closeHub: closeOnlineHub,
-    exitOnlineFightToRoom: exitOnlineFightToRoom
+    exitOnlineFightToRoom: exitOnlineFightToRoom,
+    refreshRosters: function () {
+      if (el("screen-online-room") && !el("screen-online-room").hidden) {
+        buildRoomRosters();
+        var st = window.BSMMA_ONLINE && window.BSMMA_ONLINE.getState();
+        if (st && st.room) renderMatchRoom(st.room);
+      }
+    }
   };
 })();

@@ -296,6 +296,9 @@ function roomClientView(r) {
     guestRecord: r.guestRecord || "0-0",
     p1Index: r.p1Index || 0,
     p2Index: r.p2Index != null ? r.p2Index : 1,
+    p1Caf: r.p1Caf || null,
+    p2Caf: r.p2Caf || null,
+    rules: r.rules || "mma",
     venueIndex: r.venueIndex || 0,
     hostReady: !!r.hostReady,
     guestReady: !!r.guestReady,
@@ -359,6 +362,9 @@ async function handleAction(body) {
       guestRecord: "0-0",
       p1Index: Number(body.p1Index || 0),
       p2Index: Number(body.p2Index != null ? body.p2Index : 1),
+      p1Caf: null,
+      p2Caf: null,
+      rules: "mma",
       venueIndex: Number(body.venueIndex || 0),
       hostReady: false,
       guestReady: false,
@@ -464,10 +470,18 @@ async function handleAction(body) {
 
     const patch = body.patch || {};
     if (isHost) {
-      if (typeof patch.p1Index === "number" && patch.p1Index !== room.p1Index) {
+      if (typeof patch.p1Index === "number" && (patch.p1Index !== room.p1Index || patch.p1Caf !== undefined)) {
         room.p1Index = patch.p1Index;
+        if (patch.p1Caf !== undefined) room.p1Caf = patch.p1Caf || null;
         room.hostReady = false;
         room.guestReady = false;
+      }
+      if (patch.rules === "mma" || patch.rules === "boxing") {
+        if (room.rules !== patch.rules) {
+          room.rules = patch.rules;
+          room.hostReady = false;
+          room.guestReady = false;
+        }
       }
       if (typeof patch.venueIndex === "number" && patch.venueIndex !== room.venueIndex) {
         room.venueIndex = patch.venueIndex;
@@ -483,8 +497,9 @@ async function handleAction(body) {
       if (patch.hostRank) room.hostRank = sanitizeName(patch.hostRank, room.hostRank, 14).toUpperCase();
       if (patch.hostRecord) room.hostRecord = sanitizeName(patch.hostRecord, room.hostRecord, 12);
     } else if (isGuest) {
-      if (typeof patch.p2Index === "number" && patch.p2Index !== room.p2Index) {
+      if (typeof patch.p2Index === "number" && (patch.p2Index !== room.p2Index || patch.p2Caf !== undefined)) {
         room.p2Index = patch.p2Index;
+        if (patch.p2Caf !== undefined) room.p2Caf = patch.p2Caf || null;
         room.hostReady = false;
         room.guestReady = false;
       }

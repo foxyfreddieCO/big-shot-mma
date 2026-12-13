@@ -17,7 +17,7 @@
 	<link rel="stylesheet" href="./styles/soundtrack-player.css">
 	<link rel="stylesheet" href="./styles/mobile-touch.css">
 	<link rel="stylesheet" href="./styles/menu-polish.css?v=25">
-	<link rel="stylesheet" href="./styles/online-mode.css?v=25">
+	<link rel="stylesheet" href="./styles/online-mode.css?v=29">
 
 	<!-- Preserve WebGL drawing buffer for clean frame capture -->
 	<script>
@@ -49,19 +49,19 @@
 	<script src="./scripts/BoxingPoki_customPreloader.js"></script>
 	<script src="./scripts/pixel-font.js"></script>
 	<script src="./scripts/fighter-renderer.js"></script>
-	<script src="./scripts/combat-core.js?v=28"></script>
+	<script src="./scripts/combat-core.js?v=29"></script>
 	<script src="./scripts/sound-fx.js"></script>
 	<script src="./config/soundtrack.js"></script>
-	<script src="./scripts/soundtrack-player.js"></script>
+	<script src="./scripts/soundtrack-player.js?v=29"></script>
 	<script src="./scripts/event-poster.js"></script>
 	<script src="./scripts/tale-of-the-tape.js"></script>
 	<script src="./scripts/pride-wheel.js"></script>
 	<script src="./assets/caf_base_bundle.js"></script>
-	<script src="./scripts/caf-engine.js"></script>
+	<script src="./scripts/caf-engine.js?v=29"></script>
 	<script src="./scripts/story-mode.js"></script>
-	<script src="./scripts/online-net.js?v=28"></script>
-	<script src="./scripts/online-ui.js?v=28"></script>
-	<script src="./scripts/menu-controller.js"></script>
+	<script src="./scripts/online-net.js?v=29"></script>
+	<script src="./scripts/online-ui.js?v=29"></script>
+	<script src="./scripts/menu-controller.js?v=29"></script>
 
 	<style>
 		* { box-sizing: border-box; }
@@ -1567,6 +1567,8 @@
 					</div>
 					<span class="fn-top-sep"></span>
 					<button id="btn-random" class="fn-pill-btn" type="button" aria-label="RANDOM"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="RANDOM"></span></span></button>
+					<button id="btn-fn-caf" class="fn-pill-btn" type="button" aria-label="CAF"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="CAF"></span></span></button>
+					<button id="btn-fn-rename-caf" class="fn-pill-btn" type="button" aria-label="RENAME" hidden><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="RENAME"></span></span></button>
 				</div>
 				<div class="fn-top-right">
 					<span id="fn-mode-banner" class="fn-mode-banner" hidden></span>
@@ -2309,6 +2311,7 @@
 			<div class="fn-topbar">
 				<div class="fn-top-left" style="gap:10px;">
 					<button id="ol-room-code-chip" class="ol-code-chip" type="button">CODE: -----</button>
+					<button id="btn-ol-rules" class="ol-rules-chip" type="button" title="Toggle MMA or Boxing Rules">RULES: MMA</button>
 					<span id="ol-room-ping" class="ol-status-dot offline">WAITING P2P</span>
 					<span id="ol-series-pill" class="ol-series-pill" hidden>SERIES <span id="ol-series-p1" class="s-p1">0</span> - <span id="ol-series-p2" class="s-p2">0</span></span>
 				</div>

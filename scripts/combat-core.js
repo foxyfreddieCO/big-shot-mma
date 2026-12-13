@@ -6495,7 +6495,24 @@
 
     window.addEventListener("blur", releaseAllHeldControls);
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden) releaseAllHeldControls();
+      if (document.hidden) {
+        releaseAllHeldControls();
+        try {
+          var ctx = getModAudioCtx();
+          if (ctx && ctx.state === "running") ctx.suspend().catch(function () {});
+        } catch (e) {}
+      } else {
+        try {
+          var ctx2 = getModAudioCtx();
+          if (ctx2 && ctx2.state === "suspended" && !window.__BSMMA_MUTED__) ctx2.resume().catch(function () {});
+        } catch (e) {}
+      }
+    });
+    window.addEventListener("pagehide", function () {
+      try {
+        var ctx = getModAudioCtx();
+        if (ctx && ctx.state === "running") ctx.suspend().catch(function () {});
+      } catch (e) {}
     });
 
     // Remote Host (P1) input injector for Online Mode (called on Guest so both render natively at 60fps!)
@@ -6600,9 +6617,26 @@
         // 1. Stun On & Off sync
         if (p1Stun !== hostPrevStun1 && !p1Out) window.BSMMA_ONLINE.sendData({ t: "stun", side: "p1", active: p1Stun });
         if (p2Stun !== hostPrevStun2 && !p2Out) window.BSMMA_ONLINE.sendData({ t: "stun", side: "p2", active: p2Stun });
-        // 2. Knockdown edge sync
+        // 2. Knockdown edge sync + Stand-up sync (catches BOTH mash stand-up AND native Stencyl stand-up!)
         if (p1Out && !hostPrevOut1) window.BSMMA_ONLINE.sendData({ t: "drop", side: "p1", kind: "punch" });
         if (p2Out && !hostPrevOut2) window.BSMMA_ONLINE.sendData({ t: "drop", side: "p2", kind: "punch" });
+        if (!p1Out && hostPrevOut1 && !rOver && !fOver) {
+          window.BSMMA_ONLINE.sendData({ t: "getup_bar", side: "p1", bar: 200, up: true, hp: hp1 });
+        }
+        if (!p2Out && hostPrevOut2 && !rOver && !fOver) {
+          window.BSMMA_ONLINE.sendData({ t: "getup_bar", side: "p2", bar: 200, up: true, hp: hp2 });
+        }
+        // Keep Guest's get-up progress bar synced continuously during any active knockdown so it never stalls at ~95%!
+        if ((p1Out || p2Out) && state.activeRefCount && actorAlive(state.activeRefCount.actor)) {
+          var rb = state.activeRefCount;
+          window.BSMMA_ONLINE.sendData({
+            t: "getup_bar",
+            side: p1Out ? "p1" : "p2",
+            bar: Math.round(rb._GetUpBar || 0),
+            up: !!(rb._UP || (rb._GetUpBar >= 200)),
+            hp: p1Out ? hp1 : hp2
+          });
+        }
         // 3. Standing HP sync (fires only when HP actually changes & neither fighter is knocked down)
         if (!p1Out && !p2Out && !rOver && (hp1 !== hostPrevHp1 || hp2 !== hostPrevHp2)) {
           if (hp1 > 0 && hp2 > 0) {
@@ -6636,6 +6670,7 @@
       var p1aS = (state.p1Body && actorAlive(state.p1Body.actor)) ? state.p1Body.actor : null;
       var p2aS = (state.p2Body && actorAlive(state.p2Body.actor)) ? state.p2Body.actor : null;
       return {
+        round: ga.getGameAttribute("Round"),
         timer: ga.getGameAttribute("Timer"),
         p1Stun: p1Stun,
         p2Stun: p2Stun,
@@ -6700,20 +6735,34 @@
     window.BSMMA_ONLINE_APPLY_GETUP = function (side, bar, up, hp) {
       if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
       var ga = Engine.engine;
+      var h = ga.gameAttributes && ga.gameAttributes.h;
       var refBeh = state.activeRefCount;
       if (refBeh && refBeh.wrapper && refBeh.wrapper.enabled) {
         if (typeof bar === "number") refBeh._GetUpBar = Math.max(refBeh._GetUpBar || 0, bar);
         if (up && !refBeh._UP) {
           refBeh._UP = true;
-          if (typeof hp === "number" && hp > 0) {
-            if (side === "p1") ga.gameAttributes.h.P1HP = hp;
-            else ga.gameAttributes.h.P2HP = hp;
+          refBeh._GetUpBar = 200;
+          if (h && typeof hp === "number" && hp > 0) {
+            if (side === "p1") h.P1HP = hp;
+            else h.P2HP = hp;
           }
           try { Script.stopSoundOnChannel(15); } catch (e) {}
           var fadeOut = Script.createFadeOut(0.2, 0);
           var fadeIn  = Script.createFadeIn(0.2, 0);
           Script.reloadCurrentScene(fadeOut, fadeIn);
         }
+      } else if (up && h && (h.P1out || h.p2out) && !h.RoundOver && !h.fightOver) {
+        // Fallback if Host stood up before Guest's refBeh reference attached: cleanly reload round standing!
+        h.P1out = false;
+        h.p2out = false;
+        if (typeof hp === "number" && hp > 0) {
+          if (side === "p1") h.P1HP = hp;
+          else h.P2HP = hp;
+        }
+        try { Script.stopSoundOnChannel(15); } catch (e) {}
+        var fO = Script.createFadeOut(0.2, 0);
+        var fI = Script.createFadeIn(0.2, 0);
+        Script.reloadCurrentScene(fO, fI);
       }
     };
 
@@ -6800,9 +6849,13 @@
       var h = ga.gameAttributes && ga.gameAttributes.h;
       var inKnockdown = !!(h && (h.P1out || h.p2out || h.RoundOver));
       if (!h || inKnockdown) return;
-      // Keep round clock synced within 1s
-      if (typeof s.timer === "number" && typeof h.Timer === "number" && Math.abs(h.Timer - s.timer) >= 2) {
-        h.Timer = s.timer;
+      // Only sync Timer when BOTH Host and Guest are on the SAME round, AND never let a stale 0-2s timer
+      // overwrite a freshly-started round (>= 45s) — prevents 1-second phantom rounds after a late knockdown!
+      var sameRound = (typeof s.round !== "number" || typeof h.Round !== "number" || s.round === h.Round);
+      if (sameRound && typeof s.timer === "number" && typeof h.Timer === "number" && Math.abs(h.Timer - s.timer) >= 2) {
+        if (!(h.Timer >= 45 && s.timer <= 5)) {
+          h.Timer = s.timer;
+        }
       }
       // Continuously enforce Host's exact ROCKED/stun state so Guest can never have a stray local stun or miss Host's stun!
       if (typeof s.p1Stun === "boolean") {
