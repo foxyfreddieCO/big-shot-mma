@@ -2587,6 +2587,7 @@
   // ==================== P1 KICK EXECUTION (TOKEN-GUARDED + INPUT BUFFER + STORY SCALING) ====================
   function performP1Kick(kind, Script, Engine, fromBuffer) {
     if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.boxingMode) return;
+    if (window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive()) return;
     var ga = Engine.engine;
     var now = Date.now();
     if (!isFightScene(Script)) return;
@@ -2891,6 +2892,7 @@
 
   // ==================== P2 (AI & 2-PLAYER) KICK EXECUTION ====================
   function performP2Kick(kind, Script, Engine) {
+    if (window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive()) return;
     var ga = Engine.engine;
     var now = Date.now();
     if (!isFightScene(Script) || state.p2Kick) return;
@@ -3568,11 +3570,26 @@
       setFightersVisible: function (vis) {
         try {
           if (!vis) {
+            if (state.p1Kick) endP1Kick(Script, Engine);
+            if (state.p2Kick) endP2Kick(Script, Engine);
             hiddenGrappleActors = [];
             if (state.p1Body && state.p1Body.actor) collectFighterActors(state.p1Body.actor, hiddenGrappleActors);
             if (state.p2Body && state.p2Body.actor) collectFighterActors(state.p2Body.actor, hiddenGrappleActors);
             if (state.p1HeadBeh && state.p1HeadBeh.actor) collectFighterActors(state.p1HeadBeh.actor, hiddenGrappleActors);
             if (state.p2HeadBeh && state.p2HeadBeh.actor) collectFighterActors(state.p2HeadBeh.actor, hiddenGrappleActors);
+            var extraLimbIds = [18, 20, 83, 26, 14, 76, 16, 81];
+            for (var li = 0; li < extraLimbIds.length; li++) {
+              try {
+                var elist = Script.getActorsOfType(Script.getActorType(extraLimbIds[li]));
+                if (elist) {
+                  for (var ej = 0; ej < elist.length; ej++) {
+                    if (actorAlive(elist[ej]) && hiddenGrappleActors.indexOf(elist[ej]) === -1) {
+                      hiddenGrappleActors.push(elist[ej]);
+                    }
+                  }
+                }
+              } catch (e) {}
+            }
             for (var i = 0; i < hiddenGrappleActors.length; i++) {
               var a = hiddenGrappleActors[i];
               if (actorAlive(a) && typeof a.set_alpha === "function") a.set_alpha(0);
@@ -4241,6 +4258,7 @@
 
     var origP1Upd = AE0.prototype._event_Updated;
     AE0.prototype._event_Updated = function () {
+      if (window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive()) return;
       var res = origP1Upd.apply(this, arguments);
       var ga = Engine.engine;
       var p1Out = !!ga.getGameAttribute("P1out");
@@ -4427,6 +4445,7 @@
       var origP1HeadHit = AE6.prototype._event_GroupGroup;
       if (origP1HeadHit) {
         AE6.prototype._event_GroupGroup = function () {
+          if (window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive()) return;
           var ga = Engine.engine;
           var is2P = !!ga.getGameAttribute("2player");
           var wasStun = !!ga.getGameAttribute("P1Stun") && Date.now() >= state.p1StunGraceUntil;
@@ -4632,6 +4651,7 @@
     var origP2Upd = AE8.prototype._event_Updating || AE8.prototype._event_Updated;
     var p2UpdKey = AE8.prototype._event_Updating ? "_event_Updating" : "_event_Updated";
     AE8.prototype[p2UpdKey] = function () {
+      if (window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive()) return;
       var res = origP2Upd ? origP2Upd.apply(this, arguments) : undefined;
       var ga = Engine.engine;
       var p2Out = !!ga.getGameAttribute("p2out");
@@ -4964,6 +4984,7 @@
       var origP2HeadHit = AE12.prototype._event_GroupGroup;
       if (origP2HeadHit) {
         AE12.prototype._event_GroupGroup = function () {
+          if (window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive()) return;
           var ga = Engine.engine;
           var is2P = !!ga.getGameAttribute("2player");
           var wasStun = !!ga.getGameAttribute("P2Stuned") && Date.now() >= state.p2StunGraceUntil;

@@ -265,8 +265,44 @@
     setTimeout(step, 120);
   }
 
+  var limbCache = {};
+  function loadFighterLimbs(fighter, isP1, cb) {
+    if (!fighter || !fighter.sprites) {
+      if (typeof cb === "function") cb(null);
+      return;
+    }
+    var sideKey = isP1 ? "player1" : "player2";
+    var cacheKey = "limbs:" + fighter.id + ":" + sideKey;
+    if (limbCache[cacheKey]) {
+      if (typeof cb === "function") cb(limbCache[cacheKey]);
+      return;
+    }
+    var sp = fighter.sprites[sideKey] || {};
+    var keys = ["head", "torso", "front_upper_arm", "front_forearm", "back_upper_arm", "back_forearm", "front_shin", "back_shin"];
+    var loaded = {};
+    var remaining = keys.length;
+    keys.forEach(function (k) {
+      var p = sp[k];
+      var rel = p ? ((p.indexOf("data:") === 0 || p.indexOf("./") === 0) ? p : ("./" + p)) : null;
+      loadImg(rel, function (im) {
+        loaded[k] = im;
+        remaining--;
+        if (remaining <= 0) {
+          if (loaded.head) {
+            try { loaded.headClean = extractCleanHead(loaded.head, false); } catch (e) { loaded.headClean = loaded.head; }
+          }
+          loaded.offs = fighter.limbOffsets || {};
+          loaded.bScale = fighter.bodyScale || { x: 1, y: 1 };
+          limbCache[cacheKey] = loaded;
+          if (typeof cb === "function") cb(loaded);
+        }
+      });
+    });
+  }
+
   window.BSMMA_RENDERER = {
     renderFighterFaceOff: renderFighterFaceOff,
-    prewarmFighters: prewarmFighters
+    prewarmFighters: prewarmFighters,
+    loadFighterLimbs: loadFighterLimbs
   };
 })();

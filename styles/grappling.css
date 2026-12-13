@@ -1,7 +1,7 @@
 /* =========================================================================
-   BIG SHOT MMA — GRAPPLING LAB (LIVE IN-OCTAGON HUD)
-   Sleek transparent edge-anchored broadcast strips — NEVER covers the live
-   Octagon or fighters! All grappling animations run live on the real actors.
+   BIG SHOT MMA — GRAPPLING LAB (CLEAN BROADCAST CAPSULE HUD)
+   ZERO bottom control clutter! Matches the exact 16-bit UFC Knockdown
+   Get-Up Bar aesthetic for Takedown Drive, Sprawl/Stuff, Escape, & Subs.
    ========================================================================= */
 
 #bsmma-grapple-hud {
@@ -31,171 +31,176 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  box-shadow: inset 0 0 90px rgba(225, 14, 45, 0.0);
+  box-shadow: inset 0 0 90px rgba(225, 14, 45, 0);
   transition: box-shadow 0.12s ease;
 }
 
-/* Standing HUD: Compact Takedown Shoot Pill at bottom-center */
-.grp-stand-bar {
+/* =========================================================================
+   KNOCKDOWN GET-UP STYLE BROADCAST CAPSULE BAR (Drive / Sprawl / Escape)
+   ========================================================================= */
+.grp-kd-bar {
   position: fixed;
   left: 50%;
-  bottom: 12px;
+  bottom: 26px;
   transform: translateX(-50%);
+  width: min(460px, 88vw);
+  height: 36px;
+  background: #0b101a;
+  border: 2px solid #000000;
+  box-shadow:
+    inset 0 0 0 2px #5b677a,
+    0 6px 22px rgba(0, 0, 0, 0.85);
+  border-radius: 7px;
+  padding: 4px;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 12px;
-  background: rgba(8, 10, 16, 0.84);
-  border: 2px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.72);
+  align-items: stretch;
+  gap: 3px;
   pointer-events: auto;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-.grp-stand-bar.in-range {
-  border-color: #ffee00;
-  box-shadow: 0 0 18px rgba(255, 238, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.82);
-}
-.grp-stand-tag {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  color: #ffee00;
-  text-transform: uppercase;
-  padding: 2px 6px;
-  background: rgba(255, 238, 0, 0.12);
-  border: 1px solid rgba(255, 238, 0, 0.4);
-}
-.grp-shoot-btn {
-  appearance: none;
-  border: 2px solid #e10e2d;
-  background: linear-gradient(180deg, #e10e2d 0%, #8f081c 100%);
-  color: #ffffff;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: 5px 14px;
   cursor: pointer;
   touch-action: manipulation;
-  box-shadow: 0 2px 10px rgba(225, 14, 45, 0.55);
-  transition: transform 0.08s ease, filter 0.12s ease, opacity 0.12s ease;
+  animation: grpBarPop 0.12s ease-out;
 }
-.grp-shoot-btn:active { transform: scale(0.95); }
-.grp-shoot-btn.ready {
-  border-color: #ffee00;
-  box-shadow: 0 0 14px rgba(255, 238, 0, 0.55);
-}
-.grp-shoot-btn.cooldown {
-  opacity: 0.45;
-  filter: grayscale(0.7);
-  cursor: default;
-}
-.grp-stand-hint {
-  font-size: 11px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.78);
-  letter-spacing: 0.04em;
-  white-space: nowrap;
+@keyframes grpBarPop {
+  from { opacity: 0; transform: translateX(-50%) scale(0.95); }
+  to   { opacity: 1; transform: translateX(-50%) scale(1); }
 }
 
-/* Top Floating Meter Strip (sits cleanly below the HP bars & round clock!) */
-.grp-top-strip {
+.grp-kd-pip {
+  width: 12px;
+  border-radius: 4px 0 0 4px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #ff4d6d 0%, #e11d38 55%, #9f1239 100%);
+}
+.grp-kd-pip.p2 {
+  background: linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%);
+}
+
+.grp-kd-track {
+  position: relative;
+  flex: 1;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 0 4px 4px 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+}
+
+.grp-kd-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  transition: width 0.05s linear;
+  background: linear-gradient(180deg, #fca5a5 0%, #ff2947 50%, #7f1d1d 100%);
+}
+.grp-kd-fill.amber {
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 50%, #b45309 100%);
+}
+.grp-kd-fill.emerald {
+  background: linear-gradient(180deg, #5eead4 0%, #22c55e 50%, #15803d 100%);
+}
+.grp-kd-fill.cyan {
+  background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 50%, #0369a1 100%);
+}
+
+.grp-kd-label,
+.grp-kd-pct {
+  position: relative;
+  z-index: 2;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow:
+    -1px -1px 0 #000,
+     1px -1px 0 #000,
+    -1px  1px 0 #000,
+     1px  1px 0 #000,
+     0px  2px 4px rgba(0, 0, 0, 0.9);
+}
+.grp-kd-label { color: #ffffff; }
+.grp-kd-pct   { color: #fef08a; }
+
+/* Slim Top Status Pill (Only during G&P or Submission — sits cleanly below clock!) */
+.grp-top-pill {
   position: fixed;
   left: 50%;
   top: 108px;
   transform: translateX(-50%);
-  width: min(480px, 86vw);
-  padding: 8px 14px;
-  background: rgba(8, 10, 16, 0.84);
-  border: 2px solid #e10e2d;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.75);
+  width: min(440px, 86vw);
+  padding: 6px 12px;
+  background: rgba(11, 16, 26, 0.88);
+  border: 2px solid #000000;
+  box-shadow: inset 0 0 0 2px #5b677a, 0 5px 18px rgba(0, 0, 0, 0.78);
+  border-radius: 7px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   pointer-events: none;
-  animation: grpStripIn 0.14s ease-out;
 }
-.grp-top-strip.sub-mode {
-  border-color: #ffee00;
-}
-@keyframes grpStripIn {
-  from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
-  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-}
-.grp-strip-head {
+.grp-top-pill-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
   font-size: 12px;
   font-weight: 900;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
+  text-shadow: 0 1px 4px #000;
 }
-.grp-strip-title {
-  color: #ffee00;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-}
+.grp-top-title { color: #fef08a; }
+.grp-top-sub   { color: rgba(255, 255, 255, 0.82); font-size: 11px; }
 
-/* Bottom Floating Action / Submission Strip (keeps center of Octagon 100% clear!) */
-.grp-bottom-strip {
-  position: fixed;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  width: min(600px, 94vw);
-  padding: 8px 12px;
-  background: rgba(8, 10, 16, 0.86);
-  border: 2px solid rgba(255, 255, 255, 0.24);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.82);
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  pointer-events: auto;
+/* Dual Sub Bars inside Top Pill */
+.grp-dual-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
-.grp-bottom-strip.sub-mode {
-  border-color: #ffee00;
-}
-
-/* Meters */
-.grp-bar-track {
-  position: relative;
-  height: 16px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+.grp-mini-track {
+  height: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
   overflow: hidden;
 }
-.grp-bar-fill {
+.grp-mini-fill {
   height: 100%;
   transition: width 0.05s linear;
 }
-.grp-bar-fill.crimson { background: linear-gradient(90deg, #b91c1c, #e10e2d, #ff4d6d); }
-.grp-bar-fill.cyan    { background: linear-gradient(90deg, #0284c7, #38bdf8, #bae6fd); }
-.grp-bar-midline {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 2px;
-  background: #ffffff;
-  opacity: 0.85;
-}
+.grp-mini-fill.crimson { background: linear-gradient(90deg, #b91c1c, #ff2947); }
+.grp-mini-fill.cyan    { background: linear-gradient(90deg, #0284c7, #38bdf8); }
 
-/* EA UFC-Style Submission Chase Track */
+/* Clean EA-Style Submission Chase Capsule (no extra button boxes!) */
+.grp-sub-capsule {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: min(480px, 90vw);
+  padding: 6px;
+  background: #0b101a;
+  border: 2px solid #000000;
+  box-shadow: inset 0 0 0 2px #facc15, 0 6px 24px rgba(0, 0, 0, 0.88);
+  border-radius: 7px;
+  pointer-events: auto;
+  touch-action: none;
+}
 .grp-sub-track {
   position: relative;
-  height: 30px;
+  height: 28px;
   background: linear-gradient(180deg, #0d1018 0%, #191f2e 100%);
-  border: 2px solid rgba(255, 238, 0, 0.72);
-  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.85);
+  border-radius: 4px;
   overflow: hidden;
 }
 .grp-sub-zone {
   position: absolute;
   top: 2px;
   bottom: 2px;
-  background: linear-gradient(180deg, rgba(225, 14, 45, 0.88), rgba(153, 27, 27, 0.92));
+  background: linear-gradient(180deg, rgba(225, 14, 45, 0.9), rgba(153, 27, 27, 0.95));
   border: 2px solid #ff4d6d;
   box-shadow: 0 0 12px rgba(225, 14, 45, 0.75);
 }
@@ -214,58 +219,9 @@
   box-shadow: 0 0 12px rgba(250, 204, 21, 0.95);
 }
 
-/* Action Buttons */
-.grp-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.grp-btn {
-  appearance: none;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  background: linear-gradient(180deg, #273042 0%, #141925 100%);
-  color: #ffffff;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 7px 14px;
-  min-width: 112px;
-  cursor: pointer;
-  touch-action: manipulation;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.65);
-  transition: transform 0.06s ease;
-}
-.grp-btn:active { transform: scale(0.95); }
-.grp-btn.atk {
-  border-color: #ff4d6d;
-  background: linear-gradient(180deg, #e10e2d 0%, #8f081c 100%);
-}
-.grp-btn.sub {
-  border-color: #ffee00;
-  background: linear-gradient(180deg, #eab308 0%, #a16207 100%);
-  color: #0b0b10;
-}
-.grp-btn.def {
-  border-color: #38bdf8;
-  background: linear-gradient(180deg, #0284c7 0%, #075985 100%);
-}
-.grp-hint {
-  text-align: center;
-  font-size: 11px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.76);
-  letter-spacing: 0.04em;
-}
-
 @media (max-width: 960px), (max-height: 540px), (pointer: coarse) {
-  .grp-stand-bar { bottom: 6px; padding: 4px 8px; gap: 6px; }
-  .grp-stand-hint, .grp-hint { display: none; }
-  .grp-top-strip { top: 58px; padding: 5px 10px; }
-  .grp-bottom-strip { bottom: 6px; padding: 6px 8px; gap: 5px; }
-  .grp-btn { padding: 6px 10px; font-size: 12px; min-width: 92px; }
-  .grp-sub-track { height: 24px; }
+  .grp-kd-bar { bottom: 14px; height: 32px; }
+  .grp-kd-label, .grp-kd-pct { font-size: 12px; }
+  .grp-top-pill { top: 82px; padding: 4px 10px; }
+  .grp-sub-capsule { bottom: 14px; }
 }
