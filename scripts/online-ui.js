@@ -570,31 +570,6 @@
         if (el("ol-venue-name")) el("ol-venue-name").textContent = v.name;
       }
     }
-    var rulesBtn = el("btn-ol-rules");
-    var rulesBusy = false;
-    if (rulesBtn) {
-      rulesBtn.addEventListener("click", async function (e) {
-        if (e) e.stopPropagation();
-        rulesBtn.blur();
-        var st = OL.getState();
-        if (!st.room || st.role !== "host" || rulesBusy) return;
-        rulesBusy = true;
-        rulesBtn.disabled = true;
-        var nextRules = (st.room.rules === "boxing") ? "mma" : "boxing";
-        rulesBtn.textContent = nextRules === "boxing" ? "RULES: BOXING" : "RULES: MMA";
-        rulesBtn.classList.toggle("boxing", nextRules === "boxing");
-        try {
-          await OL.updateRoom({ rules: nextRules });
-        } finally {
-          setTimeout(function () {
-            rulesBusy = false;
-            var curSt = OL.getState();
-            if (rulesBtn && curSt.room) rulesBtn.disabled = (curSt.role !== "host");
-          }, 320);
-        }
-      });
-    }
-
     var vPrev = el("btn-ol-venue-prev");
     var vNext = el("btn-ol-venue-next");
     if (vPrev) vPrev.disabled = !isHost;
