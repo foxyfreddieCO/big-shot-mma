@@ -118,3 +118,41 @@
   border-color: #ffee00;
   color: #ffee00;
 }
+
+/* Compact mobile & phone-landscape music pill so it never crowds top bars */
+@media (max-width: 960px), (max-height: 520px), (pointer: coarse) {
+  #bsmma-music-pill {
+    top: 6px;
+    gap: 7px;
+    padding: 3px 8px 3px 7px;
+    border-width: 1.5px;
+    transform: translateX(-50%) scale(0.82);
+    transform-origin: top center;
+  }
+  .mp-eq {
+    width: 11px;
+    height: 13px;
+  }
+  .mp-eq span {
+    width: 2.5px;
+  }
+  .mp-meta {
+    min-width: 72px;
+    max-width: 108px;
+  }
+  .mp-title {
+    font-size: 11px;
+  }
+  .mp-artist {
+    font-size: 9px;
+  }
+  .mp-controls {
+    gap: 3px;
+    padding-left: 6px;
+  }
+  .mp-btn {
+    width: 20px;
+    height: 20px;
+    font-size: 10px;
+  }
+}
