@@ -873,10 +873,12 @@
       } else if (e.key === "Escape") {
         e.preventDefault();
         sfxBack();
-        closeOnlineHub();
-        if (window.BSMMA_MENU && typeof window.BSMMA_MENU.returnToMain === "function") {
-          window.BSMMA_MENU.returnToMain();
-        }
+        doFade(function () {
+          closeOnlineHub();
+          if (window.BSMMA_MENU && typeof window.BSMMA_MENU.showMainMenuImmediate === "function") {
+            window.BSMMA_MENU.showMainMenuImmediate();
+          }
+        });
       }
     });
 
@@ -904,10 +906,12 @@
     if (backBtn) {
       backBtn.addEventListener("click", function () {
         sfxBack();
-        closeOnlineHub();
-        if (window.BSMMA_MENU && typeof window.BSMMA_MENU.returnToMain === "function") {
-          window.BSMMA_MENU.returnToMain();
-        }
+        doFade(function () {
+          closeOnlineHub();
+          if (window.BSMMA_MENU && typeof window.BSMMA_MENU.showMainMenuImmediate === "function") {
+            window.BSMMA_MENU.showMainMenuImmediate();
+          }
+        });
       });
     }
 
