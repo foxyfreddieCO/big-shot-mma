@@ -1281,9 +1281,17 @@
     }
 
     // 3. Crisp 16-bit outlined prompt text INSIDE the capsule bar + live percentage!
-    var promptStr = isP2
-      ? "P2 MASH ENTER TO GET UP!"
-      : (isMobile ? "TAP SCREEN TO GET UP!" : "MASH SPACE TO GET UP!");
+    var promptStr;
+    if (window.__ONLINE_FIGHT_ACTIVE__) {
+      var isMyFighterDown = (window.__ONLINE_ROLE__ === "host") ? !isP2 : isP2;
+      promptStr = isMyFighterDown
+        ? (isMobile ? "TAP SCREEN TO GET UP!" : "MASH SPACE TO GET UP!")
+        : "OPPONENT GETTING UP...";
+    } else {
+      promptStr = isP2
+        ? "P2 MASH ENTER TO GET UP!"
+        : (isMobile ? "TAP SCREEN TO GET UP!" : "MASH SPACE TO GET UP!");
+    }
     var txtBmp = getHudTextBitmap(BitmapData, promptStr, 0xffffff, 1, 0x000000);
     if (txtBmp) {
       g.alpha = 1;
@@ -1389,6 +1397,8 @@
     p2TrailHp: null,
     p1ComboCount: 0,
     p1ComboExpires: 0,
+    p2ComboCount: 0,
+    p2ComboExpires: 0,
     p1LastBlockMs: 0,
     koFlashUntil: 0,
     koSlowMoUntil: 0,
@@ -2109,7 +2119,13 @@
         playCrowdRoarSfx(0.65);
         triggerHitStop(68);
         try { Script.startShakingScreen(0.004, 0.22); } catch (e) {}
+        if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
+          window.BSMMA_ONLINE.sendData({ t: "guard", side: "p1", val: 0, broken: true });
+        }
         return true;
+      }
+      if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
+        window.BSMMA_ONLINE.sendData({ t: "guard", side: "p1", val: Math.round(state.p1Guard), broken: false });
       }
     } else {
       state.p2LastGuardHitMs = now;
@@ -2131,7 +2147,13 @@
         playCrowdRoarSfx(0.65);
         triggerHitStop(68);
         try { Script.startShakingScreen(0.004, 0.22); } catch (e) {}
+        if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
+          window.BSMMA_ONLINE.sendData({ t: "guard", side: "p2", val: 0, broken: true });
+        }
         return true;
+      }
+      if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
+        window.BSMMA_ONLINE.sendData({ t: "guard", side: "p2", val: Math.round(state.p2Guard), broken: false });
       }
     }
     return false;
@@ -2177,6 +2199,7 @@
     state.p1ComboExpires = now + comboWinMs;
     if (state.p1ComboCount === 4) playCrowdRoarSfx(0.45);
     else if (state.p1ComboCount === 7) playCrowdRoarSfx(0.8);
+    state.p2ComboCount = 0;
     state.sparringP2LastHitMs = now;
     if (state.fightStats) {
       state.fightStats.p1Strikes++;
@@ -2234,15 +2257,32 @@
       }
       triggerHitStop(48);
       playCrowdRoarSfx(0.45);
+      if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE && ga) {
+        window.BSMMA_ONLINE.sendData({ t: "dmg", side: "p2", hp: Math.max(0, Math.round(Number(ga.getGameAttribute("P2HP") || 0))) });
+      }
       return true;
+    }
+    if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE && ga) {
+      window.BSMMA_ONLINE.sendData({ t: "dmg", side: "p2", hp: Math.max(0, Math.round(Number(ga.getGameAttribute("P2HP") || 0))) });
     }
     return false;
   }
 
   function registerP2CleanHit(hitKind, hitDmg) {
-    state.sparringP1LastHitMs = Date.now();
+    var now = Date.now();
+    var comboWinMs = 2300;
+    if (now <= (state.p2ComboExpires || 0)) {
+      state.p2ComboCount = Math.min(25, (state.p2ComboCount || 0) + 1);
+    } else {
+      state.p2ComboCount = 1;
+    }
+    state.p2ComboExpires = now + comboWinMs;
+    if (state.p2ComboCount === 4) playCrowdRoarSfx(0.45);
+    else if (state.p2ComboCount === 7) playCrowdRoarSfx(0.8);
+    state.sparringP1LastHitMs = now;
     if (state.fightStats) {
       state.fightStats.p2Strikes++;
+      if (state.p2ComboCount > (state.fightStats.p2MaxCombo || 0)) state.fightStats.p2MaxCombo = state.p2ComboCount;
       if (hitKind === "high_kick" || hitKind === "low_kick") {
         state.fightStats.p2Kicks++;
         if (hitKind === "high_kick") state.fightStats.p2HeadKicks++;
@@ -2256,6 +2296,14 @@
         state.roundStats.p2Kicks++;
         if (hitKind === "high_kick") state.roundStats.p2HeadKicks++;
         else state.roundStats.p2LowKicks++;
+      }
+    }
+    if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
+      var HX2 = window.__SB_HX__;
+      var Eng2 = HX2 && HX2["com.stencyl.Engine"];
+      var ga2 = Eng2 && Eng2.engine ? Eng2.engine : null;
+      if (ga2) {
+        window.BSMMA_ONLINE.sendData({ t: "dmg", side: "p1", hp: Math.max(0, Math.round(Number(ga2.getGameAttribute("P1HP") || 0))) });
       }
     }
   }
@@ -2351,7 +2399,10 @@
     if (state.callouts.length > 6) state.callouts.shift();
   }
 
+  var allowHostDrop = false;
+
   function dropFighterP2(Script, Engine, p2Head, dropKind) {
+    if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest" && !allowHostDrop) return;
     var ga = Engine.engine;
     if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring) {
       ga.gameAttributes.h.P2HP = Math.max(15, Number(ga.getGameAttribute("P2HP") || 15));
@@ -2379,6 +2430,7 @@
   }
 
   function dropFighterP1(Script, Engine, p1Head) {
+    if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest" && !allowHostDrop) return;
     var ga = Engine.engine;
     if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring) {
       ga.gameAttributes.h.P1HP = Math.max(15, Number(ga.getGameAttribute("P1HP") || 15));
@@ -3022,10 +3074,15 @@
       if (curHp <= 12) {
         ga.gameAttributes.h.P1HP = curHp + wakeHeal;
       }
+      if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
+        window.BSMMA_ONLINE.sendData({ t: "getup_bar", side: "p1", bar: 200, up: true, hp: ga.gameAttributes.h.P1HP });
+      }
       try { Script.stopSoundOnChannel(15); } catch (e) {}
       var fadeOut = Script.createFadeOut(0.2, 0);
       var fadeIn  = Script.createFadeIn(0.2, 0);
       Script.reloadCurrentScene(fadeOut, fadeIn);
+    } else if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
+      window.BSMMA_ONLINE.sendData({ t: "getup_bar", side: "p1", bar: Math.round(refBeh._GetUpBar), up: false });
     }
     return true;
   }
@@ -3056,10 +3113,15 @@
       if (curHp <= 12) {
         ga.gameAttributes.h.P2HP = curHp + 14;
       }
+      if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
+        window.BSMMA_ONLINE.sendData({ t: "getup_bar", side: "p2", bar: 200, up: true, hp: ga.gameAttributes.h.P2HP });
+      }
       try { Script.stopSoundOnChannel(15); } catch (e) {}
       var fadeOut = Script.createFadeOut(0.2, 0);
       var fadeIn  = Script.createFadeIn(0.2, 0);
       Script.reloadCurrentScene(fadeOut, fadeIn);
+    } else if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
+      window.BSMMA_ONLINE.sendData({ t: "getup_bar", side: "p2", bar: Math.round(refBeh._GetUpBar), up: false });
     }
     return true;
   }
@@ -3341,14 +3403,28 @@
       });
     }
 
-    // Lock out Home (AE146) & Pause (AE188) buttons during any Knockdown / Ref Countdown so players can't exit mid-knockdown!
+    // Lock out Home (AE146) & Pause (AE188) buttons during any Knockdown / Ref Countdown OR Online Fight!
     var isKnockdownLocked = function () {
       try {
         if (!isFightScene(Script)) return false;
+        if (window.__ONLINE_FIGHT_ACTIVE__) return true;
         var gaK = Engine && Engine.engine ? Engine.engine : null;
         if (!gaK) return false;
         return !!(getFirstActor(Script, 94) || gaK.getGameAttribute("P1out") || gaK.getGameAttribute("p2out"));
       } catch (e) { return false; }
+    };
+
+    // Cleanly abort an active Stencyl fight scene back to the idle menu scene (stops all fight SFX & physics)
+    window.exitFightToMenuScene = function () {
+      try {
+        if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
+        if (Engine && Engine.engine && isFightScene(Script)) {
+          var sId = Script.getIDForScene("menu");
+          if (typeof sId === "number" && sId >= 0) {
+            Script.switchScene(sId, null, null);
+          }
+        }
+      } catch (e) {}
     };
     if (AE146 && AE146.prototype && !AE146.prototype.__bsmmaKdGuard) {
       AE146.prototype.__bsmmaKdGuard = true;
@@ -4165,7 +4241,14 @@
           var hpBefore = Number(ga.getGameAttribute("P1HP") || 0);
           var wasPowerPunch = !!(ga.getGameAttribute("Cross2") || ga.getGameAttribute("UppercutL2") || ga.getGameAttribute("UppercutR2"));
           var prevCol = this._collision;
+          // On Online Guest, pad HP by +50 during origP1HeadHit so Stencyl NEVER spawns a fake local
+          // Referee (type 175) or schedules a fake fightOver ("NEXT" button) — Host's {t:"drop"} is sole authority!
+          var guestPad1 = (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest" && !allowHostDrop && !ga.getGameAttribute("P1out"));
+          if (guestPad1) ga.gameAttributes.h.P1HP = Number(ga.getGameAttribute("P1HP") || 1) + 50;
           var res = origP1HeadHit.apply(this, arguments);
+          if (guestPad1) {
+            ga.gameAttributes.h.P1HP = Math.max(1, Number(ga.getGameAttribute("P1HP") || 51) - 50);
+          }
           if (!prevCol && this._collision && !ga.getGameAttribute("P1out") &&
               !ga.getGameAttribute("RoundOver") && Script.getCurrentSceneName() !== "Tutorial") {
             if (p1Blocking) {
@@ -4192,6 +4275,23 @@
               state.koFlashUntil = Date.now() + 95;
               dropFighterP1(Script, Engine, this);
               return res;
+            }
+            // Online Mode: balanced fair P2 punch damage matching P1 (Jab=2, Power=4) & sync exact HP to Guest!
+            if (window.__ONLINE_FIGHT_ACTIVE__ && !p1Blocking) {
+              var hpAfterOnline = Number(ga.getGameAttribute("P1HP") || 0);
+              if (hpAfterOnline >= hpBefore - 1) {
+                var onlineDmg = wasPowerPunch ? 4 : 2;
+                var nextHp = Math.max(window.__ONLINE_ROLE__ === "guest" ? 1 : 0, hpBefore - onlineDmg);
+                ga.gameAttributes.h.P1HP = nextHp;
+                hpAfterOnline = nextHp;
+              }
+              if (window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
+                window.BSMMA_ONLINE.sendData({ t: "dmg", side: "p1", hp: Math.max(0, Math.round(hpAfterOnline)) });
+              }
+              if (hpAfterOnline <= 0 && window.__ONLINE_ROLE__ === "host") {
+                dropFighterP1(Script, Engine, this);
+                return res;
+              }
             }
             // Career Mode clean strike bonus so sustained punching visibly chunks HP!
             if (ga.getGameAttribute("Career") && !p1Blocking) {
@@ -4220,7 +4320,7 @@
           try {
             var p1hp = Math.max(0, Number(ga.getGameAttribute("P1HP")) || 0);
             var gpBar = window.__GRAND_PRIX_FIGHT__;
-            var fullMax = (gpBar && Number(gpBar.baseMaxHp) > 0) ? Math.max(1, Number(gpBar.baseMaxHp)) : Math.max(1, this._Barend || Number(ga.getGameAttribute("P1MaxHP")) || 75);
+            var fullMax = (gpBar && Number(gpBar.baseMaxHp) > 0) ? Math.max(1, Number(gpBar.baseMaxHp)) : Math.max(1, Number(ga.getGameAttribute("P1MaxHP")) || this._Barend || 75);
             var capPct = (gpBar && Number(gpBar.p1MaxHp) > 0) ? Math.min(1, Number(gpBar.p1MaxHp) / fullMax) : 1;
             if (typeof state.p1TrailHp !== "number" || state.p1TrailHp < p1hp) {
               state.p1TrailHp = p1hp;
@@ -4677,7 +4777,14 @@
           var hpBefore = Number(ga.getGameAttribute("P2HP") || 0);
           var wasPowerPunch = !!(ga.getGameAttribute("Cross") || ga.getGameAttribute("UpperCutL") || ga.getGameAttribute("UppercutR"));
           var prevCol = this._collision;
+          // On Online Guest, pad HP by +50 during origP2HeadHit so Stencyl NEVER spawns a fake local
+          // Referee (type 175) or schedules a fake fightOver ("NEXT" button) — Host's {t:"drop"} is sole authority!
+          var guestPad2 = (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest" && !allowHostDrop && !ga.getGameAttribute("p2out"));
+          if (guestPad2) ga.gameAttributes.h.P2HP = Number(ga.getGameAttribute("P2HP") || 1) + 50;
           var res = origP2HeadHit.apply(this, arguments);
+          if (guestPad2) {
+            ga.gameAttributes.h.P2HP = Math.max(1, Number(ga.getGameAttribute("P2HP") || 51) - 50);
+          }
           if (!prevCol && this._collision && !ga.getGameAttribute("p2out") &&
               !ga.getGameAttribute("RoundOver") && Script.getCurrentSceneName() !== "Tutorial") {
             state.lastDropKind = "punch";
@@ -4763,7 +4870,7 @@
           if (!showBars) return;
           var sw = Script.getScreenWidth() || 600;
           try {
-            var fullMax = Math.max(1, this._Barend || 75);
+            var fullMax = Math.max(1, Number(ga.getGameAttribute("P2MaxHP")) || this._Barend || 75);
             if (typeof state.p2TrailHp !== "number" || state.p2TrailHp < p2hp) {
               state.p2TrailHp = p2hp;
             } else if (state.p2TrailHp > p2hp) {
@@ -5966,6 +6073,25 @@
             }
           }
 
+          // 0d. Live 16-Bit P2 Combo Counter Pill (mirrored on Blue Corner right side for 2P & Online!)
+          if (ga.getGameAttribute("2player") && state.p2ComboCount >= 2 && nowCombo <= (state.p2ComboExpires || 0) && !fightOver && !roundOverHud && !refUpHud) {
+            var comboTxt2 = state.p2ComboCount >= 5 ? (state.p2ComboCount + " HIT UNSTOPPABLE!")
+                          : state.p2ComboCount >= 4 ? (state.p2ComboCount + " HIT FURY!")
+                          : (state.p2ComboCount + " HIT COMBO!");
+            var comboCol2 = state.p2ComboCount >= 5 ? 0xff2947 : (state.p2ComboCount >= 4 ? 0xf97316 : 0x38bdf8);
+            var cBmp2 = getHudTextBitmap(BitmapData, comboTxt2, comboCol2, 1, 0x000000);
+            if (cBmp2) {
+              var hasMidPill2 = (state.p2HeadBeh && state.p2HeadBeh._stunCount > 0);
+              var cY2 = hasMidPill2 ? 52 : 39;
+              var cW2 = cBmp2.width + 14;
+              var swC = Script.getScreenWidth() || 600;
+              var cX2 = swC - 10 - cW2;
+              drawPixelPillShell(g, cX2, cY2, cW2, 13, 3, 0x0b101a, 0x000000, comboCol2);
+              g.alpha = 1;
+              g.drawImage(cBmp2, cX2 + 7, cY2 + 2, 0);
+            }
+          }
+
           // 1. STUN!-Style Floating Pixel-Art Impact Callouts (exact -5 velocity upward float!)
           if (state.callouts && state.callouts.length && !fightOver) {
             var nowC = Date.now();
@@ -6276,6 +6402,10 @@
         try { Script.simulateKeyRelease("U"); } catch (err) {}
         if (state.p2Body) releaseP2Guard(state.p2Body, Engine);
       }
+      if (onlineLocalBlockHeld) {
+        onlineLocalBlockHeld = false;
+        if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput("block", false);
+      }
     }
 
     window.addEventListener("blur", releaseAllHeldControls);
@@ -6283,7 +6413,48 @@
       if (document.hidden) releaseAllHeldControls();
     });
 
-    // Remote Guest (P2) input injector for Online Mode (called on Host via WebRTC DataChannel)
+    // Remote Host (P1) input injector for Online Mode (called on Guest so both render natively at 60fps!)
+    window.BSMMA_ONLINE_INJECT_P1 = function (action, pressed) {
+      if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
+      var ga = Engine.engine;
+      var p1 = state.p1Body;
+      if (action === "jab" && pressed) {
+        tapControl("right");
+      } else if (action === "cross" && pressed) {
+        tapControl("left");
+      } else if (action === "uppercut" && pressed) {
+        tapControl("action2");
+      } else if (action === "block") {
+        if (pressed) {
+          state.p1BlockHeld2P = true;
+          if (p1 && actorAlive(p1.actor)) {
+            if (ga.getGameAttribute("P1Stun") && !ga.getGameAttribute("P1out") && !ga.getGameAttribute("RoundOver")) {
+              holdP1GuardUp(p1, Script, Engine);
+              p1.actor.setXVelocity(-22);
+              var curX1 = p1.actor.getX();
+              if (curX1 > 48) p1.actor.setX(curX1 - 7);
+            } else {
+              try { Script.simulateKeyPress("action1"); } catch (err) {}
+              holdP1GuardUp(p1, Script, Engine);
+            }
+          }
+        } else {
+          state.p1BlockHeld2P = false;
+          try { Script.simulateKeyRelease("action1"); } catch (err) {}
+          if (p1) releaseP1Guard(p1, Engine);
+        }
+      } else if (action === "high_kick" && pressed) {
+        performP1Kick("high", Script, Engine);
+      } else if (action === "low_kick" && pressed) {
+        performP1Kick("low", Script, Engine);
+      } else if (action === "getup" && pressed) {
+        if (ga.getGameAttribute("P1out") && state.activeRefCount && actorAlive(state.activeRefCount.actor)) {
+          triggerP1GetUpTap(state.activeRefCount, Script, Engine);
+        }
+      }
+    };
+
+    // Remote Guest (P2) input injector for Online Mode (called on Host & locally on Guest!)
     window.BSMMA_ONLINE_INJECT_P2 = function (action, pressed) {
       if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
       var ga = Engine.engine;
@@ -6324,12 +6495,255 @@
       }
     };
 
+    var hostPrevStun1 = false, hostPrevStun2 = false, hostPrevOut1 = false, hostPrevOut2 = false;
+    var hostPrevHp1 = -1, hostPrevHp2 = -1, hostPrevRoundOver = false, hostPrevFightOver = false;
+
+    // Host-Authoritative Complete Edge-Triggered Sync (HP, Stun On/Off, Drop, Round/Fight Over, Timer)
+    window.BSMMA_ONLINE_GET_SNAPSHOT = function () {
+      if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return null;
+      var ga = Engine.engine;
+      var p1Stun = !!ga.getGameAttribute("P1Stun");
+      var p2Stun = !!ga.getGameAttribute("P2Stuned");
+      var p1Out = !!ga.getGameAttribute("P1out");
+      var p2Out = !!ga.getGameAttribute("p2out");
+      var rOver = !!ga.getGameAttribute("RoundOver");
+      var fOver = !!ga.getGameAttribute("fightOver");
+      var hp1 = Math.max(0, Math.round(Number(ga.getGameAttribute("P1HP") || 0)));
+      var hp2 = Math.max(0, Math.round(Number(ga.getGameAttribute("P2HP") || 0)));
+
+      if (window.BSMMA_ONLINE) {
+        // 1. Stun On & Off sync
+        if (p1Stun !== hostPrevStun1 && !p1Out) window.BSMMA_ONLINE.sendData({ t: "stun", side: "p1", active: p1Stun });
+        if (p2Stun !== hostPrevStun2 && !p2Out) window.BSMMA_ONLINE.sendData({ t: "stun", side: "p2", active: p2Stun });
+        // 2. Knockdown edge sync
+        if (p1Out && !hostPrevOut1) window.BSMMA_ONLINE.sendData({ t: "drop", side: "p1", kind: "punch" });
+        if (p2Out && !hostPrevOut2) window.BSMMA_ONLINE.sendData({ t: "drop", side: "p2", kind: "punch" });
+        // 3. Standing HP sync (fires only when HP actually changes & neither fighter is knocked down)
+        if (!p1Out && !p2Out && !rOver && (hp1 !== hostPrevHp1 || hp2 !== hostPrevHp2)) {
+          if (hp1 > 0 && hp2 > 0) {
+            window.BSMMA_ONLINE.sendData({ t: "hp", p1: hp1, p2: hp2 });
+          }
+        }
+        // 4. Round Over & Fight Over + Post-Fight Stats sync
+        if (rOver && !hostPrevRoundOver) window.BSMMA_ONLINE.sendData({ t: "round_over", round: ga.getGameAttribute("Round") });
+        if (fOver && !hostPrevFightOver) {
+          if (state.fightStats) window.BSMMA_ONLINE.sendData({ t: "fight_stats", stats: Object.assign({}, state.fightStats) });
+          window.BSMMA_ONLINE.sendData({ t: "fight_over" });
+        }
+      }
+      hostPrevStun1 = p1Stun;
+      hostPrevStun2 = p2Stun;
+      hostPrevOut1 = p1Out;
+      hostPrevOut2 = p2Out;
+      hostPrevHp1 = hp1;
+      hostPrevHp2 = hp2;
+      hostPrevRoundOver = rOver;
+      hostPrevFightOver = fOver;
+      return {
+        timer: ga.getGameAttribute("Timer"),
+        p1Stun: p1Stun,
+        p2Stun: p2Stun
+      };
+    };
+
+    window.BSMMA_ONLINE_APPLY_HP = function (p1, p2) {
+      if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
+      var ga = Engine.engine;
+      var h = ga.gameAttributes && ga.gameAttributes.h;
+      if (!h || h.P1out || h.p2out || h.RoundOver) return;
+      if (typeof p1 === "number" && p1 > 0) h.P1HP = p1;
+      if (typeof p2 === "number" && p2 > 0) h.P2HP = p2;
+    };
+
+    window.BSMMA_ONLINE_APPLY_GUARD = function (side, val, broken) {
+      if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
+      var now = Date.now();
+      if (side === "p1") {
+        state.p1Guard = Math.max(0, Math.min(100, Number(val || 0)));
+        state.p1LastGuardHitMs = now;
+        if (broken && !isGuardBroken(true)) {
+          state.p1GuardBrokenUntil = now + 1150;
+          state.p1BlockHeld2P = false;
+          try { Script.simulateKeyRelease("action1"); } catch (e) {}
+          if (state.p1Body) {
+            releaseP1Guard(state.p1Body, Engine);
+            if (actorAlive(state.p1Body.actor)) {
+              state.p1Body.actor.setXVelocity(-22);
+              pushCallout("GUARD BROKEN!", state.p1Body.actor.getXCenter() - 48, state.p1Body.actor.getY() - 28);
+              spawnShockwave(state.p1Body.actor.getXCenter(), state.p1Body.actor.getYCenter() - 10, 0x38bdf8, 52);
+            }
+          }
+          playGuardBreakSfx();
+          playCrowdRoarSfx(0.65);
+          triggerHitStop(68);
+        }
+      } else if (side === "p2") {
+        state.p2Guard = Math.max(0, Math.min(100, Number(val || 0)));
+        state.p2LastGuardHitMs = now;
+        if (broken && !isGuardBroken(false)) {
+          state.p2GuardBrokenUntil = now + 1150;
+          state.p2BlockHeld2P = false;
+          try { Script.simulateKeyRelease("U"); } catch (e) {}
+          if (state.p2Body) {
+            releaseP2Guard(state.p2Body, Engine);
+            if (actorAlive(state.p2Body.actor)) {
+              state.p2Body.actor.setXVelocity(22);
+              pushCallout("GUARD BROKEN!", state.p2Body.actor.getXCenter() - 48, state.p2Body.actor.getY() - 28);
+              spawnShockwave(state.p2Body.actor.getXCenter(), state.p2Body.actor.getYCenter() - 10, 0x38bdf8, 52);
+            }
+          }
+          playGuardBreakSfx();
+          playCrowdRoarSfx(0.65);
+          triggerHitStop(68);
+        }
+      }
+    };
+
+    window.BSMMA_ONLINE_APPLY_GETUP = function (side, bar, up, hp) {
+      if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
+      var ga = Engine.engine;
+      var refBeh = state.activeRefCount;
+      if (refBeh && refBeh.wrapper && refBeh.wrapper.enabled) {
+        if (typeof bar === "number") refBeh._GetUpBar = Math.max(refBeh._GetUpBar || 0, bar);
+        if (up && !refBeh._UP) {
+          refBeh._UP = true;
+          if (typeof hp === "number" && hp > 0) {
+            if (side === "p1") ga.gameAttributes.h.P1HP = hp;
+            else ga.gameAttributes.h.P2HP = hp;
+          }
+          try { Script.stopSoundOnChannel(15); } catch (e) {}
+          var fadeOut = Script.createFadeOut(0.2, 0);
+          var fadeIn  = Script.createFadeIn(0.2, 0);
+          Script.reloadCurrentScene(fadeOut, fadeIn);
+        }
+      }
+    };
+
+    window.BSMMA_ONLINE_APPLY_STUN = function (side, active) {
+      if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
+      var ga = Engine.engine;
+      var isOn = (active !== false);
+      if (side === "p1" && !ga.getGameAttribute("P1out") && !ga.getGameAttribute("RoundOver")) {
+        var wasOn1 = !!ga.getGameAttribute("P1Stun") || (state.p1HeadBeh && (state.p1HeadBeh._stunCount || 0) > 0);
+        if (state.p1HeadBeh) state.p1HeadBeh._stunCount = isOn ? Math.max(2, state.p1HeadBeh._stunCount || 3) : 0;
+        ga.gameAttributes.h.P1Stun = isOn;
+        if (isOn && !wasOn1 && state.p1HeadBeh && actorAlive(state.p1HeadBeh.actor)) {
+          try { Script.createRecycledActor(Script.getActorType(62), state.p1HeadBeh.actor.getX(), state.p1HeadBeh.actor.getY(), 0); } catch (e) {}
+        }
+      } else if (side === "p2" && !ga.getGameAttribute("p2out") && !ga.getGameAttribute("RoundOver")) {
+        var wasOn2 = !!ga.getGameAttribute("P2Stuned") || (state.p2HeadBeh && (state.p2HeadBeh._stunCount || 0) > 0);
+        if (state.p2HeadBeh) state.p2HeadBeh._stunCount = isOn ? Math.max(2, state.p2HeadBeh._stunCount || 3) : 0;
+        ga.gameAttributes.h.P2Stuned = isOn;
+        if (isOn && !wasOn2 && state.p2HeadBeh && actorAlive(state.p2HeadBeh.actor)) {
+          try { Script.createRecycledActor(Script.getActorType(62), state.p2HeadBeh.actor.getX(), state.p2HeadBeh.actor.getY(), 0); } catch (e) {}
+        }
+      }
+    };
+
+    window.BSMMA_ONLINE_APPLY_DROP = function (side, kind) {
+      if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
+      var ga = Engine.engine;
+      allowHostDrop = true;
+      try {
+        if (side === "p1" && !ga.getGameAttribute("P1out") && !ga.getGameAttribute("RoundOver")) {
+          dropFighterP1(Script, Engine, state.p1HeadBeh);
+        } else if (side === "p2" && !ga.getGameAttribute("p2out") && !ga.getGameAttribute("RoundOver")) {
+          dropFighterP2(Script, Engine, state.p2HeadBeh, kind || "punch");
+        }
+      } finally {
+        allowHostDrop = false;
+      }
+    };
+
+    window.BSMMA_ONLINE_APPLY_STATS = function (stats) {
+      if (!stats || typeof stats !== "object") return;
+      if (!state.fightStats) state.fightStats = {};
+      Object.assign(state.fightStats, stats);
+    };
+
+    window.BSMMA_ONLINE_APPLY_PHASE = function (type) {
+      if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
+      var h = Engine.engine.gameAttributes && Engine.engine.gameAttributes.h;
+      if (!h) return;
+      if (type === "round_over" && !h.RoundOver) h.RoundOver = true;
+      if (type === "fight_over" && !h.fightOver) h.fightOver = true;
+    };
+
+    // Event-based authoritative damage sync from Host -> Guest (only fires on actual hits, never during KD recovery!)
+    window.BSMMA_ONLINE_APPLY_DMG = function (side, hp) {
+      if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
+      var ga = Engine.engine;
+      var h = ga.gameAttributes && ga.gameAttributes.h;
+      if (!h) return;
+      if (side === "p1" && !h.P1out && !h.RoundOver) {
+        h.P1HP = Math.max(0, hp);
+        if (h.P1HP <= 0 && state.p1HeadBeh) dropFighterP1(Script, Engine, state.p1HeadBeh);
+      } else if (side === "p2" && !h.p2out && !h.RoundOver) {
+        h.P2HP = Math.max(0, hp);
+        if (h.P2HP <= 0 && state.p2HeadBeh) dropFighterP2(Script, Engine, state.p2HeadBeh, "punch");
+      }
+    };
+
+    window.BSMMA_ONLINE_APPLY_SNAPSHOT = function (s) {
+      if (!s || !installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
+      var ga = Engine.engine;
+      var h = ga.gameAttributes && ga.gameAttributes.h;
+      var inKnockdown = !!(h && (h.P1out || h.p2out || h.RoundOver));
+      if (!h || inKnockdown) return;
+      // Keep round clock synced within 1s
+      if (typeof s.timer === "number" && typeof h.Timer === "number" && Math.abs(h.Timer - s.timer) >= 2) {
+        h.Timer = s.timer;
+      }
+      // Continuously enforce Host's exact ROCKED/stun state so Guest can never have a stray local stun or miss Host's stun!
+      if (typeof s.p1Stun === "boolean") {
+        var curS1 = !!h.P1Stun || (state.p1HeadBeh && (state.p1HeadBeh._stunCount || 0) > 0);
+        if (curS1 !== s.p1Stun) window.BSMMA_ONLINE_APPLY_STUN("p1", s.p1Stun);
+      }
+      if (typeof s.p2Stun === "boolean") {
+        var curS2 = !!h.P2Stuned || (state.p2HeadBeh && (state.p2HeadBeh._stunCount || 0) > 0);
+        if (curS2 !== s.p2Stun) window.BSMMA_ONLINE_APPLY_STUN("p2", s.p2Stun);
+      }
+    };
+
+    var onlineLocalBlockHeld = false;
+
     window.addEventListener("keydown", function (e) {
       if (!installed || window.__FIGHT_NOW_OPEN__ || window.__ONLINE_HUB_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ || window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || window.__CAF_STUDIO_OPEN__ || !isFightScene(Script)) return;
       var code = e.keyCode || e.which;
       var ga = Engine.engine;
       var isOnlineHost = !!(window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host");
-      var is2P = !!ga.getGameAttribute("2player") && !isOnlineHost;
+      var isOnlineGuest = !!(window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest");
+      var is2P = !!ga.getGameAttribute("2player") && !isOnlineHost && !isOnlineGuest;
+
+      // ---- ONLINE MODE: Both Host (P1) and Guest (P2) use comfortable 1P keys & mirror inputs live! ----
+      if (isOnlineHost || isOnlineGuest) {
+        var olAct = null;
+        if (code === 39 || code === 68) olAct = "jab";
+        else if (code === 37 || code === 69) olAct = "cross";
+        else if (code === 88 || code === 81) olAct = "uppercut";
+        else if (code === 90) olAct = "block";
+        else if (code === 38 || code === 83 || code === 87) olAct = "high_kick";
+        else if (code === 40 || code === 65) olAct = "low_kick";
+        else if (code === 32 || code === 13) olAct = "getup";
+
+        if (olAct) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (olAct === "block") {
+            if (!onlineLocalBlockHeld) {
+              onlineLocalBlockHeld = true;
+              if (isOnlineHost) window.BSMMA_ONLINE_INJECT_P1("block", true);
+              else window.BSMMA_ONLINE_INJECT_P2("block", true);
+              if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput("block", true);
+            }
+          } else if (!e.repeat) {
+            if (isOnlineHost) window.BSMMA_ONLINE_INJECT_P1(olAct, true);
+            else window.BSMMA_ONLINE_INJECT_P2(olAct, true);
+            if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput(olAct, true);
+          }
+          return;
+        }
+      }
 
       // Knockdown Get-Up taps (Space for P1, Enter for P2 in 2P mode!)
       if (code === 32 && !e.repeat && ga.getGameAttribute("P1out")) {
@@ -6440,7 +6854,16 @@
       var ga = Engine.engine;
       var code = e.keyCode || e.which;
       var isOnlineHostUp = !!(window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host");
-      if (!isOnlineHostUp && code === 65 && (state.p1BlockHeld2P || (ga && ga.getGameAttribute("2player")))) { // A released -> release P1 block
+      var isOnlineGuestUp = !!(window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest");
+      if ((isOnlineHostUp || isOnlineGuestUp) && code === 90 && onlineLocalBlockHeld) {
+        e.stopImmediatePropagation();
+        onlineLocalBlockHeld = false;
+        if (isOnlineHostUp) window.BSMMA_ONLINE_INJECT_P1("block", false);
+        else window.BSMMA_ONLINE_INJECT_P2("block", false);
+        if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput("block", false);
+        return;
+      }
+      if (!isOnlineHostUp && !isOnlineGuestUp && code === 65 && (state.p1BlockHeld2P || (ga && ga.getGameAttribute("2player")))) { // A released -> release P1 block
         e.stopImmediatePropagation();
         state.p1BlockHeld2P = false;
         try { Script.simulateKeyRelease("action1"); } catch (err) {}
@@ -6589,6 +7012,7 @@
     }
     ga.gameAttributes.h.Exhibition = true;
     ga.gameAttributes.h.Career = false;
+    ga.gameAttributes.h.Tutorial = false;
     ga.gameAttributes.h["2player"] = is2P;
     if (window.__SHOW_MOBILE_CONTROLS__) {
       ga.gameAttributes.h.RunningOnMobile = true;
@@ -6639,6 +7063,10 @@
     ga.gameAttributes.h.Player1Character = (rawP1 >= 100) ? 1 : rawP1;
     ga.gameAttributes.h.player2Character = (rawP2 >= 100) ? 1 : rawP2;
     ga.gameAttributes.h.DifficultyLevel = diff;
+    if (is2P) {
+      ga.gameAttributes.h.P1Power = 4;
+      ga.gameAttributes.h.P2Power = 4;
+    }
     ga.gameAttributes.h.SelectedVenue = VALID_VENUES[venue] ? venue : "ufc";
 
     var p1CfgHp = getFighterConfig(true, Engine);
@@ -6673,6 +7101,8 @@
     state.p2TrailHp = p2StartHp;
     state.p1ComboCount = 0;
     state.p1ComboExpires = 0;
+    state.p2ComboCount = 0;
+    state.p2ComboExpires = 0;
     state.p1LastBlockMs = 0;
     state.koFlashUntil = 0;
     clearKoSlowMo();

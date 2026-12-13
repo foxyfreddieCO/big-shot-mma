@@ -207,7 +207,8 @@ async function handleAction(body) {
     }
     let id = makeRoomCode();
     for (let i = 0; i < 5 && (await getRoom(id)); i++) id = makeRoomCode();
-    const roomName = sanitizeName(body.roomName, hostName + "'S ARENA", 24).toUpperCase();
+    // Always auto-name rooms safely from the Host's generated Fighter Tag (no custom free-text room names!)
+    const roomName = hostName + "'S ARENA";
 
     const room = {
       id,
@@ -266,7 +267,7 @@ async function handleAction(body) {
     }
 
     room.guestId = guestId;
-    room.guestName = guestName;
+    room.guestName = (guestName === room.hostName) ? (guestName + " II") : guestName;
     room.guestLastSeen = now;
     room.status = "lobby";
     room.hostReady = false;
@@ -312,14 +313,28 @@ async function handleAction(body) {
     const patch = body.patch || {};
     if (isHost) {
       room.hostLastSeen = now;
-      if (typeof patch.p1Index === "number") { room.p1Index = patch.p1Index; room.hostReady = false; }
-      if (typeof patch.venueIndex === "number") { room.venueIndex = patch.venueIndex; room.hostReady = false; room.guestReady = false; }
+      if (typeof patch.p1Index === "number" && patch.p1Index !== room.p1Index) {
+        room.p1Index = patch.p1Index;
+        // Reset BOTH players' Ready state so opponent must confirm the new matchup!
+        room.hostReady = false;
+        room.guestReady = false;
+      }
+      if (typeof patch.venueIndex === "number" && patch.venueIndex !== room.venueIndex) {
+        room.venueIndex = patch.venueIndex;
+        room.hostReady = false;
+        room.guestReady = false;
+      }
       if (typeof patch.hostReady === "boolean") room.hostReady = patch.hostReady;
       if (patch.status === "lobby" || patch.status === "fighting") room.status = patch.status;
       if (patch.bumpMatchSeq) room.matchSeq = (room.matchSeq || 0) + 1;
     } else if (isGuest) {
       room.guestLastSeen = now;
-      if (typeof patch.p2Index === "number") { room.p2Index = patch.p2Index; room.guestReady = false; }
+      if (typeof patch.p2Index === "number" && patch.p2Index !== room.p2Index) {
+        room.p2Index = patch.p2Index;
+        // Reset BOTH players' Ready state so Host must confirm the new matchup!
+        room.hostReady = false;
+        room.guestReady = false;
+      }
       if (typeof patch.guestReady === "boolean") room.guestReady = patch.guestReady;
     }
 

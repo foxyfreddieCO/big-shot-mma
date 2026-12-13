@@ -14,8 +14,7 @@
   var SERVER_URL_KEY = "bsmma_online_server_url_v1";
   var ICE_SERVERS = [
     { urls: "stun:stun.l.google.com:19302" },
-    { urls: "stun:stun1.l.google.com:19302" },
-    { urls: "stun:stun.cloudflare.com:3478" }
+    { urls: "stun:stun1.l.google.com:19302" }
   ];
 
   // Unique per browser tab so two tabs on the same PC can play against each other!
@@ -29,6 +28,19 @@
   } catch (e) {
     playerId = "p_" + Math.random().toString(36).slice(2, 10);
   }
+
+  var TAG_ADJECTIVES = [
+    "IRON", "GOLDEN", "CRIMSON", "SHADOW", "APEX", "THUNDER", "STEEL", "NITRO",
+    "SAVAGE", "ROYAL", "HYPER", "BLAZING", "ATOMIC", "FROST", "VENOM", "TITAN",
+    "TURBO", "WILD", "CYBER", "RAPID", "OMEGA", "PRIME", "PHANTOM", "SONIC",
+    "MYSTIC", "VORTEX", "SOLAR", "COBALT", "FIERCE", "MIGHTY", "NEON", "ROGUE"
+  ];
+  var TAG_NOUNS = [
+    "VIPER", "TIGER", "WOLF", "SHARK", "STRIKER", "BRAWLER", "KNUCKLE", "FALCON",
+    "DRAGON", "PANTHER", "COBRA", "HAWK", "BEAR", "RHINO", "LION", "BULL",
+    "CHAMP", "BOXER", "KICKER", "CRUSHER", "RANGER", "KNIGHT", "GLADIATOR", "SAMURAI",
+    "NINJA", "STORM", "BLADE", "FIST", "HAMMER", "COMET", "SPARK", "LEGEND"
+  ];
 
   var state = {
     playerId: playerId,
@@ -51,20 +63,53 @@
     listeners: {}
   };
 
+  function generateRandomTag() {
+    var adj = TAG_ADJECTIVES[Math.floor(Math.random() * TAG_ADJECTIVES.length)];
+    var noun = TAG_NOUNS[Math.floor(Math.random() * TAG_NOUNS.length)];
+    return adj + " " + noun;
+  }
+
+  function isValidGeneratedTag(s) {
+    if (!s) return false;
+    var parts = String(s).trim().toUpperCase().split(/\s+/);
+    return parts.length === 2 && TAG_ADJECTIVES.indexOf(parts[0]) >= 0 && TAG_NOUNS.indexOf(parts[1]) >= 0;
+  }
+
   function loadPlayerName() {
+    // Use per-tab sessionStorage so two tabs on the same computer always get distinct random tags!
     try {
-      var s = localStorage.getItem(NAME_KEY);
-      if (s && s.trim()) return s.trim().toUpperCase().slice(0, 16);
+      var tabTag = sessionStorage.getItem("bsmma_tab_tag");
+      if (isValidGeneratedTag(tabTag)) return tabTag.trim().toUpperCase();
     } catch (e) {}
-    return "FIGHTER" + Math.floor(100 + Math.random() * 899);
+    var tag = generateRandomTag();
+    try {
+      var prev = localStorage.getItem(NAME_KEY);
+      // Avoid reusing the exact tag another open tab just generated
+      for (var i = 0; i < 6 && tag === prev; i++) tag = generateRandomTag();
+      localStorage.setItem(NAME_KEY, tag);
+      sessionStorage.setItem("bsmma_tab_tag", tag);
+    } catch (e) {}
+    return tag;
+  }
+
+  function rerollPlayerName() {
+    var cur = state.playerName;
+    var next = generateRandomTag();
+    for (var i = 0; i < 6 && next === cur; i++) next = generateRandomTag();
+    state.playerName = next;
+    try {
+      localStorage.setItem(NAME_KEY, next);
+      sessionStorage.setItem("bsmma_tab_tag", next);
+    } catch (e) {}
+    return next;
   }
 
   function setPlayerName(name) {
-    var clean = String(name || "").replace(/[^\w\s\-'.]/g, "").trim().toUpperCase().slice(0, 16);
-    if (!clean) clean = "FIGHTER";
-    state.playerName = clean;
-    try { localStorage.setItem(NAME_KEY, clean); } catch (e) {}
-    return clean;
+    if (isValidGeneratedTag(name)) {
+      state.playerName = String(name).trim().toUpperCase();
+      try { localStorage.setItem(NAME_KEY, state.playerName); } catch (e) {}
+    }
+    return state.playerName;
   }
 
   function loadServerUrl() {
@@ -246,12 +291,149 @@
     });
   }
 
+  var pendingIce = [];
+  var pollInFlight = false;
+  var rtcPhase = "idle";
+  var bcChannel = null;
+  var bcRoomId = null;
+  var relayFallbackTimer = null;
+  var relayFrameTimer = null;
+
+  function setRtcPhase(phase) {
+    rtcPhase = phase;
+    emit("rtc_state", { connected: state.dcReady, pingMs: state.pingMs, phase: phase, mode: state.transport || "P2P" });
+  }
+
+  function handleIncomingDataObj(msg) {
+    if (!msg || !msg.t) return;
+    if (msg.t === "ping") {
+      sendData({ t: "pong", ts: msg.ts });
+      return;
+    }
+    if (msg.t === "pong") {
+      state.pingMs = Math.max(1, Math.round((Date.now() - msg.ts) / 2));
+      emit("rtc_state", { connected: true, pingMs: state.pingMs, phase: "connected", mode: state.transport || "P2P" });
+      return;
+    }
+    if (msg.t === "dmg" && state.role === "guest" && typeof msg.hp === "number") {
+      if (typeof window.BSMMA_ONLINE_APPLY_DMG === "function") {
+        window.BSMMA_ONLINE_APPLY_DMG(msg.side, msg.hp);
+      }
+      return;
+    }
+    if (msg.t === "hp" && state.role === "guest") {
+      if (typeof window.BSMMA_ONLINE_APPLY_HP === "function") {
+        window.BSMMA_ONLINE_APPLY_HP(msg.p1, msg.p2);
+      }
+      return;
+    }
+    if (msg.t === "guard" && state.role === "guest" && msg.side) {
+      if (typeof window.BSMMA_ONLINE_APPLY_GUARD === "function") {
+        window.BSMMA_ONLINE_APPLY_GUARD(msg.side, msg.val, !!msg.broken);
+      }
+      return;
+    }
+    if (msg.t === "getup_bar" && state.role === "guest") {
+      if (typeof window.BSMMA_ONLINE_APPLY_GETUP === "function") {
+        window.BSMMA_ONLINE_APPLY_GETUP(msg.side, msg.bar, !!msg.up, msg.hp);
+      }
+      return;
+    }
+    if (msg.t === "stun" && state.role === "guest" && msg.side) {
+      if (typeof window.BSMMA_ONLINE_APPLY_STUN === "function") {
+        window.BSMMA_ONLINE_APPLY_STUN(msg.side, msg.active);
+      }
+      return;
+    }
+    if (msg.t === "drop" && state.role === "guest" && msg.side) {
+      if (typeof window.BSMMA_ONLINE_APPLY_DROP === "function") {
+        window.BSMMA_ONLINE_APPLY_DROP(msg.side, msg.kind);
+      }
+      return;
+    }
+    if (msg.t === "fight_stats" && state.role === "guest" && msg.stats) {
+      if (typeof window.BSMMA_ONLINE_APPLY_STATS === "function") {
+        window.BSMMA_ONLINE_APPLY_STATS(msg.stats);
+      }
+      return;
+    }
+    if ((msg.t === "round_over" || msg.t === "fight_over") && state.role === "guest") {
+      if (typeof window.BSMMA_ONLINE_APPLY_PHASE === "function") {
+        window.BSMMA_ONLINE_APPLY_PHASE(msg.t);
+      }
+      return;
+    }
+    if (msg.t === "snap" && state.role === "guest" && msg.s) {
+      if (typeof window.BSMMA_ONLINE_APPLY_SNAPSHOT === "function") {
+        window.BSMMA_ONLINE_APPLY_SNAPSHOT(msg.s);
+      }
+      return;
+    }
+    if (msg.t === "in") {
+      if (state.role === "host" && typeof window.BSMMA_ONLINE_INJECT_P2 === "function") {
+        window.BSMMA_ONLINE_INJECT_P2(msg.a, !!msg.d);
+      } else if (state.role === "guest" && typeof window.BSMMA_ONLINE_INJECT_P1 === "function") {
+        window.BSMMA_ONLINE_INJECT_P1(msg.a, !!msg.d);
+      }
+      return;
+    }
+    emit("data_message", msg);
+  }
+
+  function ensureBroadcastRelay(roomId) {
+    if (typeof BroadcastChannel === "undefined" || !roomId) return;
+    if (bcChannel && bcRoomId === roomId) return;
+    if (bcChannel) { try { bcChannel.close(); } catch (e) {} }
+    bcRoomId = roomId;
+    bcChannel = new BroadcastChannel("bsmma_online_room_" + roomId);
+    bcChannel.onmessage = function (ev) {
+      var env = ev.data;
+      if (!env || env.fromId === state.playerId) return;
+      if (env.t === "bc_hello") {
+        if (!state.dcReady) {
+          state.transport = "RELAY";
+          state.dcReady = true;
+          state.pingMs = 1;
+          emit("rtc_state", { connected: true, pingMs: 1, phase: "connected", mode: "RELAY" });
+        }
+        return;
+      }
+      handleIncomingDataObj(env);
+    };
+  }
+
+  function activateRelayFallback() {
+    if (state.dcReady || !state.room || !getPeerId()) return;
+    ensureBroadcastRelay(state.room.id);
+    if (bcChannel) {
+      state.transport = "RELAY";
+      state.dcReady = true;
+      state.pingMs = 1;
+      // Close stalled background RTCPeerConnection so its late "failed" event can never clobber Relay mode!
+      if (state.pc) {
+        try {
+          state.pc.onconnectionstatechange = null;
+          state.pc.oniceconnectionstatechange = null;
+          state.pc.close();
+        } catch (e) {}
+        state.pc = null;
+      }
+      try { bcChannel.postMessage({ fromId: state.playerId, t: "bc_hello" }); } catch (e) {}
+      emit("rtc_state", { connected: true, pingMs: 1, phase: "connected", mode: "RELAY" });
+    }
+  }
+
   function cleanupPeer() {
     if (state.pingTimer) { clearInterval(state.pingTimer); state.pingTimer = null; }
+    if (relayFallbackTimer) { clearTimeout(relayFallbackTimer); relayFallbackTimer = null; }
+    if (relayFrameTimer) { clearInterval(relayFrameTimer); relayFrameTimer = null; }
+    if (bcChannel) { try { bcChannel.close(); } catch (e) {} bcChannel = null; bcRoomId = null; }
     state.dcReady = false;
+    state.transport = null;
     state.pingMs = null;
     state.rtcStartedForPeer = null;
     state.makingOffer = false;
+    pendingIce = [];
     if (state.localCanvasStream) {
       try {
         state.localCanvasStream.getTracks().forEach(function (t) { t.stop(); });
@@ -272,40 +454,60 @@
 
   function setupDataChannel(dc) {
     state.dc = dc;
-    dc.onopen = function () {
+    function markOpen() {
+      if (relayFallbackTimer) { clearTimeout(relayFallbackTimer); relayFallbackTimer = null; }
+      state.transport = "P2P";
       state.dcReady = true;
-      emit("rtc_state", { connected: true, pingMs: state.pingMs });
+      rtcPhase = "connected";
+      emit("rtc_state", { connected: true, pingMs: state.pingMs, phase: "connected", mode: "P2P" });
       if (state.pingTimer) clearInterval(state.pingTimer);
       state.pingTimer = setInterval(function () {
         if (state.dcReady) sendData({ t: "ping", ts: Date.now() });
       }, 2000);
       sendData({ t: "ping", ts: Date.now() });
-    };
+    }
+    dc.onopen = markOpen;
     dc.onclose = function () {
-      state.dcReady = false;
-      emit("rtc_state", { connected: false, pingMs: null });
+      if (state.transport === "P2P") {
+        state.dcReady = false;
+        emit("rtc_state", { connected: false, pingMs: null });
+      }
     };
     dc.onmessage = function (ev) {
       var msg = null;
       try { msg = JSON.parse(ev.data); } catch (e) { return; }
-      if (!msg || !msg.t) return;
-      if (msg.t === "ping") {
-        sendData({ t: "pong", ts: msg.ts });
-        return;
-      }
-      if (msg.t === "pong") {
-        state.pingMs = Math.max(1, Math.round((Date.now() - msg.ts) / 2));
-        emit("rtc_state", { connected: true, pingMs: state.pingMs });
-        return;
-      }
-      if (msg.t === "in" && state.role === "host") {
-        if (typeof window.BSMMA_ONLINE_INJECT_P2 === "function") {
-          window.BSMMA_ONLINE_INJECT_P2(msg.a, !!msg.d);
-        }
-        return;
-      }
-      emit("data_message", msg);
+      handleIncomingDataObj(msg);
     };
+    if (dc.readyState === "open") markOpen();
+  }
+
+  async function flushPendingIce(pc) {
+    if (!pc || !pc.remoteDescription || !pendingIce.length) return;
+    var list = pendingIce.slice();
+    pendingIce = [];
+    for (var i = 0; i < list.length; i++) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(list[i]));
+      } catch (e) {}
+    }
+  }
+
+  async function sendHostOffer(pc) {
+    if (!pc || state.role !== "host" || !getPeerId() || state.makingOffer) return;
+    try {
+      state.makingOffer = true;
+      setRtcPhase("offering");
+      var offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      var ld = pc.localDescription;
+      await pushSignal("offer", { type: ld.type, sdp: ld.sdp });
+      setRtcPhase("offer_sent");
+    } catch (e) {
+      console.warn("[ONLINE] Offer error:", e);
+      setRtcPhase("error");
+    } finally {
+      state.makingOffer = false;
+    }
   }
 
   function ensurePeerConnection() {
@@ -314,24 +516,34 @@
 
     var pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     state.pc = pc;
+    pendingIce = [];
+    setRtcPhase("init");
 
     pc.onicecandidate = function (ev) {
-      if (ev.candidate) {
-        pushSignal("ice", ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate);
+      if (ev.candidate && ev.candidate.candidate) {
+        var c = ev.candidate;
+        var payload = (typeof c.toJSON === "function")
+          ? c.toJSON()
+          : { candidate: c.candidate, sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex };
+        pushSignal("ice", payload);
       }
     };
 
-    pc.onnegotiationneeded = async function () {
-      if (state.role !== "host" || !getPeerId()) return;
-      try {
-        state.makingOffer = true;
-        var offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        await pushSignal("offer", pc.localDescription);
-      } catch (e) {
-      } finally {
-        state.makingOffer = false;
+    pc.oniceconnectionstatechange = function () {
+      if (state.transport === "RELAY") return;
+      var ics = pc.iceConnectionState;
+      if (ics === "checking") setRtcPhase("checking");
+      else if (ics === "connected" || ics === "completed") setRtcPhase(state.dcReady ? "connected" : "ice_ok");
+      else if (ics === "failed") {
+        setRtcPhase("ice_failed");
+        if (state.role === "host" && typeof pc.restartIce === "function") {
+          try { pc.restartIce(); sendHostOffer(pc); } catch (e) {}
+        }
       }
+    };
+
+    pc.onnegotiationneeded = function () {
+      sendHostOffer(pc);
     };
 
     pc.ontrack = function (ev) {
@@ -341,104 +553,113 @@
     };
 
     pc.onconnectionstatechange = function () {
+      if (state.transport === "RELAY") return;
       var cs = pc.connectionState;
       if (cs === "disconnected" || cs === "failed" || cs === "closed") {
         state.dcReady = false;
-        emit("rtc_state", { connected: false, pingMs: null, state: cs });
+        setRtcPhase(cs);
       }
     };
 
     if (state.role === "host") {
-      var dc = pc.createDataChannel("bsmma-ctrl", { ordered: false, maxRetransmits: 0 });
+      var dc = pc.createDataChannel("bsmma-ctrl", { ordered: true });
       setupDataChannel(dc);
+      setTimeout(function () {
+        if (state.pc === pc && pc.signalingState === "stable" && !pc.localDescription) {
+          sendHostOffer(pc);
+        }
+      }, 120);
+      // If P2P hasn't opened after 4.5s (e.g. Safari/strict firewall), re-send offer once
+      setTimeout(function () {
+        if (state.pc === pc && !state.dcReady && getPeerId()) {
+          sendHostOffer(pc);
+        }
+      }, 4500);
     } else {
       pc.ondatachannel = function (ev) {
         if (ev.channel) setupDataChannel(ev.channel);
       };
     }
 
+    if (state.room) ensureBroadcastRelay(state.room.id);
+    if (relayFallbackTimer) clearTimeout(relayFallbackTimer);
+    relayFallbackTimer = setTimeout(function () {
+      if (!state.dcReady && state.room && getPeerId()) {
+        activateRelayFallback();
+      }
+    }, 2600);
+
     return pc;
   }
 
   async function handleIncomingSignal(sig) {
+    if (state.transport === "RELAY") return;
     var pc = ensurePeerConnection();
     if (!pc) return;
     try {
-      if (sig.type === "offer" && sig.payload) {
-        await pc.setRemoteDescription(new RTCSessionDescription(sig.payload));
+      if (sig.type === "offer" && sig.payload && sig.payload.sdp) {
+        setRtcPhase("answering");
+        await pc.setRemoteDescription(new RTCSessionDescription({ type: sig.payload.type || "offer", sdp: sig.payload.sdp }));
+        await flushPendingIce(pc);
         var ans = await pc.createAnswer();
         await pc.setLocalDescription(ans);
-        await pushSignal("answer", pc.localDescription);
-      } else if (sig.type === "answer" && sig.payload) {
+        var ld = pc.localDescription;
+        await pushSignal("answer", { type: ld.type, sdp: ld.sdp });
+        setRtcPhase("answer_sent");
+      } else if (sig.type === "answer" && sig.payload && sig.payload.sdp) {
         if (pc.signalingState !== "stable") {
-          await pc.setRemoteDescription(new RTCSessionDescription(sig.payload));
+          await pc.setRemoteDescription(new RTCSessionDescription({ type: sig.payload.type || "answer", sdp: sig.payload.sdp }));
+          await flushPendingIce(pc);
+          setRtcPhase("checking");
         }
-      } else if (sig.type === "ice" && sig.payload) {
-        await pc.addIceCandidate(new RTCIceCandidate(sig.payload));
+      } else if (sig.type === "ice" && sig.payload && sig.payload.candidate) {
+        if (pc.remoteDescription && pc.remoteDescription.type) {
+          await pc.addIceCandidate(new RTCIceCandidate(sig.payload));
+        } else {
+          pendingIce.push(sig.payload);
+        }
       }
-    } catch (e) {}
-  }
-
-  function startHostCanvasStream() {
-    if (state.role !== "host") return false;
-    var pc = ensurePeerConnection();
-    if (!pc) return false;
-    var canvas = document.querySelector("#openfl-content canvas");
-    if (!canvas || typeof canvas.captureStream !== "function") return false;
-
-    try {
-      // Remove old video/audio senders if any
-      pc.getSenders().forEach(function (sender) {
-        try { pc.removeTrack(sender); } catch (e) {}
-      });
-      if (state.localCanvasStream) {
-        state.localCanvasStream.getTracks().forEach(function (t) { t.stop(); });
-      }
-      var stream = canvas.captureStream(60);
-      // Mix in Web Audio fight SFX stream if available!
-      if (window.__BSMMA_ONLINE_AUDIO_STREAM__) {
-        window.__BSMMA_ONLINE_AUDIO_STREAM__.getAudioTracks().forEach(function (at) {
-          stream.addTrack(at);
-        });
-      }
-      state.localCanvasStream = stream;
-      stream.getTracks().forEach(function (track) {
-        pc.addTrack(track, stream);
-      });
-      return true;
     } catch (e) {
-      return false;
+      console.warn("[ONLINE] Signal error:", sig.type, e);
     }
   }
 
-  function stopHostCanvasStream() {
-    if (state.localCanvasStream) {
-      try {
-        state.localCanvasStream.getTracks().forEach(function (t) { t.stop(); });
-      } catch (e) {}
-      state.localCanvasStream = null;
-    }
-    if (state.pc) {
-      try {
-        state.pc.getSenders().forEach(function (sender) {
-          try { state.pc.removeTrack(sender); } catch (e) {}
-        });
-      } catch (e) {}
-    }
+  function startHostSyncLoop() {
+    if (state.role !== "host") return false;
+    stopHostSyncLoop();
+    relayFrameTimer = setInterval(function () {
+      if (!state.inOnlineFight || state.role !== "host") return;
+      if (typeof window.BSMMA_ONLINE_GET_SNAPSHOT === "function") {
+        var snap = window.BSMMA_ONLINE_GET_SNAPSHOT();
+        if (snap) sendData({ t: "snap", s: snap });
+      }
+    }, 65);
+    return true;
+  }
+
+  function stopHostSyncLoop() {
+    if (relayFrameTimer) { clearInterval(relayFrameTimer); relayFrameTimer = null; }
   }
 
   function sendData(obj) {
-    if (!state.dc || state.dc.readyState !== "open") return false;
-    try {
-      state.dc.send(JSON.stringify(obj));
-      return true;
-    } catch (e) {
-      return false;
+    if (state.dc && state.dc.readyState === "open") {
+      try {
+        state.dc.send(JSON.stringify(obj));
+        return true;
+      } catch (e) {}
     }
+    if (state.transport === "RELAY" && bcChannel) {
+      try {
+        var copy = Object.assign({ fromId: state.playerId }, obj);
+        bcChannel.postMessage(copy);
+        return true;
+      } catch (e) {}
+    }
+    return false;
   }
 
-  function sendGuestInput(action, pressed) {
-    if (state.role !== "guest" || !state.inOnlineFight) return;
+  function sendOnlineInput(action, pressed) {
+    if (!state.inOnlineFight) return;
     sendData({ t: "in", a: action, d: pressed ? 1 : 0 });
   }
 
@@ -451,58 +672,60 @@
 
   function startPolling() {
     stopPolling();
+    pollInFlight = false;
     async function tick() {
-      if (!state.room) return;
-      var res = await apiCall({
-        action: "poll",
-        roomId: state.room.id,
-        playerId: state.playerId,
-        sinceSignalId: state.lastSignalId
-      });
-      if (!res || res.closed) {
-        var msg = (res && res.error) ? res.error : "Room closed.";
-        stopPolling();
-        cleanupPeer();
-        state.room = null;
-        state.role = null;
-        state.inOnlineFight = false;
-        window.__ONLINE_FIGHT_ACTIVE__ = false;
-        window.__ONLINE_ROLE__ = null;
-        emit("room_closed", { reason: msg });
-        return;
+      if (!state.room || pollInFlight) return;
+      pollInFlight = true;
+      try {
+        var res = await apiCall({
+          action: "poll",
+          roomId: state.room.id,
+          playerId: state.playerId,
+          sinceSignalId: state.lastSignalId
+        });
+        if (!res || res.closed) {
+          var msg = (res && res.error) ? res.error : "Room closed.";
+          stopPolling();
+          cleanupPeer();
+          state.room = null;
+          state.role = null;
+          state.inOnlineFight = false;
+          window.__ONLINE_FIGHT_ACTIVE__ = false;
+          window.__ONLINE_ROLE__ = null;
+          emit("room_closed", { reason: msg });
+          return;
+        }
+        if (!res.ok) return;
+
+        var prevGuest = state.room ? state.room.guestId : null;
+        state.room = res.room;
+
+        if (state.role === "host" && prevGuest && !state.room.guestId) {
+          cleanupPeer();
+          emit("opponent_left", {});
+        }
+
+        var peerId = getPeerId();
+        if (peerId && state.rtcStartedForPeer !== peerId) {
+          state.rtcStartedForPeer = peerId;
+          ensurePeerConnection();
+        }
+
+        var sigs = Array.isArray(res.signals) ? res.signals : [];
+        for (var i = 0; i < sigs.length; i++) {
+          if (sigs[i].id > state.lastSignalId) state.lastSignalId = sigs[i].id;
+          await handleIncomingSignal(sigs[i]);
+        }
+
+        emit("room_update", state.room);
+      } finally {
+        pollInFlight = false;
       }
-      if (!res.ok) return;
-
-      var prevGuest = state.room ? state.room.guestId : null;
-      state.room = res.room;
-
-      // If guest left while we are host, reset peer connection cleanly
-      if (state.role === "host" && prevGuest && !state.room.guestId) {
-        cleanupPeer();
-        emit("opponent_left", {});
-      }
-
-      // If both players are present, establish WebRTC P2P connection!
-      var peerId = getPeerId();
-      if (peerId && state.rtcStartedForPeer !== peerId) {
-        state.rtcStartedForPeer = peerId;
-        ensurePeerConnection();
-      }
-
-      // Process any incoming WebRTC signals
-      var sigs = Array.isArray(res.signals) ? res.signals : [];
-      for (var i = 0; i < sigs.length; i++) {
-        if (sigs[i].id > state.lastSignalId) state.lastSignalId = sigs[i].id;
-        await handleIncomingSignal(sigs[i]);
-      }
-
-      emit("room_update", state.room);
     }
 
-    // Poll every 900ms while in lobby/connecting; slower (3500ms) during active fight to keep heartbeat alive
     state.pollTimer = setInterval(function () {
       tick();
-    }, 950);
+    }, 700);
     tick();
   }
 
@@ -517,11 +740,30 @@
     }
   });
 
+  // Deterministic Mulberry32 PRNG for Online Fights so both Host & Guest roll identical damage/stun/knockdown RNG!
+  var origMathRandom = Math.random;
+  function setOnlineRngSeed(seed) {
+    var a = (Number(seed) >>> 0) || 1337;
+    Math.random = function () {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function clearOnlineRngSeed() {
+    Math.random = origMathRandom;
+  }
+
   window.BSMMA_ONLINE = {
+    setRngSeed: setOnlineRngSeed,
+    clearRngSeed: clearOnlineRngSeed,
     getState: function () { return state; },
     getPlayerId: function () { return state.playerId; },
     getPlayerName: function () { return state.playerName; },
     setPlayerName: setPlayerName,
+    rerollPlayerName: rerollPlayerName,
     getServerUrl: function () { return state.serverUrl; },
     setServerUrl: setServerUrl,
     getApiEndpoint: getApiEndpoint,
@@ -533,8 +775,11 @@
     updateRoom: updateRoom,
     leaveRoom: leaveRoom,
     sendData: sendData,
-    sendGuestInput: sendGuestInput,
-    startHostCanvasStream: startHostCanvasStream,
-    stopHostCanvasStream: stopHostCanvasStream
+    sendOnlineInput: sendOnlineInput,
+    sendGuestInput: sendOnlineInput,
+    startHostSyncLoop: startHostSyncLoop,
+    stopHostSyncLoop: stopHostSyncLoop,
+    startHostCanvasStream: startHostSyncLoop,
+    stopHostCanvasStream: stopHostSyncLoop
   };
 })();

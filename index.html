@@ -16,8 +16,8 @@
 	<link rel="stylesheet" href="./styles/event-poster.css">
 	<link rel="stylesheet" href="./styles/soundtrack-player.css">
 	<link rel="stylesheet" href="./styles/mobile-touch.css">
-	<link rel="stylesheet" href="./styles/menu-polish.css">
-	<link rel="stylesheet" href="./styles/online-mode.css">
+	<link rel="stylesheet" href="./styles/menu-polish.css?v=18">
+	<link rel="stylesheet" href="./styles/online-mode.css?v=18">
 
 	<!-- Preserve WebGL drawing buffer for clean frame capture -->
 	<script>
@@ -49,7 +49,7 @@
 	<script src="./scripts/BoxingPoki_customPreloader.js"></script>
 	<script src="./scripts/pixel-font.js"></script>
 	<script src="./scripts/fighter-renderer.js"></script>
-	<script src="./scripts/combat-core.js"></script>
+	<script src="./scripts/combat-core.js?v=21"></script>
 	<script src="./scripts/sound-fx.js"></script>
 	<script src="./config/soundtrack.js"></script>
 	<script src="./scripts/soundtrack-player.js"></script>
@@ -59,8 +59,8 @@
 	<script src="./assets/caf_base_bundle.js"></script>
 	<script src="./scripts/caf-engine.js"></script>
 	<script src="./scripts/story-mode.js"></script>
-	<script src="./scripts/online-net.js"></script>
-	<script src="./scripts/online-ui.js"></script>
+	<script src="./scripts/online-net.js?v=20"></script>
+	<script src="./scripts/online-ui.js?v=20"></script>
 	<script src="./scripts/menu-controller.js"></script>
 
 	<style>
@@ -2138,22 +2138,23 @@
 		</div>
 	</section>
 
-	<!-- ONLINE MULTIPLAYER HUB (Public Rooms + Private Password Rooms) -->
+	<!-- ONLINE MULTIPLAYER HUB (Official Magma Bars + 16-Bit Broadcast Panel) -->
 	<section id="screen-online-hub" hidden>
-		<div id="ol-hub-stage" class="ol-stage">
+		<div id="ol-hub-stage" class="set-stage">
 			<div class="mm-bg-motion" aria-hidden="true"></div>
 			<div class="set-backdrop-dim" aria-hidden="true"></div>
 
-			<div class="ol-topbar">
-				<div class="ol-title-group">
+			<div class="set-topbar">
+				<div class="set-title-group">
 					<span id="ol-hub-title" class="set-title-px" aria-label="ONLINE ARENA"></span>
-					<div class="ol-title-accent"></div>
+					<div class="set-title-accent"></div>
 				</div>
 				<div class="ol-topbar-right">
 					<span id="ol-server-dot" class="ol-status-dot">CONNECTING...</span>
 					<div class="ol-tag-pill">
 						<span class="ol-tag-lbl">TAG</span>
-						<input id="ol-player-tag" class="ol-tag-input" type="text" maxlength="16" placeholder="FIGHTER">
+						<span id="ol-player-tag" class="ol-tag-display">IRON VIPER</span>
+						<button id="btn-ol-reroll-tag" class="ol-reroll-btn" type="button" title="Roll a new random fighter tag">REROLL</button>
 					</div>
 					<button id="btn-ol-hub-back" class="fn-pill-btn fn-back-btn" type="button" aria-label="BACK">
 						<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="BACK"></span></span>
@@ -2161,168 +2162,242 @@
 				</div>
 			</div>
 
-			<div class="ol-hub-body">
-				<div class="ol-left-col">
-					<div class="ol-card">
-						<div class="ol-card-head">
-							<strong style="font-size:15px;letter-spacing:0.08em;color:#ffee00;">INSTANT MATCHMAKING</strong>
-						</div>
-						<div class="ol-card-sub">Jump straight into the first open Public Room, or host a new one automatically.</div>
-						<button id="btn-ol-quick-match" class="ol-quick-btn" type="button">
-							<span id="ol-quick-match-lbl"></span>
-						</button>
-					</div>
+			<nav class="set-nav-list" aria-label="Online Modes">
+				<button id="btn-ol-nav-0" class="set-item selected" type="button" data-ol-idx="0" data-ol-title="PUBLIC ROOMS">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Browse open public lobbies or hit Quick Match to fight right away.</span>
+					</span>
+				</button>
 
-					<div class="ol-card">
-						<div class="ol-card-head">
-							<strong style="font-size:14px;letter-spacing:0.08em;color:#fff;">CREATE PUBLIC ROOM</strong>
-						</div>
-						<div class="ol-field">
-							<label for="ol-pub-room-name">ROOM NAME (OPTIONAL)</label>
-							<input id="ol-pub-room-name" class="ol-input" type="text" maxlength="24" placeholder="e.g. UFC FIGHT NIGHT">
-						</div>
-						<button id="btn-ol-create-public" class="ol-action-btn primary" type="button">HOST PUBLIC ROOM</button>
-					</div>
+				<button id="btn-ol-nav-1" class="set-item" type="button" data-ol-idx="1" data-ol-title="CREATE PUBLIC">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Host an open public fight room so anyone online can challenge you.</span>
+					</span>
+				</button>
 
-					<div id="ol-file-server-wrap" class="ol-card" hidden>
-						<div class="ol-card-head">
-							<strong style="font-size:13px;letter-spacing:0.08em;color:#ffee00;">VERCEL SERVER URL</strong>
-						</div>
-						<div class="ol-card-sub">Running locally via file://. Paste your deployed Vercel URL to connect online:</div>
-						<input id="ol-server-url-input" class="ol-input" type="text" placeholder="https://big-shot-mma.vercel.app">
-						<button id="btn-ol-save-server" class="ol-action-btn gold" type="button">SAVE &amp; CONNECT</button>
-					</div>
+				<button id="btn-ol-nav-2" class="set-item" type="button" data-ol-idx="2" data-ol-title="PRIVATE ROOM">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Create or join a password-protected room to fight friends directly.</span>
+					</span>
+				</button>
 
-					<div id="ol-hub-error" class="ol-error-bar" hidden></div>
-				</div>
+				<button id="btn-ol-nav-3" class="set-item" type="button" data-ol-idx="3" data-ol-title="QUICK MATCH">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Instantly jump into the first open lobby or host one automatically.</span>
+					</span>
+				</button>
+			</nav>
 
-				<div class="ol-card" style="height:100%;">
-					<div class="ol-tabs">
-						<button id="ol-tab-public" class="ol-tab active" type="button">PUBLIC ROOMS</button>
-						<button id="ol-tab-private" class="ol-tab" type="button">PRIVATE ROOM (PASSWORD)</button>
-					</div>
-
-					<div id="ol-pane-public" style="display:flex;flex-direction:column;gap:10px;flex:1;">
-						<div class="ol-card-head">
-							<span class="ol-card-sub">Live open lobbies — click <b>JOIN</b> to enter Fighter Select.</span>
-							<button id="btn-ol-refresh" class="ol-action-btn" style="flex:0 0 auto;padding:6px 12px;" type="button">REFRESH</button>
-						</div>
-						<div id="ol-room-list" class="ol-room-list">
-							<div class="ol-empty">Loading public rooms...</div>
-						</div>
-					</div>
-
-					<div id="ol-pane-private" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;padding-top:8px;" hidden>
-						<div class="ol-card" style="background:rgba(255,255,255,0.03);">
-							<strong style="font-size:15px;color:#ffee00;letter-spacing:0.08em;">CREATE PRIVATE ROOM</strong>
-							<div class="ol-card-sub">Choose a password and share your Room Code with a friend.</div>
-							<div class="ol-field">
-								<label for="ol-priv-create-name">ROOM NAME</label>
-								<input id="ol-priv-create-name" class="ol-input" type="text" maxlength="24" placeholder="e.g. FRIENDS ONLY">
+			<div class="set-detail-wrap">
+				<div class="set-detail-frame">
+					<div class="set-detail-inner">
+						<!-- PANE 0: PUBLIC ROOMS BROWSER -->
+						<div id="ol-pane-0" class="set-pane">
+							<div class="set-pane-head" style="display:flex;align-items:center;justify-content:space-between;">
+								<span id="ol-pane-title-0" class="set-pane-title"></span>
+								<button id="btn-ol-refresh" class="fn-pill-btn" type="button" aria-label="REFRESH">
+									<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="REFRESH"></span></span>
+								</button>
 							</div>
-							<div class="ol-field">
-								<label for="ol-priv-create-pw">ROOM PASSWORD</label>
-								<input id="ol-priv-create-pw" class="ol-input" type="password" maxlength="24" placeholder="Choose a password">
+							<div class="set-pane-sub">Live open public rooms — click JOIN to enter live Fighter Select.</div>
+							<div id="ol-room-list" class="ol-room-list">
+								<div class="ol-empty">Loading public rooms...</div>
 							</div>
-							<button id="btn-ol-create-private" class="ol-action-btn primary" type="button">CREATE PRIVATE ROOM</button>
 						</div>
 
-						<div class="ol-card" style="background:rgba(255,255,255,0.03);">
-							<strong style="font-size:15px;color:#6ee7b7;letter-spacing:0.08em;">JOIN PRIVATE ROOM</strong>
-							<div class="ol-card-sub">Enter your friend's Room Code (or exact Room Name) and password.</div>
-							<div class="ol-field">
-								<label for="ol-priv-join-code">ROOM CODE OR NAME</label>
-								<input id="ol-priv-join-code" class="ol-input" type="text" maxlength="24" placeholder="e.g. X7K9P">
+						<!-- PANE 1: CREATE PUBLIC ROOM -->
+						<div id="ol-pane-1" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="ol-pane-title-1" class="set-pane-title"></span>
 							</div>
-							<div class="ol-field">
-								<label for="ol-priv-join-pw">PASSWORD</label>
-								<input id="ol-priv-join-pw" class="ol-input" type="password" maxlength="24" placeholder="Enter password">
+							<div class="set-pane-sub">Open a public lobby on the server browser. Anyone online can challenge you!</div>
+							<div class="modes-rules-list">
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Your lobby automatically displays your Fighter Tag and generates a 5-character Room Code.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Both fighters must confirm READY after any fighter or venue change before the bout begins.</span></div>
 							</div>
-							<button id="btn-ol-join-private" class="ol-action-btn gold" type="button">JOIN PRIVATE ROOM</button>
+							<div class="modes-play-row" style="margin-top:auto;">
+								<span class="set-row-hint">Your room appears live in Public Rooms</span>
+								<div class="fn-fight-wrap">
+									<button id="btn-ol-create-public" class="fn-fight-btn" type="button" aria-label="CREATE"></button>
+								</div>
+							</div>
 						</div>
+
+						<!-- PANE 2: PRIVATE PASSWORD ROOM -->
+						<div id="ol-pane-2" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="ol-pane-title-2" class="set-pane-title"></span>
+							</div>
+							<div class="set-pane-sub">Host a password-protected lobby or enter your friend's Room Code &amp; Password.</div>
+							<div class="ol-priv-split">
+								<div class="ol-priv-box">
+									<div class="ol-priv-heading">CREATE PRIVATE ROOM</div>
+									<div class="set-pane-sub" style="margin:0;font-size:13px;">Choose a password, then share your Room Code &amp; Password with a friend.</div>
+									<div class="ol-field">
+										<label for="ol-priv-create-pw">ROOM PASSWORD</label>
+										<input id="ol-priv-create-pw" class="ol-input" type="password" maxlength="24" placeholder="Choose password">
+									</div>
+									<button id="btn-ol-create-private" class="ol-join-btn" type="button">CREATE PRIVATE ROOM</button>
+								</div>
+
+								<div class="ol-priv-box">
+									<div class="ol-priv-heading" style="color:#6ee7b7;border-color:#16a34a;">JOIN PRIVATE ROOM</div>
+									<div class="ol-field">
+										<label for="ol-priv-join-code">ROOM CODE</label>
+										<input id="ol-priv-join-code" class="ol-input" type="text" maxlength="10" placeholder="e.g. X7K9P">
+									</div>
+									<div class="ol-field">
+										<label for="ol-priv-join-pw">PASSWORD</label>
+										<input id="ol-priv-join-pw" class="ol-input" type="password" maxlength="24" placeholder="Enter password">
+									</div>
+									<button id="btn-ol-join-private" class="ol-join-btn" style="background:linear-gradient(180deg,#16a34a,#15803d);border-color:#4ade80;" type="button">JOIN PRIVATE ROOM</button>
+								</div>
+							</div>
+						</div>
+
+						<!-- PANE 3: QUICK MATCH -->
+						<div id="ol-pane-3" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="ol-pane-title-3" class="set-pane-title"></span>
+							</div>
+							<div class="set-pane-sub">Instant matchmaking — automatically joins an open public room or creates one for you.</div>
+							<div class="modes-rules-list">
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Direct peer-to-peer WebRTC connection for low-latency head-to-head fights.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Both players use comfortable standard 1P controls (Arrows, X, Z, Kicks, Space).</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Stay in the same room after the fight for instant rematches and fighter swaps.</span></div>
+							</div>
+							<div class="modes-play-row">
+								<span class="set-row-hint">Fastest way to jump into a live fight</span>
+								<div class="fn-fight-wrap">
+									<button id="btn-ol-quick-match" class="fn-fight-btn" type="button" aria-label="FIGHT"></button>
+								</div>
+							</div>
+						</div>
+
+						<div id="ol-file-server-wrap" class="ol-field" style="margin-top:8px;" hidden>
+							<label for="ol-server-url-input">VERCEL SERVER URL (NEEDED WHEN OPENING INDEX.HTML DIRECTLY)</label>
+							<div style="display:flex;gap:8px;">
+								<input id="ol-server-url-input" class="ol-input" style="flex:1;" type="text" placeholder="https://big-shot-mma.vercel.app">
+								<button id="btn-ol-save-server" class="ol-join-btn" type="button">CONNECT</button>
+							</div>
+						</div>
+
+						<div id="ol-hub-error" class="ol-feedback-bar" hidden></div>
 					</div>
 				</div>
 			</div>
 		</div>
 	</section>
 
-	<!-- ONLINE MATCH ROOM (LIVE 2-PLAYER FIGHTER SELECT) -->
+	<!-- ONLINE MATCH ROOM (Exact Fight Now Face-Off + Star Ratings + 8x2 Grids Design) -->
 	<section id="screen-online-room" hidden>
-		<div id="ol-room-stage" class="ol-stage">
-			<div class="mm-bg-motion" aria-hidden="true"></div>
-			<div class="set-backdrop-dim" aria-hidden="true"></div>
-
-			<div class="ol-topbar">
-				<div class="ol-title-group">
-					<span id="ol-room-title" class="set-title-px" aria-label="ONLINE MATCH ROOM"></span>
-					<div class="ol-title-accent"></div>
-				</div>
-				<div class="ol-topbar-right">
+		<div id="ol-room-stage" class="fn-stage">
+			<!-- Top Controls -->
+			<div class="fn-topbar">
+				<div class="fn-top-left" style="gap:10px;">
+					<button id="ol-room-code-chip" class="ol-code-chip" type="button">CODE: -----</button>
 					<span id="ol-room-ping" class="ol-status-dot offline">WAITING P2P</span>
+				</div>
+				<div class="fn-top-right">
 					<button id="btn-ol-room-leave" class="fn-pill-btn fn-back-btn" type="button" aria-label="LEAVE">
 						<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="LEAVE"></span></span>
 					</button>
 				</div>
 			</div>
 
-			<div class="ol-room-banner">
-				<strong id="ol-room-name-lbl" style="font-size:16px;letter-spacing:0.08em;color:#fff;">ONLINE ARENA</strong>
-				<button id="ol-room-code-chip" class="ol-code-chip" type="button">CODE: -----</button>
+			<!-- Compact Top-Center Quick Chat Strip -->
+			<div class="ol-chat-strip">
+				<div id="ol-chat-latest" class="ol-chat-latest">WAITING FOR OPPONENT...</div>
+				<div class="ol-emote-row">
+					<button class="ol-emote-btn" type="button" data-ol-emote="READY!">READY!</button>
+					<button class="ol-emote-btn" type="button" data-ol-emote="GL HF!">GL HF!</button>
+					<button class="ol-emote-btn" type="button" data-ol-emote="GG!">GG!</button>
+					<button class="ol-emote-btn" type="button" data-ol-emote="REMATCH?">REMATCH?</button>
+				</div>
 			</div>
 
-			<div class="ol-room-grid">
-				<!-- RED CORNER (HOST / P1) -->
-				<div class="ol-corner-card p1">
-					<div class="ol-corner-head">
-						<span id="ol-p1-player" style="color:#ff4d6d;">HOST</span>
+			<!-- Hero Crisp Pixel-Art Fighters Facing Off (Identical to Fight Now!) -->
+			<div class="fn-faceoff-layer">
+				<div class="fn-fighter-wrap p1">
+					<img id="ol-p1-face" class="fn-fighter-sprite px-img" src="" alt="Player 1">
+				</div>
+				<div class="fn-fighter-wrap p2">
+					<img id="ol-p2-face" class="fn-fighter-sprite px-img" src="" alt="Player 2" hidden>
+				</div>
+			</div>
+
+			<!-- Waiting for Opponent Box (Strictly hidden once Guest joins!) -->
+			<div id="ol-p2-waiting" class="ol-waiting-opp">
+				<span style="font-size:19px;font-weight:900;color:#ffee00;letter-spacing:0.08em;">WAITING FOR CHALLENGER</span>
+				<span id="ol-room-name-lbl" style="font-size:14px;font-weight:800;color:#ffffff;"></span>
+				<span style="font-size:13px;color:rgba(255,255,255,0.75);line-height:1.35;">Share your Room Code (and Password if Private) or wait for someone to join from Public Rooms!</span>
+			</div>
+
+			<!-- Solid Black-to-Transparent Fade Layer (Identical to Fight Now!) -->
+			<div class="fn-bottom-fade" aria-hidden="true"></div>
+
+			<!-- Names + 5-Star Ratings + Center Gold Venue Selector (Identical to Fight Now!) -->
+			<div class="fn-mid-band">
+				<div class="fn-nameplate p1">
+					<div class="ol-player-tag-row">
+						<span id="ol-p1-player">HOST</span>
 						<span id="ol-p1-ready-badge" class="ol-badge full">PICKING</span>
 					</div>
-					<div class="ol-face-stage">
-						<img id="ol-p1-face" alt="Player 1 Fighter">
+					<div class="fn-name-top-row">
+						<span id="ol-p1-first-name" class="fn-first-name"></span>
+						<span id="ol-p1-stars" class="fn-stars" aria-label="Player 1 Star Rating"></span>
 					</div>
-					<div id="ol-p1-fighter-name" style="text-align:center;font-size:16px;font-weight:900;letter-spacing:0.06em;color:#fff;">FIGHTER</div>
-					<div id="ol-p1-roster" class="ol-mini-roster"></div>
+					<div id="ol-p1-last-name" class="fn-last-name"></div>
 				</div>
 
-				<!-- CENTER: VENUE + CHAT + READY -->
-				<div class="ol-center-col">
-					<div class="ol-venue-box">
-						<img id="ol-venue-img" class="ol-venue-img" alt="Venue">
-						<div class="ol-venue-bar">
-							<button id="btn-ol-venue-prev" class="ol-venue-arrow" type="button">&lt;</button>
-							<span id="ol-venue-name">UFC OCTAGON</span>
-							<button id="btn-ol-venue-next" class="ol-venue-arrow" type="button">&gt;</button>
+				<div class="fn-venue-picker">
+					<button id="btn-ol-venue-prev" class="fn-venue-arrow" type="button" aria-label="Previous Venue">&#9664;</button>
+					<div class="fn-venue-frame-wrap">
+						<div class="fn-venue-frame">
+							<div class="fn-venue-card">
+								<img id="ol-venue-img" class="px-img" src="" alt="Venue">
+								<div class="fn-venue-bar">
+									<span id="ol-venue-count" class="fn-venue-count"></span>
+									<span id="ol-venue-name" class="fn-venue-title"></span>
+								</div>
+							</div>
 						</div>
 					</div>
-
-					<div class="ol-chat-box">
-						<div id="ol-chat-log" class="ol-chat-log"></div>
-						<div class="ol-emote-row">
-							<button class="ol-emote-btn" type="button" data-ol-emote="READY!">READY!</button>
-							<button class="ol-emote-btn" type="button" data-ol-emote="GL HF!">GL HF!</button>
-							<button class="ol-emote-btn" type="button" data-ol-emote="GOOD FIGHT!">GOOD FIGHT!</button>
-							<button class="ol-emote-btn" type="button" data-ol-emote="REMATCH?">REMATCH?</button>
-						</div>
-					</div>
-
-					<button id="btn-ol-ready" class="ol-ready-btn" type="button" disabled>WAITING FOR OPPONENT...</button>
+					<button id="btn-ol-venue-next" class="fn-venue-arrow" type="button" aria-label="Next Venue">&#9654;</button>
 				</div>
 
-				<!-- BLUE CORNER (GUEST / P2) -->
-				<div class="ol-corner-card p2">
-					<div class="ol-corner-head">
-						<span id="ol-p2-player" style="color:#60a5fa;">WAITING...</span>
+				<div class="fn-nameplate p2">
+					<div class="ol-player-tag-row">
 						<span id="ol-p2-ready-badge" class="ol-badge full">OPEN</span>
+						<span id="ol-p2-player">WAITING...</span>
 					</div>
-					<div class="ol-face-stage">
-						<div id="ol-p2-waiting" class="ol-waiting-opp">
-							<span style="font-size:18px;color:#ffee00;">WAITING FOR OPPONENT</span>
-							<span style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.62);">Share the Room Code (and Password if Private) so your friend can join!</span>
-						</div>
-						<img id="ol-p2-face" alt="Player 2 Fighter" hidden>
+					<div class="fn-name-top-row">
+						<span id="ol-p2-stars" class="fn-stars" aria-label="Player 2 Star Rating"></span>
+						<span id="ol-p2-first-name" class="fn-first-name"></span>
 					</div>
-					<div id="ol-p2-fighter-name" style="text-align:center;font-size:16px;font-weight:900;letter-spacing:0.06em;color:#fff;">—</div>
-					<div id="ol-p2-roster" class="ol-mini-roster"></div>
+					<div id="ol-p2-last-name" class="fn-last-name"></div>
+				</div>
+			</div>
+
+			<!-- Twin 8-Column x 2-Row Vertically Scrollable Portrait Grids + VS (Identical to Fight Now!) -->
+			<div class="fn-roster-dock">
+				<div id="ol-p1-roster" class="fn-grid-scroll p1"></div>
+				<div class="fn-vs-wrap"><img class="fn-vs-img px-img" src="./assets/UI/vs_badge.png" alt="VS"></div>
+				<div id="ol-p2-roster" class="fn-grid-scroll p2"></div>
+			</div>
+
+			<!-- Bottom Crimson 16-Bit READY / FIGHT Button (Identical to Fight Now!) -->
+			<div class="fn-bottom-bar">
+				<div id="ol-ready-wrap" class="fn-fight-wrap">
+					<button id="btn-ol-ready" class="fn-fight-btn" type="button" aria-label="READY" disabled></button>
 				</div>
 			</div>
 		</div>
@@ -2331,6 +2406,7 @@
 	<!-- GUEST LIVE STREAM VIEW (Blue Corner / P2) -->
 	<div id="online-guest-stage" hidden>
 		<video id="online-guest-video" autoplay playsinline></video>
+		<img id="online-guest-frame" alt="Live Fight Feed" hidden>
 		<div class="ol-guest-controls-hint">BLUE CORNER CONTROLS: ←/→ Punch &nbsp;•&nbsp; X Uppercut &nbsp;•&nbsp; Z Block &nbsp;•&nbsp; ↑/↓ Kicks &nbsp;•&nbsp; SPACE Get Up</div>
 	</div>
 

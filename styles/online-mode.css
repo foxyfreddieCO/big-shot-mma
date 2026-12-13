@@ -1,5 +1,7 @@
 /* =========================================================================
-   BIG SHOT MMA — ONLINE MULTIPLAYER HUB, ROOM LOBBY & GUEST STREAM VIEW
+   BIG SHOT MMA — ONLINE ARENA & MATCH ROOM
+   - Online Hub uses the exact Settings / Extra Modes magma-bar design
+   - Online Match Room uses the exact Fight Now face-off + 8x2 grid design
    Strict 2-font rule: font-80.png pixel titles + Calibri/Segoe UI body text
    ========================================================================= */
 
@@ -8,7 +10,7 @@
   position: fixed;
   inset: 0;
   z-index: 620;
-  background: #000;
+  background: #000000;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -20,37 +22,8 @@
   display: none !important;
 }
 
-.ol-stage {
-  position: relative;
-  width: 1280px;
-  height: 720px;
-  flex-shrink: 0;
-  overflow: hidden;
-  background: #07090f;
-}
-
-.ol-topbar {
-  position: absolute;
-  top: 22px;
-  left: 38px;
-  right: 38px;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.ol-title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.ol-title-accent {
-  width: 240px;
-  height: 3px;
-  background: linear-gradient(90deg, #e10e2d 0%, #ffee00 65%, transparent 100%);
+#screen-online-room {
+  background: url("../assets/backgrounds/fight_now_bg.jpg") center/cover no-repeat;
 }
 
 .ol-topbar-right {
@@ -63,9 +36,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(8, 12, 22, 0.88);
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: 6px;
+  background: rgba(8, 10, 18, 0.9);
+  border: 2px solid rgba(255, 255, 255, 0.22);
   padding: 5px 10px;
 }
 
@@ -73,212 +45,128 @@
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.1em;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.65);
   text-transform: uppercase;
 }
 
-.ol-tag-input {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 4px;
+.ol-tag-display {
   color: #ffee00;
   font-family: "Calibri", "Segoe UI", sans-serif;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 900;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  padding: 4px 8px;
-  width: 145px;
-  outline: none;
+  padding: 2px 6px;
+  min-width: 148px;
+  text-align: center;
+  background: rgba(255, 238, 0, 0.08);
+  border: 1.5px solid rgba(255, 238, 0, 0.35);
 }
-.ol-tag-input:focus {
-  border-color: #e10e2d;
-  background: rgba(225, 14, 45, 0.14);
+
+.ol-reroll-btn {
+  padding: 4px 10px;
+  background: linear-gradient(180deg, #ff1e42 0%, #b50824 100%);
+  border: 1.5px solid #ff4d6d;
+  color: #ffffff;
+  font-family: "Calibri", "Segoe UI", sans-serif;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.ol-reroll-btn:hover {
+  filter: brightness(1.15);
 }
 
 .ol-status-dot {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  padding: 5px 10px;
-  border-radius: 99px;
-  background: rgba(16, 185, 129, 0.14);
-  border: 1px solid rgba(16, 185, 129, 0.5);
+  padding: 5px 11px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 2px solid rgba(16, 185, 129, 0.6);
   color: #6ee7b7;
   text-transform: uppercase;
 }
 .ol-status-dot.offline {
-  background: rgba(225, 14, 45, 0.18);
-  border-color: rgba(255, 59, 88, 0.55);
+  background: rgba(225, 14, 45, 0.22);
+  border-color: rgba(255, 59, 88, 0.7);
   color: #fda4af;
 }
 .ol-status-dot::before {
   content: "";
   width: 7px;
   height: 7px;
-  border-radius: 50%;
   background: currentColor;
   box-shadow: 0 0 8px currentColor;
 }
 
-/* Hub Main 2-Column Layout */
-.ol-hub-body {
-  position: absolute;
-  top: 98px;
-  left: 38px;
-  right: 38px;
-  bottom: 28px;
-  z-index: 10;
-  display: grid;
-  grid-template-columns: 350px 1fr;
-  gap: 22px;
-}
-
-.ol-left-col {
+/* Form inputs inside the official .set-detail-inner panel */
+.ol-form-grid {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-
-.ol-card {
-  background: linear-gradient(180deg, rgba(13, 17, 29, 0.94), rgba(6, 9, 17, 0.96));
-  border: 2px solid rgba(255, 255, 255, 0.14);
-  border-radius: 8px;
-  padding: 16px 18px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-}
-
-.ol-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  padding-bottom: 8px;
-}
-
-.ol-card-sub {
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.72);
-  line-height: 1.35;
-}
-
-.ol-quick-btn {
-  width: 100%;
-  height: 54px;
-  border: 2px solid #ff3b58;
-  border-radius: 6px;
-  background: linear-gradient(180deg, #ff1e42 0%, #b50824 100%);
-  box-shadow: 0 6px 22px rgba(225, 14, 45, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.12s ease, filter 0.12s ease;
-}
-.ol-quick-btn:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.1);
-}
-.ol-quick-btn:active {
-  transform: translateY(1px);
+  gap: 12px;
+  margin-top: 6px;
 }
 
 .ol-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 .ol-field label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.62);
+  color: #ffee00;
 }
+
 .ol-input {
-  background: rgba(255, 255, 255, 0.07);
-  border: 1.5px solid rgba(255, 255, 255, 0.2);
-  border-radius: 5px;
-  padding: 8px 10px;
-  color: #fff;
+  background: rgba(0, 0, 0, 0.58);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  padding: 10px 12px;
+  color: #ffffff;
   font-family: "Calibri", "Segoe UI", sans-serif;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
+  letter-spacing: 0.04em;
   outline: none;
 }
 .ol-input:focus {
-  border-color: #ffee00;
-  background: rgba(255, 238, 0, 0.08);
+  border-color: #e10e2d;
+  box-shadow: 0 0 14px rgba(225, 14, 45, 0.35);
 }
 
-.ol-btn-row {
+.ol-priv-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 4px;
+}
+.ol-priv-box {
+  background: rgba(0, 0, 0, 0.42);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  padding: 14px 16px;
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 10px;
 }
-
-.ol-action-btn {
-  flex: 1;
-  padding: 10px 12px;
-  border-radius: 5px;
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  font-family: "Calibri", "Segoe UI", sans-serif;
-  font-size: 13px;
-  font-weight: 800;
+.ol-priv-heading {
+  font-size: 15px;
+  font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
-}
-.ol-action-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.45);
-}
-.ol-action-btn.primary {
-  background: linear-gradient(180deg, #e10e2d, #a1081f);
-  border-color: #ff4762;
-}
-.ol-action-btn.primary:hover {
-  filter: brightness(1.12);
-}
-.ol-action-btn.gold {
-  background: linear-gradient(180deg, #f5b800, #c78500);
-  border-color: #ffee00;
-  color: #111;
+  color: #ffee00;
+  border-bottom: 2px solid rgba(225, 14, 45, 0.55);
+  padding-bottom: 6px;
 }
 
-.ol-tabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-.ol-tab {
-  flex: 1;
-  padding: 9px 14px;
-  border-radius: 5px;
-  border: 1.5px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.72);
-  font-weight: 800;
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.ol-tab.active {
-  background: linear-gradient(90deg, rgba(225, 14, 45, 0.85), rgba(180, 12, 36, 0.45));
-  border-color: #ff3b58;
-  color: #fff;
-}
-
-/* Public Rooms Browser */
+/* Public Room Browser Rows */
 .ol-room-list {
   flex: 1;
   overflow-y: auto;
@@ -286,306 +174,212 @@
   flex-direction: column;
   gap: 8px;
   padding-right: 4px;
-  max-height: 410px;
+  max-height: 315px;
 }
 .ol-room-list::-webkit-scrollbar { width: 6px; }
-.ol-room-list::-webkit-scrollbar-thumb { background: rgba(225, 14, 45, 0.55); border-radius: 4px; }
+.ol-room-list::-webkit-scrollbar-thumb { background: #e10e2d; }
 
 .ol-room-row {
   display: grid;
-  grid-template-columns: 1fr 120px 95px 100px;
+  grid-template-columns: 1fr 112px 96px;
   align-items: center;
   gap: 10px;
-  padding: 11px 14px;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1.5px solid rgba(255, 255, 255, 0.11);
-  border-radius: 6px;
+  padding: 10px 14px;
+  background: rgba(0, 0, 0, 0.52);
+  border: 2px solid rgba(255, 255, 255, 0.16);
   transition: border-color 0.12s ease, background 0.12s ease;
 }
 .ol-room-row:hover {
-  border-color: rgba(255, 238, 0, 0.55);
-  background: rgba(255, 255, 255, 0.08);
+  border-color: #ffee00;
+  background: rgba(225, 14, 45, 0.14);
 }
 .ol-room-name {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
-  color: #fff;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  color: #ffffff;
+  letter-spacing: 0.04em;
 }
 .ol-room-meta {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.65);
+  margin-top: 2px;
 }
+
 .ol-badge {
   display: inline-block;
   padding: 3px 8px;
-  border-radius: 4px;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   text-align: center;
 }
-.ol-badge.open { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
-.ol-badge.priv { background: rgba(255, 238, 0, 0.16); color: #ffee00; border: 1px solid rgba(255, 238, 0, 0.45); }
-.ol-badge.full { background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.2); }
+.ol-badge.open { background: rgba(16, 185, 129, 0.24); color: #6ee7b7; border: 1.5px solid #34d399; }
+.ol-badge.priv { background: rgba(255, 238, 0, 0.16); color: #ffee00; border: 1.5px solid #ffee00; }
+.ol-badge.full { background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.65); border: 1.5px solid rgba(255, 255, 255, 0.25); }
+
+.ol-join-btn {
+  padding: 8px 10px;
+  background: linear-gradient(180deg, #ff1e42 0%, #b50824 100%);
+  border: 2px solid #ff4d6d;
+  color: #ffffff;
+  font-family: "Calibri", "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.ol-join-btn:hover { filter: brightness(1.14); }
+.ol-join-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .ol-empty {
-  padding: 38px 20px;
+  padding: 36px 20px;
   text-align: center;
-  color: rgba(255, 255, 255, 0.58);
-  font-size: 14px;
-  border: 1px dashed rgba(255, 255, 255, 0.16);
-  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 15px;
+  border: 2px dashed rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.35);
 }
 
-.ol-error-bar {
-  padding: 8px 12px;
-  border-radius: 5px;
-  background: rgba(225, 14, 45, 0.22);
-  border: 1px solid #ff3b58;
+.ol-feedback-bar {
+  margin-top: auto;
+  padding: 9px 12px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border: 2px solid #ff3b58;
+  background: rgba(225, 14, 45, 0.24);
   color: #fecdd3;
-  font-size: 13px;
-  font-weight: 700;
 }
-.ol-error-bar[hidden] { display: none !important; }
+.ol-feedback-bar.success {
+  border-color: #4ade80;
+  background: rgba(22, 163, 74, 0.26);
+  color: #bbf7d0;
+}
+.ol-feedback-bar[hidden] { display: none !important; }
 
 /* =========================================================================
-   ONLINE MATCH ROOM (LIVE 2-PLAYER FIGHTER SELECT & READY LOBBY)
+   ONLINE MATCH ROOM ADDITIONS (Layered cleanly onto exact .fn-stage layout!)
    ========================================================================= */
-.ol-room-banner {
-  position: absolute;
-  top: 88px;
-  left: 38px;
-  right: 38px;
-  z-index: 12;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-  background: rgba(9, 13, 24, 0.9);
-  border: 1.5px solid rgba(255, 255, 255, 0.15);
-  border-radius: 6px;
-}
-
 .ol-code-chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 10px;
-  border-radius: 4px;
-  background: rgba(255, 238, 0, 0.14);
-  border: 1px solid rgba(255, 238, 0, 0.55);
+  padding: 5px 12px;
+  background: rgba(8, 10, 18, 0.88);
+  border: 2px solid #ffee00;
   color: #ffee00;
-  font-weight: 800;
-  font-size: 14px;
-  letter-spacing: 0.12em;
+  font-family: "Calibri", "Segoe UI", sans-serif;
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: 0.09em;
   cursor: pointer;
 }
+.ol-code-chip:hover { background: rgba(255, 238, 0, 0.18); }
 
-.ol-room-grid {
-  position: absolute;
-  top: 150px;
-  left: 38px;
-  right: 38px;
-  bottom: 24px;
-  z-index: 12;
-  display: grid;
-  grid-template-columns: 1fr 270px 1fr;
-  gap: 16px;
-}
-
-.ol-corner-card {
-  background: linear-gradient(180deg, rgba(13, 17, 29, 0.92), rgba(7, 10, 18, 0.95));
-  border: 2px solid rgba(255, 255, 255, 0.14);
-  border-radius: 8px;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow: hidden;
-}
-.ol-corner-card.p1 { border-top: 4px solid #e10e2d; }
-.ol-corner-card.p2 { border-top: 4px solid #2563eb; }
-
-.ol-corner-head {
-  display: flex;
+.ol-player-tag-row {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  font-weight: 800;
-  font-size: 14px;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 3px 9px;
+  background: rgba(6, 8, 16, 0.82);
+  border-left: 3px solid #e10e2d;
+  font-size: 13px;
+  font-weight: 900;
   letter-spacing: 0.06em;
+  color: #ffffff;
+  text-transform: uppercase;
+  width: fit-content;
+}
+.fn-nameplate.p2 .ol-player-tag-row {
+  border-left: none;
+  border-right: 3px solid #2563eb;
+  margin-left: auto;
 }
 
-.ol-face-stage {
-  position: relative;
-  height: 225px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: radial-gradient(circle at 50% 60%, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.55));
-  border-radius: 6px;
-  overflow: hidden;
-}
-.ol-face-stage img {
-  height: 215px;
-  object-fit: contain;
-  image-rendering: pixelated;
-}
 .ol-waiting-opp {
   position: absolute;
-  inset: 0;
+  top: 108px;
+  right: 90px;
+  width: 340px;
+  z-index: 10;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  color: rgba(255, 255, 255, 0.65);
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  gap: 8px;
+  background: rgba(8, 10, 18, 0.84);
+  border: 2px dashed rgba(255, 238, 0, 0.6);
   text-align: center;
-  padding: 16px;
+  padding: 22px 18px;
+}
+.ol-waiting-opp[hidden] {
+  display: none !important;
 }
 
-.ol-mini-roster {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
-  overflow-y: auto;
-  max-height: 158px;
-  padding: 2px;
+/* Compact Top-Center Quick Chat Strip (never overlaps fighters or portraits!) */
+.ol-chat-strip {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 340px;
 }
-.ol-mini-tile {
-  aspect-ratio: 1;
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: 3px;
-  padding: 0;
-  background: #111;
-  cursor: pointer;
-  overflow: hidden;
-}
-.ol-mini-tile img {
+.ol-chat-latest {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  image-rendering: pixelated;
-  display: block;
+  text-align: center;
+  padding: 4px 10px;
+  background: rgba(6, 8, 16, 0.82);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.ol-mini-tile.selected {
-  border-color: #ffee00;
-  box-shadow: 0 0 10px rgba(255, 238, 0, 0.7);
+.ol-chat-latest b { color: #ffee00; }
+.ol-emote-row {
+  display: flex;
+  gap: 5px;
 }
-.ol-mini-tile:disabled {
-  opacity: 0.45;
+.ol-emote-btn {
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(8, 10, 18, 0.82);
+  color: #ffffff;
+  cursor: pointer;
+}
+.ol-emote-btn:hover { background: #e10e2d; border-color: #ff4d6d; }
+
+/* Locked/disabled portrait grid for opponent's side */
+.fn-grid-scroll.ol-grid-locked {
+  opacity: 0.72;
+}
+.fn-grid-scroll.ol-grid-locked .fn-portrait-tile {
   cursor: default;
 }
 
-.ol-center-col {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+/* Ready state styling on the native 16-bit .fn-fight-btn AND its outer glow wrap! */
+#ol-ready-wrap.ol-ready-green {
+  filter: drop-shadow(0 0 18px rgba(34, 197, 94, 0.85)) drop-shadow(0 0 36px rgba(22, 163, 74, 0.55)) !important;
 }
-
-.ol-venue-box {
-  background: rgba(10, 14, 24, 0.94);
-  border: 2px solid rgba(255, 238, 0, 0.45);
-  border-radius: 6px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+#btn-ol-ready.is-ready {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%) !important;
+  box-shadow: 0 0 28px rgba(34, 197, 94, 0.72), inset 0 2px 0 rgba(255, 255, 255, 0.35) !important;
 }
-.ol-venue-img {
-  width: 100%;
-  height: 92px;
-  object-fit: cover;
-  image-rendering: pixelated;
-}
-.ol-venue-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 8px;
-  background: #090c14;
-  font-size: 12px;
-  font-weight: 800;
-  color: #ffee00;
-  letter-spacing: 0.06em;
-}
-.ol-venue-arrow {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  color: #fff;
-  border-radius: 4px;
-  width: 26px;
-  height: 24px;
-  cursor: pointer;
-  font-weight: 800;
-}
-.ol-venue-arrow:disabled { opacity: 0.3; cursor: default; }
-
-.ol-chat-box {
-  flex: 1;
-  background: rgba(8, 11, 20, 0.92);
-  border: 1.5px solid rgba(255, 255, 255, 0.14);
-  border-radius: 6px;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-height: 150px;
-}
-.ol-chat-log {
-  flex: 1;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  max-height: 145px;
-}
-.ol-chat-line { color: rgba(255, 255, 255, 0.85); line-height: 1.25; }
-.ol-chat-line b { color: #ffee00; }
-.ol-chat-line.sys { color: #93c5fd; font-style: italic; }
-
-.ol-emote-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-}
-.ol-emote-btn {
-  padding: 5px 6px;
-  font-size: 11px;
-  font-weight: 800;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.07);
-  color: #fff;
-  cursor: pointer;
-}
-.ol-emote-btn:hover { background: rgba(225, 14, 45, 0.45); border-color: #ff4762; }
-
-.ol-ready-btn {
-  height: 54px;
-  border-radius: 6px;
-  border: 2px solid #ff3b58;
-  background: linear-gradient(180deg, #ff1e42, #a80822);
-  color: #fff;
-  font-size: 17px;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  cursor: pointer;
-  box-shadow: 0 6px 20px rgba(225, 14, 45, 0.45);
-}
-.ol-ready-btn.is-ready {
-  background: linear-gradient(180deg, #16a34a, #15803d);
-  border-color: #4ade80;
-  box-shadow: 0 6px 20px rgba(22, 163, 74, 0.45);
-}
-.ol-ready-btn:disabled {
-  opacity: 0.45;
+#btn-ol-ready:disabled {
+  opacity: 0.55;
   cursor: not-allowed;
+  filter: grayscale(0.45);
 }
 
 /* =========================================================================
@@ -595,24 +389,27 @@
   position: fixed;
   inset: 0;
   z-index: 540;
-  background: #000;
+  background: #000000;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-#online-guest-stage[hidden] {
-  display: none !important;
-}
+#online-guest-stage[hidden] { display: none !important; }
 
-#online-guest-video {
+#online-guest-video,
+#online-guest-frame {
   position: relative;
   z-index: 2;
   width: min(100vw, calc(100vh * 600 / 337));
   height: min(100vh, calc(100vw * 337 / 600));
   object-fit: contain;
-  background: #000;
+  background: #000000;
   image-rendering: pixelated;
   box-shadow: 0 0 70px rgba(0, 0, 0, 0.92);
+}
+#online-guest-video[hidden],
+#online-guest-frame[hidden] {
+  display: none !important;
 }
 
 .ol-guest-controls-hint {
@@ -622,10 +419,9 @@
   transform: translateX(-50%);
   z-index: 560;
   padding: 5px 14px;
-  border-radius: 99px;
-  background: rgba(8, 12, 22, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: rgba(255, 255, 255, 0.82);
+  background: rgba(8, 12, 22, 0.86);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.88);
   font-family: "Calibri", "Segoe UI", sans-serif;
   font-size: 12px;
   font-weight: 700;
@@ -635,30 +431,29 @@
 
 #online-fight-pill {
   position: fixed;
-  top: 10px;
-  right: 12px;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 750;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 10px;
-  border-radius: 99px;
-  background: rgba(8, 12, 22, 0.88);
+  padding: 4px 10px;
+  background: rgba(8, 12, 22, 0.78);
   border: 1.5px solid rgba(255, 255, 255, 0.2);
-  color: #fff;
+  color: #ffffff;
   font-family: "Calibri", "Segoe UI", sans-serif;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
 }
 #online-fight-pill[hidden] { display: none !important; }
 #online-fight-pill .ol-leave-mini {
   background: #e10e2d;
-  color: #fff;
+  color: #ffffff;
   border: none;
-  border-radius: 99px;
   padding: 3px 9px;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 900;
   cursor: pointer;
 }
