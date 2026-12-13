@@ -14,9 +14,9 @@
 
   function el(id) { return document.getElementById(id); }
 
-  function sfxSelect() {
-    if (window.BSMMA_SFX && typeof window.BSMMA_SFX.playSelect === "function") window.BSMMA_SFX.playSelect();
-  }
+  // Note: sound-fx.js already plays click SFX globally on every <button> click!
+  // Only play explicit sfxNav/sfxBack where no global button click runs (e.g. keyboard nav / hover).
+  function sfxSelect() {}
   function sfxNav() {
     if (window.BSMMA_SFX && typeof window.BSMMA_SFX.playNav === "function") window.BSMMA_SFX.playNav();
   }
@@ -470,7 +470,7 @@
     if (nameLbl) nameLbl.textContent = room.roomName;
 
     var rulesBtn = el("btn-ol-rules");
-    if (rulesBtn) {
+    if (rulesBtn && !rulesBtn.disabled || (rulesBtn && !isHost)) {
       var isBox = (room.rules === "boxing");
       rulesBtn.textContent = isBox ? "RULES: BOXING" : "RULES: MMA";
       rulesBtn.classList.toggle("boxing", isBox);
@@ -571,13 +571,27 @@
       }
     }
     var rulesBtn = el("btn-ol-rules");
+    var rulesBusy = false;
     if (rulesBtn) {
-      rulesBtn.addEventListener("click", function () {
+      rulesBtn.addEventListener("click", async function (e) {
+        if (e) e.stopPropagation();
+        rulesBtn.blur();
         var st = OL.getState();
-        if (!st.room || st.role !== "host") return;
-        sfxSelect();
+        if (!st.room || st.role !== "host" || rulesBusy) return;
+        rulesBusy = true;
+        rulesBtn.disabled = true;
         var nextRules = (st.room.rules === "boxing") ? "mma" : "boxing";
-        OL.updateRoom({ rules: nextRules });
+        rulesBtn.textContent = nextRules === "boxing" ? "RULES: BOXING" : "RULES: MMA";
+        rulesBtn.classList.toggle("boxing", nextRules === "boxing");
+        try {
+          await OL.updateRoom({ rules: nextRules });
+        } finally {
+          setTimeout(function () {
+            rulesBusy = false;
+            var curSt = OL.getState();
+            if (rulesBtn && curSt.room) rulesBtn.disabled = (curSt.role !== "host");
+          }, 320);
+        }
       });
     }
 
@@ -1025,13 +1039,27 @@
     }
 
     var rulesBtn = el("btn-ol-rules");
+    var rulesBusy = false;
     if (rulesBtn) {
-      rulesBtn.addEventListener("click", function () {
+      rulesBtn.addEventListener("click", async function (e) {
+        if (e) e.stopPropagation();
+        rulesBtn.blur();
         var st = OL.getState();
-        if (!st.room || st.role !== "host") return;
-        sfxSelect();
+        if (!st.room || st.role !== "host" || rulesBusy) return;
+        rulesBusy = true;
+        rulesBtn.disabled = true;
         var nextRules = (st.room.rules === "boxing") ? "mma" : "boxing";
-        OL.updateRoom({ rules: nextRules });
+        rulesBtn.textContent = nextRules === "boxing" ? "RULES: BOXING" : "RULES: MMA";
+        rulesBtn.classList.toggle("boxing", nextRules === "boxing");
+        try {
+          await OL.updateRoom({ rules: nextRules });
+        } finally {
+          setTimeout(function () {
+            rulesBusy = false;
+            var curSt = OL.getState();
+            if (rulesBtn && curSt.room) rulesBtn.disabled = (curSt.role !== "host");
+          }, 320);
+        }
       });
     }
 
