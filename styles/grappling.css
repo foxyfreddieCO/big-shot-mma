@@ -15,6 +15,17 @@
   -webkit-user-select: none;
 }
 
+/* Transparent live pixel-art overlay canvas aligned 1-to-1 over the Octagon */
+#grp-live-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  image-rendering: pixelated;
+  display: none;
+}
+
 /* Subtle crimson tension edge vignette during deep submissions */
 .grp-sub-vignette {
   position: fixed;
@@ -88,11 +99,11 @@
   white-space: nowrap;
 }
 
-/* Top Floating Meter Strip (sits cleanly below the HP bars, leaving the Octagon 100% open!) */
+/* Top Floating Meter Strip (sits cleanly below the HP bars & round clock!) */
 .grp-top-strip {
   position: fixed;
   left: 50%;
-  top: 76px;
+  top: 108px;
   transform: translateX(-50%);
   width: min(480px, 86vw);
   padding: 8px 14px;

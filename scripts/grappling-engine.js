@@ -1,11 +1,14 @@
 /* =========================================================================
-   BIG SHOT MMA — GRAPPLING LAB (LIVE IN-OCTAGON ENGINE)
+   BIG SHOT MMA — GRAPPLING LAB (LIVE IN-OCTAGON ANIMATED ENGINE)
    100% isolated to Extra Modes -> GRAPPLING LAB (extraMode.grapplingTest).
-   ZERO modal popup, ZERO game pause — animates the ACTUAL live fighters
-   directly inside the Octagon at 60fps:
-     1) Live Takedown Shoot & Sprawl Clash (duck-in + sprawl physics)
-     2) Live Mat Slam & Ground & Pound (postured top strikes + bottom guard)
-     3) Live EA-Style Submission Struggle (cinched mat choke + chase meter)
+   ZERO modal popup, ZERO game pause, ZERO Box2D joint fighting/freezes!
+   Hides standing actors cleanly via set_alpha(0) and renders BOTH EXACT
+   fighters (including CAFs!) with 60fps animations directly on the live
+   Octagon mat:
+     1) Live Takedown Shoot & Sprawl Clash
+     2) Live Mat Slam & Full-Mount Ground & Pound (Elbows / Hammerfists / Block)
+     3) Live EA-Style Submission Struggle on the Mat
+     4) Live Scramble / Stand-Up back into striking
    ========================================================================= */
 (function () {
   "use strict";
@@ -19,17 +22,22 @@
   ];
 
   var gState = {
-    phase: "idle", // "idle" | "sprawl" | "gnp" | "sub" | "recover"
+    phase: "idle", // "idle" | "sprawl" | "slam" | "gnp" | "sub" | "recover"
     attacker: 1,   // 1 = P1 shooting/top, 2 = P2 shooting/top
     twoPlayer: false,
     difficulty: 2,
     p1CooldownUntil: 0,
     p2CooldownUntil: 0,
     aiNextShootAt: 0,
-    // Live Octagon anchor coords captured on shoot
-    baseY: 165,
-    midX: 300,
+    // Exact fighter sprites (loaded via BSMMA_RENDERER using state.lastFightCfg)
+    p1CharLoaded: -1,
+    p2CharLoaded: -1,
+    p1Img: null,
+    p2Img: null,
+    // Anchor X on the Octagon (0..1 fraction of canvas width)
+    midPct: 0.5,
     phaseStartMs: 0,
+    slamEndsAt: 0,
     recoverEndsAt: 0,
     // Sprawl clash (0 = defender stuffs, 100 = attacker lands TD)
     sprawlMeter: 50,
@@ -53,6 +61,8 @@
     subMarkerPos: 50,
     subAiTarget: 50,
     subAiFlipAt: 0,
+    // Impact sparks drawn on live canvas
+    sparks: [],
     // Input holds
     keys: { p1Left: false, p1Right: false, p2Left: false, p2Right: false, blockHold: false },
     touchDir: 0,
@@ -61,6 +71,8 @@
     Engine: null,
     Script: null,
     hudEl: null,
+    canvasEl: null,
+    ctx: null,
     vignetteEl: null,
     standBarEl: null,
     topStripEl: null,
@@ -81,10 +93,6 @@
     return window.__BSMMA_GRAPPLE_BRIDGE__ || null;
   }
 
-  function lerp(a, b, t) {
-    return a + (b - a) * Math.max(0, Math.min(1, t));
-  }
-
   function playSfx(kind) {
     if (window.__BSMMA_MUTED__) return;
     try {
@@ -101,6 +109,46 @@
     } catch (e) {}
   }
 
+  function findFighterByEngineId(engineId, isP1) {
+    var idNum = Number(engineId);
+    if (idNum >= 900 && window.__CUSTOM_FIGHTERS__) {
+      var cr = Array.isArray(window.__CUSTOM_FIGHTERS__.custom) ? window.__CUSTOM_FIGHTERS__.custom : [];
+      for (var c = 0; c < cr.length; c++) {
+        if (Number(cr[c].id) === idNum) return cr[c];
+      }
+    }
+    var regF = (window.BSMMA_REGISTRY && Array.isArray(window.BSMMA_REGISTRY.fighters)) ? window.BSMMA_REGISTRY.fighters : [];
+    for (var i = 0; i < regF.length; i++) {
+      if (isP1 ? regF[i].p1EngineId === idNum : regF[i].p2EngineId === idNum) return regF[i];
+    }
+    return regF[0] || null;
+  }
+
+  function ensureFighterSpritesLoaded() {
+    var b = getBridge();
+    if (!b || !window.BSMMA_RENDERER || typeof window.BSMMA_RENDERER.renderFighterFaceOff !== "function") return;
+    var p1Id = b.getP1Char();
+    var p2Id = b.getP2Char();
+    if (gState.p1CharLoaded !== p1Id || !gState.p1Img) {
+      gState.p1CharLoaded = p1Id;
+      var f1 = findFighterByEngineId(p1Id, true);
+      if (f1) {
+        var im1 = new Image();
+        gState.p1Img = im1;
+        window.BSMMA_RENDERER.renderFighterFaceOff(im1, f1, true);
+      }
+    }
+    if (gState.p2CharLoaded !== p2Id || !gState.p2Img) {
+      gState.p2CharLoaded = p2Id;
+      var f2 = findFighterByEngineId(p2Id, false);
+      if (f2) {
+        var im2 = new Image();
+        gState.p2Img = im2;
+        window.BSMMA_RENDERER.renderFighterFaceOff(im2, f2, false);
+      }
+    }
+  }
+
   function ensureHud() {
     if (!gState.hudEl) {
       var hud = document.getElementById("bsmma-grapple-hud");
@@ -110,6 +158,13 @@
         document.body.appendChild(hud);
       }
       gState.hudEl = hud;
+    }
+    if (!gState.canvasEl) {
+      var c = document.createElement("canvas");
+      c.id = "grp-live-canvas";
+      gState.hudEl.appendChild(c);
+      gState.canvasEl = c;
+      gState.ctx = c.getContext("2d");
     }
     if (!gState.vignetteEl) {
       var v = document.createElement("div");
@@ -148,7 +203,19 @@
     if (gState.botStripEl && gState.botStripEl.parentNode) gState.botStripEl.parentNode.removeChild(gState.botStripEl);
     gState.topStripEl = null;
     gState.botStripEl = null;
+    if (gState.canvasEl) gState.canvasEl.style.display = "none";
     if (gState.vignetteEl) gState.vignetteEl.style.boxShadow = "inset 0 0 90px rgba(225, 14, 45, 0)";
+  }
+
+  function spawnSpark(x, y, color, text) {
+    gState.sparks.push({
+      x: x,
+      y: y,
+      color: color || "#ffee00",
+      text: text || "",
+      born: Date.now(),
+      life: 360
+    });
   }
 
   function attemptTakedown(shooter) {
@@ -171,8 +238,7 @@
       return false;
     }
 
-    var acts = b ? b.getActors() : null;
-    if (!acts || !acts.p1Actor || !acts.p2Actor) return false;
+    ensureFighterSpritesLoaded();
 
     gState.twoPlayer = !!(h["2player"]);
     gState.difficulty = Math.max(1, Math.min(3, Number(h.DifficultyLevel || 2)));
@@ -180,50 +246,54 @@
     gState.phase = "sprawl";
     gState.phaseStartMs = now;
     gState.lastTickMs = now;
-
-    // Anchor live mat coordinates directly to where the fighters currently stand in the Octagon!
-    gState.baseY = Math.max(acts.p1Actor.getY(), acts.p2Actor.getY());
-    var rawMid = (acts.p1Actor.getX() + acts.p2Actor.getX()) * 0.5;
-    gState.midX = Math.max(150, Math.min(430, rawMid));
+    gState.midPct = b ? b.getFighterMidPct() : 0.5;
+    gState.sparks = [];
 
     var defHp = shooter === 1 ? Number(h.P2HP || 0) : Number(h.P1HP || 0);
     var defMax = shooter === 1 ? Math.max(75, Number(h.P2MaxHP || 80)) : Math.max(75, Number(h.P1MaxHP || 75));
     var defRocked = shooter === 1 ? !!h.P2Stuned : !!h.P1Stun;
-    var startBias = 52;
+    var startBias = 54;
     if (dist < 145) startBias += 8;
     if (defRocked) startBias += 18;
     if (defHp / defMax < 0.35) startBias += 10;
-    gState.sprawlMeter = Math.max(34, Math.min(82, startBias));
+    gState.sprawlMeter = Math.max(36, Math.min(84, startBias));
     gState.sprawlEndsAt = now + 1350;
     gState.aiNextActionAt = now + 200;
 
+    // Safely hide standing Box2D actors (zero joint fighting!) and show live grappling canvas!
+    if (b) {
+      b.setFightersVisible(false);
+      b.shake(0.005, 0.16);
+    }
     playSfx("select");
-    b.shake(0.005, 0.16);
-    b.callout(dist < 130 ? "DOUBLE LEG!" : "SINGLE LEG!", gState.midX - 24, gState.baseY - 26);
+    spawnSpark(0.5, 0.45, "#ffee00", dist < 130 ? "DOUBLE LEG!" : "SINGLE LEG!");
     mountStrips();
     return true;
   }
 
-  function enterGroundAndPound() {
+  function enterMatSlamToGnP() {
     var now = Date.now();
     var b = getBridge();
+    gState.phase = "slam";
+    gState.phaseStartMs = now;
+    gState.slamEndsAt = now + 300;
+    playSfx("slam");
+    if (b) b.shake(0.009, 0.32);
+    spawnSpark(0.5, 0.62, "#ffee00", "TAKEDOWN!");
+  }
+
+  function enterGroundAndPound() {
+    var now = Date.now();
     gState.phase = "gnp";
     gState.phaseStartMs = now;
     gState.gnpStartedAt = now;
     gState.escapeMeter = 10;
-    gState.topStrikeCdUntil = now + 260;
+    gState.topStrikeCdUntil = now + 240;
     gState.bottomBlocking = false;
     gState.bottomHurtUntil = 0;
     gState.topStrikeSide = 0;
     gState.topStrikeAnimUntil = 0;
     gState.aiNextActionAt = now + 380;
-
-    playSfx("slam");
-    if (b) {
-      b.shake(0.009, 0.32);
-      b.shockwave(gState.midX + 20, gState.baseY + 75, 0xfacc15, 58);
-      b.callout("TAKEDOWN!", gState.midX - 26, gState.baseY - 12);
-    }
     mountStrips();
   }
 
@@ -243,17 +313,15 @@
     gState.touchDir = 0;
 
     playSfx("slam");
-    if (b) {
-      b.shake(0.006, 0.22);
-      b.callout(gState.subName + "!", gState.midX - 46, gState.baseY - 16);
-    }
+    if (b) b.shake(0.006, 0.22);
+    spawnSpark(0.5, 0.54, "#ffee00", gState.subName + "!");
     mountStrips();
   }
 
   function releaseToStanding(calloutText, stuffedShooter) {
     var now = Date.now();
-    var b = getBridge();
     gState.phase = "recover";
+    gState.phaseStartMs = now;
     gState.recoverEndsAt = now + 240;
     gState.keys.p1Left = false;
     gState.keys.p1Right = false;
@@ -263,20 +331,31 @@
     gState.touchDir = 0;
     gState.bottomBlocking = false;
 
-    if (stuffedShooter === 1) gState.p1CooldownUntil = now + 5000;
-    else if (stuffedShooter === 2) gState.p2CooldownUntil = now + 5000;
+    if (stuffedShooter === 1) gState.p1CooldownUntil = now + 4800;
+    else if (stuffedShooter === 2) gState.p2CooldownUntil = now + 4800;
     else {
-      gState.p1CooldownUntil = now + 4500;
-      gState.p2CooldownUntil = now + 4500;
+      gState.p1CooldownUntil = now + 4200;
+      gState.p2CooldownUntil = now + 4200;
     }
     gState.aiNextShootAt = now + 7500 + Math.random() * 5500;
+    if (calloutText) spawnSpark(0.5, 0.48, "#38bdf8", calloutText);
+    if (gState.topStripEl && gState.topStripEl.parentNode) gState.topStripEl.parentNode.removeChild(gState.topStripEl);
+    if (gState.botStripEl && gState.botStripEl.parentNode) gState.botStripEl.parentNode.removeChild(gState.botStripEl);
+    gState.topStripEl = null;
+    gState.botStripEl = null;
+    if (gState.vignetteEl) gState.vignetteEl.style.boxShadow = "inset 0 0 90px rgba(225, 14, 45, 0)";
+  }
 
-    if (b) {
-      b.setGuard(true, false);
-      b.setGuard(false, false);
-      if (calloutText) b.callout(calloutText, gState.midX - 36, gState.baseY - 22);
-    }
+  function finishRecoveryToIdle() {
+    var b = getBridge();
+    gState.phase = "idle";
+    if (b) b.setFightersVisible(true);
     clearActiveStrips();
+    var h = getGameAttrs();
+    if (h) {
+      h.canPunch = true;
+      h.canPunch2 = true;
+    }
   }
 
   function finishByStoppage(loserSide, methodLabel) {
@@ -290,7 +369,10 @@
     gState.touchDir = 0;
     clearActiveStrips();
     var h = getGameAttrs();
-    if (h) h.canPunch = true;
+    if (h) {
+      h.canPunch = true;
+      h.canPunch2 = true;
+    }
     playSfx("ko");
     if (b && typeof b.finishFight === "function") {
       b.finishFight(loserSide, methodLabel);
@@ -301,10 +383,10 @@
     if (gState.phase !== "gnp") return;
     var now = Date.now();
     if (now < gState.topStrikeCdUntil) return;
-    gState.topStrikeCdUntil = now + 275;
+    gState.topStrikeCdUntil = now + 270;
     gState.topStrikeSide = sideHand;
     gState.topStrikeStartMs = now;
-    gState.topStrikeAnimUntil = now + 210;
+    gState.topStrikeAnimUntil = now + 220;
 
     var h = getGameAttrs();
     var b = getBridge();
@@ -316,29 +398,15 @@
     if (defSide === 2) h.P2HP = Math.max(0, Number(h.P2HP || 0) - dmg);
     else h.P1HP = Math.max(0, Number(h.P1HP || 0) - dmg);
 
-    var acts = b ? b.getActors() : null;
-    var defHead = acts ? (defSide === 2 ? acts.p2Head : acts.p1Head) : null;
-    var hx = defHead ? defHead.actor.getXCenter() : (gState.midX + (defSide === 2 ? 20 : -20));
-    var hy = defHead ? defHead.actor.getYCenter() : (gState.baseY + 54);
-
     if (blocked) {
       playSfx("block");
-      if (b) {
-        b.shockwave(hx, hy, 0x38bdf8, 30);
-        b.callout("BLOCKED!", hx - 28, hy - 22);
-      }
+      spawnSpark(0.5, 0.58, "#38bdf8", "BLOCKED!");
       gState.escapeMeter = Math.min(100, gState.escapeMeter + 4.5);
     } else {
       playSfx("hit");
       gState.bottomHurtUntil = now + 180;
-      if (defHead && defHead.actor) {
-        try { defHead.actor.setAngularVelocity(defSide === 2 ? 22 : -22); } catch (e) {}
-      }
-      if (b) {
-        b.shake(0.007, 0.16);
-        b.shockwave(hx, hy, 0xe10e2d, 44);
-        b.callout(sideHand === 1 ? "ELBOW!" : "HAMMERFIST!", hx - 32, hy - 26);
-      }
+      if (b) b.shake(0.007, 0.16);
+      spawnSpark(0.5, 0.58, "#e10e2d", sideHand === 1 ? "ELBOW!" : "HAMMERFIST!");
       gState.escapeMeter = Math.max(0, gState.escapeMeter - 3.5);
     }
 
@@ -359,8 +427,8 @@
 
   function doSprawlDrive() {
     if (gState.phase !== "sprawl") return;
-    gState.sprawlMeter = Math.min(100, gState.sprawlMeter + 9);
-    if (gState.sprawlMeter >= 100) enterGroundAndPound();
+    gState.sprawlMeter = Math.min(100, gState.sprawlMeter + 10);
+    if (gState.sprawlMeter >= 100) enterMatSlamToGnP();
   }
 
   function doSprawlStuff() {
@@ -385,9 +453,8 @@
       }
       return;
     }
-    if (gState.phase === "recover") return;
+    if (gState.phase === "recover" || gState.phase === "slam") return;
 
-    // While actively grappling, capture grappling controls so standing punches don't fire
     if ([" ", "Enter", "Shift", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(k) !== -1 ||
         ["a", "d", "s", "g", "j", "k", "z", "x", "b", "c", "l"].indexOf(kl) !== -1) {
       ev.preventDefault();
@@ -456,7 +523,10 @@
 
   function mountStrips() {
     ensureHud();
-    clearActiveStrips();
+    if (gState.topStripEl && gState.topStripEl.parentNode) gState.topStripEl.parentNode.removeChild(gState.topStripEl);
+    if (gState.botStripEl && gState.botStripEl.parentNode) gState.botStripEl.parentNode.removeChild(gState.botStripEl);
+    gState.topStripEl = null;
+    gState.botStripEl = null;
 
     var topIsP1 = (gState.attacker === 1);
     var topStrip = document.createElement("div");
@@ -593,20 +663,167 @@
     }
   }
 
-  function stepGrappleLogic(now, dt, h) {
-    var diffMult = gState.difficulty === 1 ? 0.78 : (gState.difficulty === 3 ? 1.25 : 1.0);
-    var b = getBridge();
+  // ==================== 60FPS PIXEL-ART IN-OCTAGON ANIMATION RENDERER ====================
+  function renderLiveGrappleCanvas(now) {
+    var c = gState.canvasEl;
+    var ctx = gState.ctx;
+    if (!c || !ctx) return;
 
-    if (gState.phase === "recover") {
-      if (now >= gState.recoverEndsAt) {
-        gState.phase = "idle";
-        h.canPunch = true;
-      }
+    if (gState.phase === "idle") {
+      c.style.display = "none";
       return;
     }
+    c.style.display = "block";
 
-    // Lock standing punches during active grappling
+    var vw = window.innerWidth || 1280;
+    var vh = window.innerHeight || 720;
+    if (c.width !== vw || c.height !== vh) {
+      c.width = vw;
+      c.height = vh;
+    }
+    ctx.clearRect(0, 0, vw, vh);
+    ctx.imageSmoothingEnabled = false;
+
+    var atkIsP1 = (gState.attacker === 1);
+    var atkImg = atkIsP1 ? gState.p1Img : gState.p2Img;
+    var defImg = atkIsP1 ? gState.p2Img : gState.p1Img;
+    var dir = atkIsP1 ? 1 : -1;
+
+    // Anchor fighters directly onto the Octagon canvas floor (~74% viewport height)
+    var matY = vh * 0.72;
+    var baseX = vw * gState.midPct;
+    var figH = Math.min(vh * 0.44, 340);
+
+    function drawFighter(img, x, y, deg, scaleX, scaleY, tint) {
+      if (!img || !img.complete || !(img.naturalWidth > 0)) return;
+      var aspect = img.naturalWidth / img.naturalHeight;
+      var dh = figH * (scaleY || 1);
+      var dw = dh * aspect * (scaleX || 1);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(deg * Math.PI / 180);
+      if (tint === "hurt") {
+        ctx.filter = "brightness(1.75) saturate(1.6)";
+      } else if (tint === "block") {
+        ctx.filter = "drop-shadow(0 0 12px rgba(56,189,248,0.9))";
+      }
+      ctx.drawImage(img, -dw * 0.5, -dh * 0.85, dw, dh);
+      ctx.restore();
+    }
+
+    // Soft mat shadow beneath both fighters
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+    ctx.beginPath();
+    ctx.ellipse(baseX, matY + figH * 0.08, figH * 0.65, figH * 0.11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (gState.phase === "sprawl") {
+      var pushPx = ((gState.sprawlMeter - 50) / 50) * (vw * 0.08) * dir;
+      var driveBob = Math.sin(now * 0.04) * 5;
+      var defX = baseX + figH * 0.24 * dir + pushPx;
+      var atkX = baseX - figH * 0.22 * dir + pushPx + driveBob;
+      // Defender sprawling back
+      drawFighter(defImg, defX, matY - figH * 0.04, -26 * dir, 1, 0.96);
+      // Shooter ducking low into legs/hips
+      drawFighter(atkImg, atkX, matY + figH * 0.07, 36 * dir, 1.02, 0.92);
+    } else if (gState.phase === "slam") {
+      var p = Math.min(1, (now - gState.phaseStartMs) / 300);
+      var ease = p * p;
+      var defDeg = (-26 + (-58 * ease)) * dir;
+      var defY = matY + figH * (0.04 + 0.14 * ease);
+      var atkDeg = (36 - 8 * ease) * dir;
+      var atkY = matY + figH * (0.02 + 0.04 * ease);
+      drawFighter(defImg, baseX + figH * 0.14 * dir, defY, defDeg, 1, 0.94);
+      drawFighter(atkImg, baseX - figH * 0.10 * dir, atkY, atkDeg, 1, 0.96);
+    } else if (gState.phase === "gnp") {
+      var hurtNow = (now < gState.bottomHurtUntil);
+      var joltX = hurtNow ? (Math.sin(now * 0.11) * 9 * dir) : 0;
+      var defTint = hurtNow ? "hurt" : (gState.bottomBlocking ? "block" : null);
+      // Bottom fighter flat on their back on the canvas
+      drawFighter(defImg, baseX + figH * 0.14 * dir + joltX, matY + figH * 0.19, -84 * dir, 1, 0.94, defTint);
+
+      // Top fighter postured up in Full Mount with real windup -> elbow/hammerfist smash!
+      var topX = baseX - figH * 0.12 * dir;
+      var topY = matY + figH * 0.03 + Math.sin(now * 0.01) * 4;
+      var topDeg = 24 * dir;
+      var topScale = 1.0;
+      if (now < gState.topStrikeAnimUntil) {
+        var sp = (now - gState.topStrikeStartMs) / 220;
+        if (sp < 0.32) {
+          // Windup: rear back & posture tall
+          topY -= figH * 0.09;
+          topDeg = 6 * dir;
+        } else {
+          // Smash down into bottom fighter!
+          var sm = Math.sin(((sp - 0.32) / 0.68) * Math.PI);
+          topX += figH * 0.12 * sm * dir;
+          topY += figH * 0.11 * sm;
+          topDeg = (gState.topStrikeSide === 1 ? 52 : 60) * dir;
+          topScale = 1.06;
+        }
+      }
+      drawFighter(atkImg, topX, topY, topDeg, topScale, topScale);
+    } else if (gState.phase === "sub") {
+      var strain = 2 + (gState.subTapMeter / 100) * 7;
+      var sx = Math.sin(now * 0.06) * strain;
+      var sy = Math.cos(now * 0.08) * (strain * 0.5);
+      // Defender cinched on mat
+      drawFighter(defImg, baseX + figH * 0.10 * dir + sx, matY + figH * 0.19 + sy, -86 * dir, 1, 0.94, gState.subTapMeter > 55 ? "hurt" : null);
+      // Attacker wrapped tight over neck/arm
+      drawFighter(atkImg, baseX - figH * 0.02 * dir - sx * 0.5, matY + figH * 0.11 - sy * 0.5, 58 * dir, 1.02, 0.96);
+    } else if (gState.phase === "recover") {
+      var rp = Math.min(1, (now - gState.phaseStartMs) / 240);
+      var sep = figH * (0.20 + 0.28 * rp);
+      drawFighter(defImg, baseX + sep * dir, matY + figH * 0.15 * (1 - rp), -50 * (1 - rp) * dir, 1, 1);
+      drawFighter(atkImg, baseX - sep * dir, matY + figH * 0.08 * (1 - rp), 30 * (1 - rp) * dir, 1, 1);
+    }
+
+    // Render crisp impact burst rings & callouts
+    for (var i = gState.sparks.length - 1; i >= 0; i--) {
+      var s = gState.sparks[i];
+      var age = (now - s.born) / s.life;
+      if (age >= 1) {
+        gState.sparks.splice(i, 1);
+        continue;
+      }
+      var px = vw * s.x;
+      var py = vh * s.y - age * 36;
+      ctx.save();
+      ctx.globalAlpha = 1 - age;
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 4 * (1 - age);
+      ctx.beginPath();
+      ctx.arc(px, py + 24, 14 + age * 46, 0, Math.PI * 2);
+      ctx.stroke();
+      if (s.text) {
+        ctx.font = "900 " + Math.round(Math.max(20, vh * 0.036)) + "px Calibri, Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#000000";
+        ctx.fillText(s.text, px + 2, py + 2);
+        ctx.fillStyle = s.color;
+        ctx.fillText(s.text, px, py);
+      }
+      ctx.restore();
+    }
+  }
+
+  function stepGrappleLogic(now, dt, h) {
+    var diffMult = gState.difficulty === 1 ? 0.78 : (gState.difficulty === 3 ? 1.25 : 1.0);
+
+    // Keep standing punches locked while grappling
     h.canPunch = false;
+    h.canPunch2 = false;
+
+    if (gState.phase === "slam") {
+      if (now >= gState.slamEndsAt) enterGroundAndPound();
+      return;
+    }
+    if (gState.phase === "recover") {
+      if (now >= gState.recoverEndsAt) finishRecoveryToIdle();
+      return;
+    }
 
     if (gState.phase === "sprawl") {
       if (!gState.twoPlayer && now >= gState.aiNextActionAt) {
@@ -617,10 +834,10 @@
           gState.sprawlMeter = Math.min(100, gState.sprawlMeter + (8.5 * diffMult));
         }
       }
-      if (gState.sprawlMeter >= 100) enterGroundAndPound();
+      if (gState.sprawlMeter >= 100) enterMatSlamToGnP();
       else if (gState.sprawlMeter <= 0) releaseToStanding("SPRAWL! STUFFED!", gState.attacker);
       else if (now >= gState.sprawlEndsAt) {
-        if (gState.sprawlMeter >= 50) enterGroundAndPound();
+        if (gState.sprawlMeter >= 50) enterMatSlamToGnP();
         else releaseToStanding("SPRAWL! STUFFED!", gState.attacker);
       }
     } else if (gState.phase === "gnp") {
@@ -648,7 +865,6 @@
           }
         }
       }
-      if (b) b.setGuard(!topIsP1, !!gState.bottomBlocking);
 
       if (!gState.bottomBlocking) {
         gState.escapeMeter = Math.min(100, gState.escapeMeter + dt * 3.8);
@@ -710,94 +926,6 @@
     updateStripUI();
   }
 
-  // ==================== LIVE 60FPS IN-OCTAGON PHYSICS ANIMATOR ====================
-  function applyLivePose() {
-    if (gState.phase === "idle") return;
-    var b = getBridge();
-    if (!b) return;
-    var acts = b.getActors();
-    if (!acts || !acts.p1Actor || !acts.p2Actor) return;
-
-    var now = Date.now();
-    var atkIsP1 = (gState.attacker === 1);
-    var atkBody = atkIsP1 ? acts.p1Body : acts.p2Body;
-    var defBody = atkIsP1 ? acts.p2Body : acts.p1Body;
-    var atkA = atkBody.actor;
-    var defA = defBody.actor;
-    var dir = atkIsP1 ? 1 : -1; // +1 when P1 attacks rightward, -1 when P2 attacks leftward
-
-    function poseActor(a, tx, ty, tAngle, blend) {
-      a.setX(lerp(a.getX(), tx, blend));
-      a.setY(lerp(a.getY(), ty, blend));
-      a.setAngle(lerp(a.getAngle(), tAngle, blend));
-      a.setXVelocity(0);
-      a.setYVelocity(0);
-      a.setAngularVelocity(0);
-    }
-
-    if (gState.phase === "sprawl") {
-      // Dynamic physical tug-of-war: shooter ducks low into defender's hips; defender sprawls back!
-      var shift = ((gState.sprawlMeter - 50) / 50) * 34 * dir;
-      var tremble = Math.sin(now * 0.045) * 2.5;
-      var atkX = gState.midX - 24 * dir + shift + tremble;
-      var defX = gState.midX + 24 * dir + shift - tremble * 0.6;
-      poseActor(atkA, atkX, gState.baseY + 26, 0.52 * dir, 0.32);
-      poseActor(defA, defX, gState.baseY + 12, -0.38 * dir, 0.32);
-      // Reach attacker's arms forward around defender's legs
-      if (atkBody._arm) try { atkBody._arm.setAngularVelocity(6 * dir); } catch (e) {}
-      if (atkBody._arm2) try { atkBody._arm2.setAngularVelocity(6 * dir); } catch (e) {}
-    } else if (gState.phase === "gnp") {
-      // Bottom fighter flat on the Octagon mat; Top fighter postured up raining elbows & hammerfists!
-      var botX = gState.midX + 12 * dir;
-      var botY = gState.baseY + 62;
-      var hurtJolt = (now < gState.bottomHurtUntil) ? (Math.sin(now * 0.09) * 5) : 0;
-      poseActor(defA, botX + hurtJolt * dir, botY, -1.36 * dir, 0.28);
-
-      // Top fighter strike windup -> smash animation!
-      var topX = gState.midX - 18 * dir;
-      var topY = gState.baseY + 30;
-      var topAngle = 0.58 * dir;
-      if (now < gState.topStrikeAnimUntil) {
-        var prog = (now - gState.topStrikeStartMs) / 210;
-        if (prog < 0.32) {
-          // Windup: posture higher
-          topY -= 9;
-          topAngle = 0.35 * dir;
-          if (atkBody._arm) try { atkBody._arm.setAngularVelocity(-14 * dir); } catch (e) {}
-          if (atkBody._arm2) try { atkBody._arm2.setAngularVelocity(-14 * dir); } catch (e) {}
-        } else {
-          // Smash down into bottom fighter!
-          topX += 10 * dir;
-          topY += 13;
-          topAngle = (gState.topStrikeSide === 1 ? 0.92 : 0.98) * dir;
-          if (gState.topStrikeSide === 1 && atkBody._arm2) {
-            try { atkBody._arm2.setAngularVelocity(24 * dir); } catch (e) {}
-          } else if (atkBody._arm) {
-            try { atkBody._arm.setAngularVelocity(24 * dir); } catch (e) {}
-          }
-        }
-      } else {
-        // Subtle breathing posture while mounted
-        topY += Math.sin(now * 0.012) * 2.5;
-      }
-      poseActor(atkA, topX, topY, topAngle, 0.36);
-    } else if (gState.phase === "sub") {
-      // Both fighters cinched tight on the Octagon mat, straining & pulsing as the choke tightens!
-      var intensity = 1.5 + (gState.subTapMeter / 100) * 4.5;
-      var strainX = Math.sin(now * 0.055) * intensity;
-      var strainY = Math.cos(now * 0.07) * (intensity * 0.5);
-      poseActor(defA, gState.midX + 10 * dir + strainX, gState.baseY + 62 + strainY, -1.42 * dir, 0.3);
-      poseActor(atkA, gState.midX - 2 * dir - strainX * 0.5, gState.baseY + 46 - strainY * 0.5, 1.05 * dir, 0.3);
-      // Lock arms tightly around the opponent
-      if (atkBody._arm) try { atkBody._arm.setAngularVelocity(10 * dir); } catch (e) {}
-      if (atkBody._arm2) try { atkBody._arm2.setAngularVelocity(10 * dir); } catch (e) {}
-    } else if (gState.phase === "recover") {
-      // Smooth spring back up to standing posture!
-      poseActor(atkA, gState.midX - 42 * dir, gState.baseY, 0, 0.32);
-      poseActor(defA, gState.midX + 42 * dir, gState.baseY, 0, 0.32);
-    }
-  }
-
   function tick(Engine, Script) {
     gState.Engine = Engine;
     gState.Script = Script;
@@ -811,14 +939,13 @@
     var inActiveFight = !!(h && !h.RoundOver && !h.fightOver && !h.P1out && !h.p2out && !h.Paused);
     if (!inActiveFight) {
       if (gState.standBarEl) gState.standBarEl.style.display = "none";
-      if (gState.phase !== "idle") {
-        gState.phase = "idle";
-        clearActiveStrips();
-      }
+      if (gState.phase !== "idle") finishRecoveryToIdle();
       return;
     }
 
     ensureHud();
+    ensureFighterSpritesLoaded();
+
     if (gState.standBarEl) {
       gState.standBarEl.style.display = (gState.phase === "idle") ? "flex" : "none";
     }
@@ -829,6 +956,7 @@
 
     if (gState.phase !== "idle") {
       stepGrappleLogic(now, dt, h);
+      renderLiveGrappleCanvas(now);
       return;
     }
 
@@ -855,7 +983,6 @@
       }
     }
 
-    // Occasional CPU takedown attempts in 1P mode so player can test Sprawl & Bottom Defense too!
     if (!h["2player"]) {
       if (!gState.aiNextShootAt) {
         gState.aiNextShootAt = now + 9000 + Math.random() * 6000;
@@ -871,10 +998,15 @@
   }
 
   function cleanup() {
+    var b = getBridge();
+    if (b && typeof b.setFightersVisible === "function") b.setFightersVisible(true);
     gState.phase = "idle";
     gState.p1CooldownUntil = 0;
     gState.p2CooldownUntil = 0;
     gState.aiNextShootAt = 0;
+    gState.p1CharLoaded = -1;
+    gState.p2CharLoaded = -1;
+    gState.sparks = [];
     gState.keys.p1Left = false;
     gState.keys.p1Right = false;
     gState.keys.p2Left = false;
@@ -884,6 +1016,9 @@
     clearActiveStrips();
     if (gState.standBarEl && gState.standBarEl.parentNode) gState.standBarEl.parentNode.removeChild(gState.standBarEl);
     gState.standBarEl = null;
+    if (gState.canvasEl && gState.canvasEl.parentNode) gState.canvasEl.parentNode.removeChild(gState.canvasEl);
+    gState.canvasEl = null;
+    gState.ctx = null;
     if (gState.vignetteEl && gState.vignetteEl.parentNode) gState.vignetteEl.parentNode.removeChild(gState.vignetteEl);
     gState.vignetteEl = null;
     if (gState.hudEl && gState.hudEl.parentNode) gState.hudEl.parentNode.removeChild(gState.hudEl);
@@ -892,7 +1027,6 @@
 
   window.BSMMA_GRAPPLING = {
     tick: tick,
-    applyLivePose: applyLivePose,
     isGrapplingActive: isGrapplingActive,
     attemptTakedown: attemptTakedown,
     cleanup: cleanup

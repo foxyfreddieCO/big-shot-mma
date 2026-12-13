@@ -3510,27 +3510,81 @@
       } catch (e) {}
     };
 
-    // Bridge for Grappling Lab (Test Mode) — live in-Octagon physics & effects (isolated to extraMode.grapplingTest)
+    // Bridge for Grappling Lab (Test Mode) — safe alpha hide/show & exact fighter IDs (ZERO Box2D joint fighting!)
+    var hiddenGrappleActors = [];
+    function collectFighterActors(rootActor, outSet) {
+      if (!rootActor || !actorAlive(rootActor)) return;
+      var visitedBodies = [];
+      var queue = [];
+      if (rootActor.body) {
+        visitedBodies.push(rootActor.body);
+        queue.push(rootActor.body);
+      }
+      if (outSet.indexOf(rootActor) === -1) outSet.push(rootActor);
+      var guard = 0;
+      while (queue.length && guard++ < 64) {
+        var b = queue.shift();
+        try {
+          var je = b.getJointList ? b.getJointList() : b.m_jointList;
+          while (je) {
+            var other = je.other;
+            if (other && visitedBodies.indexOf(other) === -1) {
+              visitedBodies.push(other);
+              queue.push(other);
+              var u = other.getUserData ? other.getUserData() : other.m_userData;
+              if (u && actorAlive(u) && outSet.indexOf(u) === -1) outSet.push(u);
+            }
+            je = je.next;
+          }
+        } catch (e) {}
+      }
+    }
+
     window.__BSMMA_GRAPPLE_BRIDGE__ = {
-      getActors: function () {
-        var b1 = (state.p1Body && actorAlive(state.p1Body.actor)) ? state.p1Body : null;
-        var b2 = (state.p2Body && actorAlive(state.p2Body.actor)) ? state.p2Body : null;
-        var h1 = (state.p1HeadBeh && actorAlive(state.p1HeadBeh.actor)) ? state.p1HeadBeh : null;
-        var h2 = (state.p2HeadBeh && actorAlive(state.p2HeadBeh.actor)) ? state.p2HeadBeh : null;
-        return {
-          p1Body: b1,
-          p2Body: b2,
-          p1Head: h1,
-          p2Head: h2,
-          p1Actor: b1 ? b1.actor : null,
-          p2Actor: b2 ? b2.actor : null
-        };
+      getP1Char: function () {
+        if (state.lastFightCfg && state.lastFightCfg.p1Char != null) return Number(state.lastFightCfg.p1Char);
+        var ga = Engine && Engine.engine;
+        return ga ? Number(ga.getGameAttribute("Player1Character") || 1) : 1;
+      },
+      getP2Char: function () {
+        if (state.lastFightCfg && state.lastFightCfg.p2Char != null) return Number(state.lastFightCfg.p2Char);
+        var ga = Engine && Engine.engine;
+        return ga ? Number(ga.getGameAttribute("Player2Character") || 2) : 2;
       },
       getDistance: function () {
         var b1 = state.p1Body && actorAlive(state.p1Body.actor) ? state.p1Body.actor : null;
         var b2 = state.p2Body && actorAlive(state.p2Body.actor) ? state.p2Body.actor : null;
         if (!b1 || !b2) return 120;
         return Math.abs(b2.getXCenter() - b1.getXCenter());
+      },
+      getFighterMidPct: function () {
+        var b1 = state.p1Body && actorAlive(state.p1Body.actor) ? state.p1Body.actor : null;
+        var b2 = state.p2Body && actorAlive(state.p2Body.actor) ? state.p2Body.actor : null;
+        if (!b1 || !b2) return 0.5;
+        var mid = (b1.getXCenter() + b2.getXCenter()) * 0.5;
+        var sceneW = (Engine && Engine.engine && Engine.engine.sceneWidth) ? Engine.engine.sceneWidth : 640;
+        return Math.max(0.28, Math.min(0.72, mid / Math.max(320, sceneW)));
+      },
+      setFightersVisible: function (vis) {
+        try {
+          if (!vis) {
+            hiddenGrappleActors = [];
+            if (state.p1Body && state.p1Body.actor) collectFighterActors(state.p1Body.actor, hiddenGrappleActors);
+            if (state.p2Body && state.p2Body.actor) collectFighterActors(state.p2Body.actor, hiddenGrappleActors);
+            if (state.p1HeadBeh && state.p1HeadBeh.actor) collectFighterActors(state.p1HeadBeh.actor, hiddenGrappleActors);
+            if (state.p2HeadBeh && state.p2HeadBeh.actor) collectFighterActors(state.p2HeadBeh.actor, hiddenGrappleActors);
+            for (var i = 0; i < hiddenGrappleActors.length; i++) {
+              var a = hiddenGrappleActors[i];
+              if (actorAlive(a) && typeof a.set_alpha === "function") a.set_alpha(0);
+            }
+          } else {
+            for (var j = 0; j < hiddenGrappleActors.length; j++) {
+              var a2 = hiddenGrappleActors[j];
+              if (actorAlive(a2) && typeof a2.set_alpha === "function") a2.set_alpha(1);
+            }
+            hiddenGrappleActors = [];
+          }
+        } catch (e) {}
       },
       callout: function (text, x, y) {
         try { pushCallout(text, x, y); } catch (e) {}
@@ -3541,18 +3595,8 @@
       shake: function (mag, dur) {
         try { Script.startShakingScreen(mag || 0.007, dur || 0.22); } catch (e) {}
       },
-      setGuard: function (isP1, up) {
-        try {
-          if (isP1 && state.p1Body) {
-            if (up) holdP1GuardUp(state.p1Body, Script, Engine);
-            else releaseP1Guard(state.p1Body, Engine);
-          } else if (!isP1 && state.p2Body) {
-            if (up) holdP2GuardUp(state.p2Body, Script, Engine);
-            else releaseP2Guard(state.p2Body, Engine);
-          }
-        } catch (e) {}
-      },
       finishFight: function (loserSide, methodLabel) {
+        this.setFightersVisible(true);
         if (loserSide === 2) {
           dropFighterP2(Script, Engine, state.p2HeadBeh, "submission");
           if (state.p2HeadBeh && actorAlive(state.p2HeadBeh.actor) && methodLabel) {
@@ -3815,11 +3859,7 @@
           if (typeof window.syncGrandPrixMainMenuButton === "function") window.syncGrandPrixMainMenuButton();
           if (typeof window.syncMobileKickControls === "function") window.syncMobileKickControls();
         } catch (e) {}
-        var resU = origEngineOnUpdate.apply(this, arguments);
-        if (grapplingNow && window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.applyLivePose === "function") {
-          try { window.BSMMA_GRAPPLING.applyLivePose(Engine, Script); } catch (e) {}
-        }
-        return resU;
+        return origEngineOnUpdate.apply(this, arguments);
       };
     }
 

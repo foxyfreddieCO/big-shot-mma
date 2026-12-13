@@ -560,6 +560,7 @@
   }
 
   function renderFightNow(scrollIntoView) {
+    uiState.inFight = false;
     buildPortraitGrids();
     renderFighterSide("p1", uiState.p1Index, true, scrollIntoView === "p1" || scrollIntoView === true);
     renderFighterSide("p2", uiState.p2Index, false, scrollIntoView === "p2" || scrollIntoView === true);
