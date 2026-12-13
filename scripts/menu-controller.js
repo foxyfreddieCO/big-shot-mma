@@ -602,9 +602,11 @@
 
     var modeBanner = el("fn-mode-banner");
     if (modeBanner) {
-      if (uiState.activeMode === "classic_boxing" || uiState.activeMode === "sparring") {
+      if (uiState.activeMode === "classic_boxing" || uiState.activeMode === "sparring" || uiState.activeMode === "grappling_test") {
         modeBanner.hidden = false;
-        var mText = uiState.activeMode === "classic_boxing" ? "CLASSIC BOXING" : "TRAINING LAB";
+        var mText = uiState.activeMode === "classic_boxing"
+          ? "CLASSIC BOXING"
+          : (uiState.activeMode === "grappling_test" ? "GRAPPLING LAB" : "TRAINING LAB");
         if (window.BSMMA_FONT && typeof window.BSMMA_FONT.render === "function") {
           window.BSMMA_FONT.render(modeBanner, mText, { color: "#ffee00", scale: 0.72, outline: false, shadow: true, letterSpacing: 1 });
         } else {
@@ -811,7 +813,7 @@
   }
 
   // ==================== EXTRA MODES HUB ====================
-  var EXTRA_MODE_IDS = ["btn-mode-gp", "btn-mode-tuf", "btn-mode-boxing", "btn-mode-training"];
+  var EXTRA_MODE_IDS = ["btn-mode-gp", "btn-mode-tuf", "btn-mode-boxing", "btn-mode-training", "btn-mode-grappling"];
 
   function renderExtraModes() {
     if (window.BSMMA_FONT && typeof window.BSMMA_FONT.render === "function") {
@@ -826,12 +828,13 @@
         { id: "em-pane-title-0", text: "PRIDE GRAND PRIX" },
         { id: "em-pane-title-1", text: "THE ULTIMATE FIGHTER" },
         { id: "em-pane-title-2", text: "CLASSIC BOXING" },
-        { id: "em-pane-title-3", text: "TRAINING LAB" }
+        { id: "em-pane-title-3", text: "TRAINING LAB" },
+        { id: "em-pane-title-4", text: "GRAPPLING LAB" }
       ].forEach(function (h) {
         var n = el(h.id);
         if (n) window.BSMMA_FONT.render(n, h.text, { color: "#ffffff", scale: 1.4, outline: false, shadow: true, letterSpacing: 1 });
       });
-      ["btn-em-play-0", "btn-em-play-1", "btn-em-play-2", "btn-em-play-3"].forEach(function (pid) {
+      ["btn-em-play-0", "btn-em-play-1", "btn-em-play-2", "btn-em-play-3", "btn-em-play-4"].forEach(function (pid) {
         var pb = el(pid);
         if (pb) window.BSMMA_FONT.render(pb, "PLAY", { color: "#ffffff", scale: 2, outline: false, shadow: true, letterSpacing: 2 });
       });
@@ -874,6 +877,9 @@
       transitionToScreen("fight_now");
     } else if (idx === 3) {
       uiState.activeMode = "sparring";
+      transitionToScreen("fight_now");
+    } else if (idx === 4) {
+      uiState.activeMode = "grappling_test";
       transitionToScreen("fight_now");
     }
   }
@@ -1181,6 +1187,8 @@
       extraMode = { mode: "classic_boxing", boxingMode: true, oppName: f2.name };
     } else if (uiState.activeMode === "sparring") {
       extraMode = { mode: "sparring", sparring: true, oppName: f2.name };
+    } else if (uiState.activeMode === "grappling_test") {
+      extraMode = { mode: "grappling_test", grapplingTest: true, oppName: f2.name };
     }
 
     stopItsTimeAudio();
@@ -1298,7 +1306,7 @@
         launchExtraMode(idx);
       };
     });
-    ["btn-em-play-0", "btn-em-play-1", "btn-em-play-2", "btn-em-play-3"].forEach(function (pid, idx) {
+    ["btn-em-play-0", "btn-em-play-1", "btn-em-play-2", "btn-em-play-3", "btn-em-play-4"].forEach(function (pid, idx) {
       var pb = el(pid);
       if (pb) pb.onclick = function () { launchExtraMode(idx); };
     });

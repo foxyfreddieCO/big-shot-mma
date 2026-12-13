@@ -14,6 +14,7 @@
 	<link rel="stylesheet" href="./styles/broadcast-overlays.css">
 	<link rel="stylesheet" href="./styles/story-studio.css">
 	<link rel="stylesheet" href="./styles/event-poster.css?v=2">
+	<link rel="stylesheet" href="./styles/grappling.css?v=1">
 	<link rel="stylesheet" href="./styles/soundtrack-player.css?v=30">
 	<link rel="stylesheet" href="./styles/mobile-touch.css">
 	<link rel="stylesheet" href="./styles/menu-polish.css?v=25">
@@ -49,7 +50,8 @@
 	<script src="./scripts/BoxingPoki_customPreloader.js"></script>
 	<script src="./scripts/pixel-font.js"></script>
 	<script src="./scripts/fighter-renderer.js?v=2"></script>
-	<script src="./scripts/combat-core.js?v=30"></script>
+	<script src="./scripts/combat-core.js?v=31"></script>
+	<script src="./scripts/grappling-engine.js?v=1"></script>
 	<script src="./scripts/sound-fx.js"></script>
 	<script src="./config/soundtrack.js"></script>
 	<script src="./scripts/soundtrack-player.js?v=29"></script>
@@ -61,7 +63,7 @@
 	<script src="./scripts/story-mode.js"></script>
 	<script src="./scripts/online-net.js?v=33"></script>
 	<script src="./scripts/online-ui.js?v=33"></script>
-	<script src="./scripts/menu-controller.js?v=36"></script>
+	<script src="./scripts/menu-controller.js?v=37"></script>
 
 	<style>
 		* { box-sizing: border-box; }
@@ -1688,6 +1690,14 @@
 						<span class="mm-item-desc">Endless sparring with no knockouts — practice combos, counters, and timing.</span>
 					</span>
 				</button>
+
+				<button id="btn-mode-grappling" class="set-item" type="button" data-em-idx="4" data-em-title="GRAPPLING LAB">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Test Mode: takedowns, sprawl defense, Ground &amp; Pound, and EA-style submissions.</span>
+					</span>
+				</button>
 			</nav>
 
 			<div class="set-detail-wrap">
@@ -1765,6 +1775,25 @@
 								<span class="set-row-hint">Up / Down: Switch Mode &nbsp;|&nbsp; Enter: Play</span>
 								<div class="fn-fight-wrap">
 									<button id="btn-em-play-3" class="fn-fight-btn" type="button" aria-label="PLAY"></button>
+								</div>
+							</div>
+						</div>
+
+						<!-- GRAPPLING LAB (TEST MODE) PANE -->
+						<div id="em-pane-4" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="em-pane-title-4" class="set-pane-title"></span>
+							</div>
+							<div class="set-pane-sub">Prototype Test Mode — test takedowns, sprawl defense, Ground &amp; Pound, and submissions without touching base gameplay.</div>
+							<div class="modes-rules-list">
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Press <b>G</b> (or tap <b>TAKEDOWN</b>) in close range to shoot — rocked opponents are much easier to take down!</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Rain elbows &amp; hammerfists in <b>Ground &amp; Pound</b> (J / K) for a G&amp;P TKO, or block (Shift) &amp; mash Space to scramble up.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Press <b>S</b> from top control to lock an <b>EA-style Submission</b> — track the gold escape marker with A / D (or ◀ / ▶) to force the Tap Out!</span></div>
+							</div>
+							<div class="modes-play-row">
+								<span class="set-row-hint">Up / Down: Switch Mode &nbsp;|&nbsp; Enter: Play</span>
+								<div class="fn-fight-wrap">
+									<button id="btn-em-play-4" class="fn-fight-btn" type="button" aria-label="PLAY"></button>
 								</div>
 							</div>
 						</div>

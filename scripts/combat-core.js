@@ -3499,6 +3499,7 @@
     // Cleanly abort an active Stencyl fight scene back to the idle menu scene (stops all fight SFX & physics)
     window.exitFightToMenuScene = function () {
       try {
+        if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.cleanup === "function") window.BSMMA_GRAPPLING.cleanup();
         if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
         if (Engine && Engine.engine && isFightScene(Script)) {
           var sId = Script.getIDForScene("menu");
@@ -3507,6 +3508,37 @@
           }
         }
       } catch (e) {}
+    };
+
+    // Bridge for Grappling Lab (Test Mode) — isolated to extraMode.grapplingTest
+    window.__BSMMA_GRAPPLE_BRIDGE__ = {
+      getDistance: function () {
+        var b1 = state.p1Body && actorAlive(state.p1Body.actor) ? state.p1Body.actor : null;
+        var b2 = state.p2Body && actorAlive(state.p2Body.actor) ? state.p2Body.actor : null;
+        if (!b1 || !b2) return 120;
+        return Math.abs(b2.getXCenter() - b1.getXCenter());
+      },
+      getP1Char: function () {
+        var ga = Engine && Engine.engine;
+        return ga ? Number(ga.getGameAttribute("p1Char") || 1) : 1;
+      },
+      getP2Char: function () {
+        var ga = Engine && Engine.engine;
+        return ga ? Number(ga.getGameAttribute("p2Char") || 2) : 2;
+      },
+      finishFight: function (loserSide, methodLabel) {
+        if (loserSide === 2) {
+          dropFighterP2(Script, Engine, state.p2Head, "submission");
+          if (state.p2Head && actorAlive(state.p2Head.actor) && methodLabel) {
+            pushCallout(methodLabel, state.p2Head.actor.getXCenter() - 54, state.p2Head.actor.getY() - 36);
+          }
+        } else {
+          dropFighterP1(Script, Engine, state.p1Head);
+          if (state.p1Head && actorAlive(state.p1Head.actor) && methodLabel) {
+            pushCallout(methodLabel, state.p1Head.actor.getXCenter() - 54, state.p1Head.actor.getY() - 36);
+          }
+        }
+      }
     };
     if (AE146 && AE146.prototype && !AE146.prototype.__bsmmaKdGuard) {
       AE146.prototype.__bsmmaKdGuard = true;
@@ -3665,6 +3697,14 @@
       Engine.prototype.__sbSlowMoHooked = true;
       var origEngineOnUpdate = Engine.prototype.onUpdate;
       Engine.prototype.onUpdate = function (a) {
+        if (window.BSMMA_GRAPPLING) {
+          if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.grapplingTest && isFightScene(Script)) {
+            window.BSMMA_GRAPPLING.tick(Engine, Script);
+            if (window.BSMMA_GRAPPLING.isBlockingStandup()) return;
+          } else if (document.getElementById("bsmma-grapple-hud")) {
+            window.BSMMA_GRAPPLING.cleanup();
+          }
+        }
         var now = Date.now();
         var ga = Engine.engine;
         // Detect vanilla punch KOs (P1out / p2out flipping false -> true) so EVERY KO triggers B&W slow-mo!
@@ -7143,6 +7183,7 @@
           var extraBoutTitle = null;
           if (opts.extraMode && opts.extraMode.boxingMode) extraBoutTitle = "CLASSIC BOXING MAIN EVENT";
           else if (opts.extraMode && opts.extraMode.sparring) extraBoutTitle = "SPARRING SESSION";
+          else if (opts.extraMode && opts.extraMode.grapplingTest) extraBoutTitle = "GRAPPLING LAB • TEST MODE";
           window.showFightEventPoster({
             p1Char: p1Char,
             p2Char: p2Char,
