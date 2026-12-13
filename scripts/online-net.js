@@ -14,7 +14,17 @@
   var SERVER_URL_KEY = "bsmma_online_server_url_v1";
   var ICE_SERVERS = [
     { urls: "stun:stun.l.google.com:19302" },
-    { urls: "stun:stun1.l.google.com:19302" }
+    { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun2.l.google.com:19302" },
+    {
+      urls: [
+        "turn:openrelay.metered.ca:80",
+        "turn:openrelay.metered.ca:443",
+        "turns:openrelay.metered.ca:443?transport=tcp"
+      ],
+      username: "openrelayproject",
+      credential: "openrelayproject"
+    }
   ];
 
   // Unique per browser tab so two tabs on the same PC can play against each other!
@@ -380,16 +390,29 @@
     emit("data_message", msg);
   }
 
+  var bcPeerVerified = false;
+
   function ensureBroadcastRelay(roomId) {
     if (typeof BroadcastChannel === "undefined" || !roomId) return;
     if (bcChannel && bcRoomId === roomId) return;
     if (bcChannel) { try { bcChannel.close(); } catch (e) {} }
     bcRoomId = roomId;
+    bcPeerVerified = false;
     bcChannel = new BroadcastChannel("bsmma_online_room_" + roomId);
     bcChannel.onmessage = function (ev) {
       var env = ev.data;
       if (!env || env.fromId === state.playerId) return;
+      if (env.t === "bc_ping") {
+        bcPeerVerified = true;
+        try { bcChannel.postMessage({ fromId: state.playerId, t: "bc_pong" }); } catch (e) {}
+        return;
+      }
+      if (env.t === "bc_pong") {
+        bcPeerVerified = true;
+        return;
+      }
       if (env.t === "bc_hello") {
+        bcPeerVerified = true;
         if (!state.dcReady) {
           state.transport = "RELAY";
           state.dcReady = true;
@@ -400,16 +423,18 @@
       }
       handleIncomingDataObj(env);
     };
+    // Probe whether the opponent is actually another tab in this same browser
+    try { bcChannel.postMessage({ fromId: state.playerId, t: "bc_ping" }); } catch (e) {}
   }
 
   function activateRelayFallback() {
-    if (state.dcReady || !state.room || !getPeerId()) return;
-    ensureBroadcastRelay(state.room.id);
+    // ONLY switch to same-browser BroadcastChannel relay if the opponent ACTUALLY replied to bc_ping!
+    // On two different devices over the internet (Vercel), keep real WebRTC P2P+TURN connecting!
+    if (state.dcReady || !state.room || !getPeerId() || !bcPeerVerified) return;
     if (bcChannel) {
       state.transport = "RELAY";
       state.dcReady = true;
       state.pingMs = 1;
-      // Close stalled background RTCPeerConnection so its late "failed" event can never clobber Relay mode!
       if (state.pc) {
         try {
           state.pc.onconnectionstatechange = null;
