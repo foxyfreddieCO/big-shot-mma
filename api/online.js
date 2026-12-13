@@ -233,6 +233,8 @@ async function handleAction(body) {
       matchSeq: 0,
       signalSeq: 0,
       signals: [],
+      relaySeq: 0,
+      relay: [],
       chat: [{ id: 1, sender: "SYSTEM", text: isPrivate ? "PRIVATE ROOM CREATED. SHARE CODE & PASSWORD!" : "PUBLIC ROOM OPEN. WAITING FOR OPPONENT..." }]
     };
     await saveRoom(room);
@@ -413,6 +415,35 @@ async function handleAction(body) {
       room: roomClientView(room),
       signals
     };
+  }
+
+  if (action === "relay_msgs") {
+    const room = await getRoom(body.roomId);
+    if (!room) return { ok: false, closed: true, error: "Room closed." };
+    const fromId = String(body.fromId || "");
+    const toId = String(body.toId || "");
+    if (fromId !== room.hostId && fromId !== room.guestId) {
+      return { ok: false, error: "Not in room." };
+    }
+    const outMsgs = Array.isArray(body.msgs) ? body.msgs : [];
+    const sinceId = Number(body.sinceRelayId || 0);
+    room.relay = Array.isArray(room.relay) ? room.relay : [];
+    room.relaySeq = room.relaySeq || 0;
+    let mutated = false;
+    if (outMsgs.length && toId) {
+      for (let i = 0; i < outMsgs.length; i++) {
+        room.relaySeq += 1;
+        room.relay.push({ id: room.relaySeq, fromId, toId, data: outMsgs[i] });
+      }
+      if (room.relay.length > 90) room.relay = room.relay.slice(-90);
+      mutated = true;
+    }
+    if (fromId === room.hostId) { room.hostLastSeen = now; mutated = true; }
+    if (fromId === room.guestId) { room.guestLastSeen = now; mutated = true; }
+    if (mutated) await saveRoom(room);
+
+    const incoming = room.relay.filter(m => m.id > sinceId && m.toId === fromId);
+    return { ok: true, msgs: incoming, latestId: room.relaySeq };
   }
 
   if (action === "leave_room") {

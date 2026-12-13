@@ -453,7 +453,7 @@
     var phaseLabel = (info && info.phase && info.phase !== "idle" && info.phase !== "init")
       ? ("P2P: " + String(info.phase).replace(/_/g, " ").toUpperCase())
       : "WAITING P2P";
-    var modeTag = (info && info.mode === "RELAY") ? "RELAY LIVE" : "P2P LIVE";
+    var modeTag = (info && info.mode === "CLOUD") ? "CLOUD LIVE" : ((info && info.mode === "RELAY") ? "RELAY LIVE" : "P2P LIVE");
     var txt = info && info.connected
       ? (modeTag + (info.pingMs != null ? (" · " + info.pingMs + "ms") : ""))
       : phaseLabel;

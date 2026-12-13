@@ -15,16 +15,7 @@
   var ICE_SERVERS = [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
-    { urls: "stun:stun2.l.google.com:19302" },
-    {
-      urls: [
-        "turn:openrelay.metered.ca:80",
-        "turn:openrelay.metered.ca:443",
-        "turns:openrelay.metered.ca:443?transport=tcp"
-      ],
-      username: "openrelayproject",
-      credential: "openrelayproject"
-    }
+    { urls: "stun:stun2.l.google.com:19302" }
   ];
 
   // Unique per browser tab so two tabs on the same PC can play against each other!
@@ -308,6 +299,10 @@
   var bcRoomId = null;
   var relayFallbackTimer = null;
   var relayFrameTimer = null;
+  var cloudOutQueue = [];
+  var cloudRelayTimer = null;
+  var cloudRelayBusy = false;
+  var lastCloudRelayId = 0;
 
   function setRtcPhase(phase) {
     rtcPhase = phase;
@@ -427,11 +422,59 @@
     try { bcChannel.postMessage({ fromId: state.playerId, t: "bc_ping" }); } catch (e) {}
   }
 
+  function startCloudRelay() {
+    if (state.transport === "CLOUD") return;
+    state.transport = "CLOUD";
+    state.dcReady = true;
+    cloudOutQueue = [];
+    lastCloudRelayId = 0;
+    if (state.pc) {
+      try {
+        state.pc.onconnectionstatechange = null;
+        state.pc.oniceconnectionstatechange = null;
+        state.pc.close();
+      } catch (e) {}
+      state.pc = null;
+    }
+    emit("rtc_state", { connected: true, pingMs: state.pingMs || 45, phase: "connected", mode: "CLOUD" });
+    if (cloudRelayTimer) clearInterval(cloudRelayTimer);
+    cloudRelayTimer = setInterval(flushCloudRelay, 150);
+    flushCloudRelay();
+  }
+
+  async function flushCloudRelay() {
+    if (state.transport !== "CLOUD" || !state.room || !getPeerId() || cloudRelayBusy) return;
+    // In lobby with nothing to send, throttle to every ~450ms; during fights flush every 150ms!
+    if (!state.inOnlineFight && !cloudOutQueue.length && (Date.now() % 450) > 170) return;
+    cloudRelayBusy = true;
+    var batch = cloudOutQueue.splice(0, 20);
+    var t0 = Date.now();
+    try {
+      var res = await apiCall({
+        action: "relay_msgs",
+        roomId: state.room.id,
+        fromId: state.playerId,
+        toId: getPeerId(),
+        sinceRelayId: lastCloudRelayId,
+        msgs: batch
+      });
+      if (res && res.ok) {
+        state.pingMs = Math.max(10, Math.round((Date.now() - t0) / 2));
+        var incoming = Array.isArray(res.msgs) ? res.msgs : [];
+        for (var i = 0; i < incoming.length; i++) {
+          if (incoming[i].id > lastCloudRelayId) lastCloudRelayId = incoming[i].id;
+          handleIncomingDataObj(incoming[i].data);
+        }
+      }
+    } catch (e) {
+    } finally {
+      cloudRelayBusy = false;
+    }
+  }
+
   function activateRelayFallback() {
-    // ONLY switch to same-browser BroadcastChannel relay if the opponent ACTUALLY replied to bc_ping!
-    // On two different devices over the internet (Vercel), keep real WebRTC P2P+TURN connecting!
-    if (state.dcReady || !state.room || !getPeerId() || !bcPeerVerified) return;
-    if (bcChannel) {
+    if (state.dcReady || !state.room || !getPeerId()) return;
+    if (bcPeerVerified && bcChannel) {
       state.transport = "RELAY";
       state.dcReady = true;
       state.pingMs = 1;
@@ -445,6 +488,9 @@
       }
       try { bcChannel.postMessage({ fromId: state.playerId, t: "bc_hello" }); } catch (e) {}
       emit("rtc_state", { connected: true, pingMs: 1, phase: "connected", mode: "RELAY" });
+    } else {
+      // Two different devices where WebRTC P2P couldn't pierce NAT/firewall -> switch seamlessly to Vercel Cloud Relay!
+      startCloudRelay();
     }
   }
 
@@ -452,6 +498,10 @@
     if (state.pingTimer) { clearInterval(state.pingTimer); state.pingTimer = null; }
     if (relayFallbackTimer) { clearTimeout(relayFallbackTimer); relayFallbackTimer = null; }
     if (relayFrameTimer) { clearInterval(relayFrameTimer); relayFrameTimer = null; }
+    if (cloudRelayTimer) { clearInterval(cloudRelayTimer); cloudRelayTimer = null; }
+    cloudOutQueue = [];
+    cloudRelayBusy = false;
+    lastCloudRelayId = 0;
     if (bcChannel) { try { bcChannel.close(); } catch (e) {} bcChannel = null; bcRoomId = null; }
     state.dcReady = false;
     state.transport = null;
@@ -555,15 +605,12 @@
     };
 
     pc.oniceconnectionstatechange = function () {
-      if (state.transport === "RELAY") return;
+      if (state.transport === "RELAY" || state.transport === "CLOUD") return;
       var ics = pc.iceConnectionState;
       if (ics === "checking") setRtcPhase("checking");
       else if (ics === "connected" || ics === "completed") setRtcPhase(state.dcReady ? "connected" : "ice_ok");
       else if (ics === "failed") {
-        setRtcPhase("ice_failed");
-        if (state.role === "host" && typeof pc.restartIce === "function") {
-          try { pc.restartIce(); sendHostOffer(pc); } catch (e) {}
-        }
+        activateRelayFallback();
       }
     };
 
@@ -578,9 +625,11 @@
     };
 
     pc.onconnectionstatechange = function () {
-      if (state.transport === "RELAY") return;
+      if (state.transport === "RELAY" || state.transport === "CLOUD") return;
       var cs = pc.connectionState;
-      if (cs === "disconnected" || cs === "failed" || cs === "closed") {
+      if (cs === "failed") {
+        activateRelayFallback();
+      } else if (cs === "disconnected" || cs === "closed") {
         state.dcReady = false;
         setRtcPhase(cs);
       }
@@ -612,13 +661,13 @@
       if (!state.dcReady && state.room && getPeerId()) {
         activateRelayFallback();
       }
-    }, 2600);
+    }, 3800);
 
     return pc;
   }
 
   async function handleIncomingSignal(sig) {
-    if (state.transport === "RELAY") return;
+    if (state.transport === "RELAY" || state.transport === "CLOUD") return;
     var pc = ensurePeerConnection();
     if (!pc) return;
     try {
@@ -679,6 +728,15 @@
         bcChannel.postMessage(copy);
         return true;
       } catch (e) {}
+    }
+    if (state.transport === "CLOUD") {
+      cloudOutQueue.push(obj);
+      if (cloudOutQueue.length > 30) cloudOutQueue.shift();
+      // Flush critical combat/start events immediately!
+      if (obj && (obj.t === "in" || obj.t === "drop" || obj.t === "fight_start" || obj.t === "return_lobby")) {
+        flushCloudRelay();
+      }
+      return true;
     }
     return false;
   }
