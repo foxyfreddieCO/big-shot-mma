@@ -3618,8 +3618,8 @@
       shake: function (mag, dur) {
         try { Script.startShakingScreen(mag || 0.007, dur || 0.22); } catch (e) {}
       },
-      finishFight: function (loserSide, methodLabel) {
-        this.setFightersVisible(true);
+      finishFight: function (loserSide, methodLabel, keepHidden) {
+        if (!keepHidden) this.setFightersVisible(true);
         if (loserSide === 2) {
           dropFighterP2(Script, Engine, state.p2HeadBeh, "submission");
           if (state.p2HeadBeh && actorAlive(state.p2HeadBeh.actor) && methodLabel) {
