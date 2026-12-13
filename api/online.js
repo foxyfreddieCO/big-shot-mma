@@ -171,7 +171,8 @@ function roomClientView(r) {
     hostReady: !!r.hostReady,
     guestReady: !!r.guestReady,
     chat: (r.chat || []).slice(-12),
-    matchSeq: r.matchSeq || 0
+    matchSeq: r.matchSeq || 0,
+    matchSeed: r.matchSeed || 0
   };
 }
 
@@ -326,6 +327,7 @@ async function handleAction(body) {
       }
       if (typeof patch.hostReady === "boolean") room.hostReady = patch.hostReady;
       if (patch.status === "lobby" || patch.status === "fighting") room.status = patch.status;
+      if (typeof patch.matchSeed === "number") room.matchSeed = patch.matchSeed;
       if (patch.bumpMatchSeq) room.matchSeq = (room.matchSeq || 0) + 1;
     } else if (isGuest) {
       room.guestLastSeen = now;

@@ -8,6 +8,7 @@
   var hubRefreshTimer = null;
   var activeNavIdx = 0; // 0: Public Rooms, 1: Create Public, 2: Private Room, 3: Quick Match
   var guestBlockHeld = false;
+  var lastStartedMatchSeq = 0;
   var NAV_IDS = ["btn-ol-nav-0", "btn-ol-nav-1", "btn-ol-nav-2", "btn-ol-nav-3"];
   var PANE_TITLES = ["PUBLIC ROOMS", "CREATE PUBLIC ROOM", "PRIVATE PASSWORD ROOM", "QUICK MATCH"];
 
@@ -277,7 +278,10 @@
     scaleOnlineStages();
     buildRoomRosters();
     var st = window.BSMMA_ONLINE.getState();
-    if (st.room) renderMatchRoom(st.room);
+    if (st.room) {
+      if (st.room.status !== "fighting") lastStartedMatchSeq = st.room.matchSeq || 0;
+      renderMatchRoom(st.room);
+    }
   }
 
   function buildRoomRosters() {
@@ -478,10 +482,13 @@
     var v = venues[room.venueIndex] || venues[0];
 
     var matchSeed = Math.floor(Math.random() * 2147483000) + 1;
+    var nextSeq = (room.matchSeq || 0) + 1;
+    lastStartedMatchSeq = nextSeq;
 
-    OL.updateRoom({ status: "fighting", hostReady: false, guestReady: false, bumpMatchSeq: true });
+    OL.updateRoom({ status: "fighting", hostReady: false, guestReady: false, matchSeed: matchSeed, bumpMatchSeq: true });
     OL.sendData({
       t: "fight_start",
+      matchSeq: nextSeq,
       seed: matchSeed,
       p1Index: room.p1Index,
       p2Index: room.p2Index,
@@ -511,6 +518,11 @@
   function enterGuestFightView(msg) {
     var OL = window.BSMMA_ONLINE;
     var st = OL.getState();
+    if (st.inOnlineFight) return;
+    if (msg && typeof msg.matchSeq === "number") {
+      if (msg.matchSeq <= lastStartedMatchSeq) return;
+      lastStartedMatchSeq = msg.matchSeq;
+    }
     st.inOnlineFight = true;
     window.__ONLINE_FIGHT_ACTIVE__ = true;
     window.__ONLINE_ROLE__ = "guest";
@@ -862,7 +874,20 @@
     }
 
     OL.on("room_update", function (room) {
-      if (!OL.getState().inOnlineFight && el("screen-online-room") && !el("screen-online-room").hidden) {
+      var st = OL.getState();
+      // Guaranteed fallback: if Guest missed the instant DataChannel fight_start packet,
+      // launch automatically as soon as room.status === "fighting" with a new matchSeq!
+      if (st.role === "guest" && !st.inOnlineFight && room && room.status === "fighting" && (room.matchSeq || 0) > lastStartedMatchSeq) {
+        enterGuestFightView({
+          matchSeq: room.matchSeq,
+          seed: room.matchSeed || 1337,
+          p1Index: room.p1Index,
+          p2Index: room.p2Index,
+          venueIndex: room.venueIndex
+        });
+        return;
+      }
+      if (!st.inOnlineFight && el("screen-online-room") && !el("screen-online-room").hidden) {
         renderMatchRoom(room);
       }
     });
