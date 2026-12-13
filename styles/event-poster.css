@@ -1,0 +1,282 @@
+/* =========================================================================
+   BIG SHOT MMA — CINEMATIC VERTICAL FIGHT EVENT POSTER & WHITE-FLASH INTRO
+   ========================================================================= */
+
+#bsmma-event-poster-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9400;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  background: #040407;
+  user-select: none;
+  font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+  color: #ffffff;
+  opacity: 0;
+  transition: opacity 0.28s ease-out;
+}
+#bsmma-event-poster-overlay.visible {
+  opacity: 1;
+}
+
+.ep-stage {
+  position: relative;
+  width: 1280px;
+  height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Soft blurred full-bleed ambient copy of the poster behind the sharp vertical card */
+.ep-ambient-bg {
+  position: absolute;
+  inset: -40px;
+  z-index: 1;
+  background-size: cover;
+  background-position: center;
+  filter: blur(26px) brightness(0.26) saturate(1.25);
+  transform: scale(1.1);
+  pointer-events: none;
+}
+.ep-ambient-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.88) 78%);
+  pointer-events: none;
+}
+
+/* Crisp Vertical 9:16 Fight Event Poster Card */
+.ep-poster-card {
+  position: relative;
+  z-index: 10;
+  width: 404px;
+  height: 652px;
+  overflow: hidden;
+  background-color: #0b0b12;
+  background-size: cover;
+  background-position: center;
+  border: 3px solid var(--ep-accent, #e10e2d);
+  box-shadow:
+    0 0 42px rgba(0, 0, 0, 0.95),
+    0 0 34px var(--ep-glow, rgba(225, 14, 45, 0.55)),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.16);
+  transform: scale(0.84);
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.36s ease-out;
+}
+.ep-poster-card.entered {
+  transform: scale(1);
+  opacity: 1;
+}
+.ep-poster-card.breathing {
+  transition: transform 2.1s linear;
+  transform: scale(1.045);
+}
+.ep-poster-card.zooming {
+  transition: transform 0.68s cubic-bezier(0.55, 0.02, 0.88, 0.42), filter 0.62s ease-in;
+  transform: scale(2.95);
+  filter: brightness(1.85);
+}
+
+/* Top Promo Header inside Poster */
+.ep-top-grad {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 165px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.86) 0%, rgba(0, 0, 0, 0.42) 56%, rgba(0, 0, 0, 0) 100%);
+}
+.ep-header {
+  position: absolute;
+  top: 20px;
+  left: 16px;
+  right: 16px;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.ep-promo-pill {
+  padding: 3px 12px;
+  background: var(--ep-accent, #e10e2d);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+.ep-event-px {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.45)) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.95));
+}
+.ep-header-rule {
+  width: 220px;
+  height: 3px;
+  background: linear-gradient(90deg, transparent 0%, var(--ep-accent, #e10e2d) 25%, #ffee00 50%, var(--ep-accent, #e10e2d) 75%, transparent 100%);
+  box-shadow: 0 0 10px var(--ep-glow, rgba(225, 14, 45, 0.7));
+}
+
+/* Facing-Off Fighters Layer inside Poster */
+.ep-fighters-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 108px;
+  bottom: 128px;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ep-fighter-slot {
+  position: absolute;
+  bottom: -62px;
+  height: 410px;
+  width: 245px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.ep-fighter-slot.p1 {
+  left: -26px;
+  filter: drop-shadow(0 0 18px rgba(225, 14, 45, 0.55)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.92));
+}
+.ep-fighter-slot.p2 {
+  right: -26px;
+  filter: drop-shadow(0 0 18px rgba(37, 99, 235, 0.55)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.92));
+}
+.ep-fighter-slot img {
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+  image-rendering: pixelated;
+  display: block;
+}
+.ep-vs-badge {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  z-index: 9;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.95));
+}
+
+/* Bottom Typography Block inside Poster */
+.ep-bottom-grad {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 270px;
+  z-index: 10;
+  pointer-events: none;
+  background: linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.98) 0%,
+    rgba(0, 0, 0, 0.88) 42%,
+    rgba(0, 0, 0, 0.45) 72%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+.ep-billing {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 20px;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+.ep-bout-tag {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #ffee00;
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px #000;
+}
+.ep-names-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0px;
+  width: 100%;
+  margin: 2px 0;
+}
+.ep-name-line {
+  font-family: "Calibri", "Avenir Next Condensed", "Roboto", system-ui, sans-serif;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #ffffff;
+  text-shadow: 0 0 14px rgba(255, 255, 255, 0.72), 0 3px 8px #000;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ep-vs-word {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: var(--ep-accent, #ff2a46);
+  text-shadow: 0 0 10px var(--ep-glow, rgba(255, 42, 70, 0.8)), 0 2px 4px #000;
+  margin: 2px 0;
+}
+.ep-venue-footer {
+  margin-top: 6px;
+  padding-top: 6px;
+  width: 86%;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #cbd5e1;
+  text-transform: uppercase;
+}
+.ep-skip-hint {
+  position: absolute;
+  bottom: 18px;
+  right: 26px;
+  z-index: 20;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.55);
+  text-transform: uppercase;
+}
+
+/* Full-Screen Pure White Flash Transition Layer */
+#bsmma-white-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: #ffffff;
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity;
+}

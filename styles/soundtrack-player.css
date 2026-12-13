@@ -1,0 +1,120 @@
+/* =========================================================================
+   BIG SHOT MMA — EA SPORTS UFC x 16-BIT CORNER PILL MUSIC PLAYER
+   ========================================================================= */
+
+#bsmma-music-pill {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 820;
+  display: none;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 12px 5px 10px;
+  background: linear-gradient(90deg, rgba(12, 4, 10, 0.94) 0%, rgba(22, 6, 14, 0.90) 100%);
+  border: 2px solid #e10e2d;
+  box-shadow:
+    0 0 16px rgba(225, 14, 45, 0.45),
+    0 4px 14px rgba(0, 0, 0, 0.85),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+  color: #ffffff;
+  user-select: none;
+  transition: opacity 0.22s ease;
+}
+#bsmma-music-pill.visible {
+  display: flex;
+}
+
+/* Animated 3-bar equalizer */
+.mp-eq {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  width: 14px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.mp-eq span {
+  display: block;
+  width: 3px;
+  height: 5px;
+  background: #ffee00;
+  box-shadow: 0 0 6px rgba(255, 238, 0, 0.7);
+}
+#bsmma-music-pill.playing .mp-eq span:nth-child(1) { animation: mpEqBar 0.55s ease-in-out infinite alternate; }
+#bsmma-music-pill.playing .mp-eq span:nth-child(2) { animation: mpEqBar 0.42s ease-in-out 0.12s infinite alternate; }
+#bsmma-music-pill.playing .mp-eq span:nth-child(3) { animation: mpEqBar 0.62s ease-in-out 0.24s infinite alternate; }
+
+@keyframes mpEqBar {
+  0%   { height: 4px; background: #ff2442; }
+  100% { height: 17px; background: #ffee00; }
+}
+
+.mp-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+  max-width: 175px;
+  line-height: 1.08;
+}
+.mp-title {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+}
+.mp-artist {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffee00;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.92;
+}
+
+.mp-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+.mp-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 42, 68, 0.45);
+  background: rgba(10, 3, 6, 0.85);
+  color: #ffffff;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.mp-btn:hover {
+  transform: scale(1.1);
+  background: #e10e2d;
+  border-color: #ff5570;
+}
+.mp-btn:active {
+  transform: scale(0.95);
+}
+.mp-btn.active {
+  background: #e10e2d;
+  border-color: #ffee00;
+  color: #ffee00;
+}

@@ -1,0 +1,298 @@
+/* =========================================================================
+   BIG SHOT MMA — OFFICIAL MENU POLISH
+   1. Title Splash Intro ("PRESS ANY KEY OR CLICK TO START")
+   2. Main Menu Fighter Profile & Career Records Badge
+   3. Live Sweeping Arena Spotlight Beams & Floating Dust Embers
+   ========================================================================= */
+
+/* Keep all 5 Main Menu items (including ONLINE) cleanly spaced on the 1280x720 stage */
+.mm-nav-list {
+  top: 222px !important;
+  gap: 8px !important;
+}
+.mm-item {
+  height: 74px !important;
+}
+.mm-item.selected {
+  height: 118px !important;
+}
+
+/* ==================== 1. LIVE ARENA SPOTLIGHTS & EMBERS ==================== */
+.arena-spotlights {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+.arena-beam {
+  position: absolute;
+  top: -120px;
+  width: 340px;
+  height: 980px;
+  transform-origin: top center;
+  mix-blend-mode: screen;
+  filter: blur(22px);
+  opacity: 0.24;
+  will-change: transform;
+}
+.arena-beam.left {
+  left: 14%;
+  background: linear-gradient(180deg, rgba(255, 42, 68, 0.85) 0%, rgba(255, 160, 40, 0.34) 45%, rgba(255, 42, 68, 0) 88%);
+  animation: arenaBeamLeft 10.5s ease-in-out infinite;
+}
+.arena-beam.right {
+  right: 14%;
+  background: linear-gradient(180deg, rgba(160, 210, 255, 0.78) 0%, rgba(56, 130, 246, 0.32) 45%, rgba(56, 130, 246, 0) 88%);
+  animation: arenaBeamRight 12.5s ease-in-out infinite;
+}
+.arena-beam.center {
+  left: 50%;
+  margin-left: -170px;
+  width: 340px;
+  opacity: 0.16;
+  background: linear-gradient(180deg, rgba(255, 238, 120, 0.75) 0%, rgba(255, 196, 40, 0.22) 48%, rgba(255, 238, 120, 0) 85%);
+  animation: arenaBeamCenter 14s ease-in-out infinite;
+}
+@keyframes arenaBeamLeft {
+  0%, 100% { transform: rotate(-16deg); }
+  50%      { transform: rotate(8deg); }
+}
+@keyframes arenaBeamRight {
+  0%, 100% { transform: rotate(15deg); }
+  50%      { transform: rotate(-10deg); }
+}
+@keyframes arenaBeamCenter {
+  0%, 100% { transform: rotate(-6deg); opacity: 0.12; }
+  50%      { transform: rotate(7deg);  opacity: 0.22; }
+}
+
+.arena-embers {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+}
+.arena-ember {
+  position: absolute;
+  bottom: -16px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffee70;
+  box-shadow: 0 0 8px 2px rgba(255, 110, 40, 0.85);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: arenaEmberRise var(--dur, 11s) linear var(--del, 0s) infinite;
+}
+.arena-ember.red {
+  background: #ff4b64;
+  box-shadow: 0 0 8px 2px rgba(225, 14, 45, 0.9);
+}
+@keyframes arenaEmberRise {
+  0%   { transform: translate3d(0, 0, 0) scale(0.6); opacity: 0; }
+  12%  { opacity: var(--op, 0.52); }
+  75%  { opacity: var(--op, 0.42); }
+  100% { transform: translate3d(var(--drift, 36px), -740px, 0) scale(1.1); opacity: 0; }
+}
+
+/* ==================== 2. OFFICIAL TITLE SPLASH SCREEN ==================== */
+#screen-title-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 750;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+}
+#screen-title-splash[hidden] { display: none !important; }
+
+.ts-stage {
+  position: relative;
+  width: 1280px;
+  height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+  background: #000000;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.ts-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 44%, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.78) 72%, rgba(0, 0, 0, 0.94) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.0) 30%, rgba(0, 0, 0, 0.88) 100%);
+}
+.ts-center {
+  position: relative;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  animation: tsCenterIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes tsCenterIn {
+  0%   { opacity: 0; transform: scale(0.90) translateY(14px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.ts-logo-wrap {
+  position: relative;
+  width: 560px;
+  height: 248px;
+  pointer-events: none;
+  filter: drop-shadow(0 0 28px rgba(225, 14, 45, 0.45)) drop-shadow(0 10px 22px rgba(0, 0, 0, 0.95));
+  animation: tsLogoBreathe 3.8s ease-in-out infinite;
+}
+@keyframes tsLogoBreathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.025); }
+}
+.ts-rule {
+  width: 360px;
+  height: 4px;
+  background: linear-gradient(90deg, transparent 0%, #e10e2d 22%, #ffee00 50%, #e10e2d 78%, transparent 100%);
+  box-shadow: 0 0 14px rgba(255, 36, 66, 0.85);
+}
+.ts-sub {
+  font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #e2e8f0;
+  text-shadow: 0 2px 8px #000;
+}
+.ts-prompt-bar {
+  margin-top: 28px;
+  position: relative;
+  padding: 12px 36px;
+  background: url("../assets/UI/menu_magma.png") center/cover no-repeat;
+  border-top: 2px solid #ffee00;
+  border-bottom: 2px solid #e10e2d;
+  box-shadow: 0 0 28px rgba(225, 14, 45, 0.72), 0 6px 20px rgba(0, 0, 0, 0.9);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: tsPromptPulse 1.7s ease-in-out infinite;
+}
+.ts-prompt-pill {
+  background: #ffffff;
+  padding: 6px 16px 4px 16px;
+  display: inline-flex;
+  align-items: center;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
+}
+@keyframes tsPromptPulse {
+  0%, 100% { transform: scale(1);     filter: brightness(1); }
+  50%      { transform: scale(1.035); filter: brightness(1.16); }
+}
+.ts-footer-ver {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.48);
+  text-transform: uppercase;
+}
+
+/* ==================== 3. MAIN MENU FIGHTER PROFILE & RECORDS BADGE ==================== */
+.mm-profile-card {
+  position: absolute;
+  right: 26px;
+  bottom: 24px;
+  z-index: 25;
+  width: 348px;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, rgba(12, 4, 10, 0.92) 0%, rgba(20, 8, 16, 0.84) 100%);
+  border-left: 4px solid #e10e2d;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-right: 1px solid rgba(255, 255, 255, 0.10);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 0 22px rgba(225, 14, 45, 0.30), 0 8px 22px rgba(0, 0, 0, 0.85);
+  font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+.mm-prof-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.mm-prof-title {
+  display: inline-flex;
+  align-items: center;
+}
+.mm-prof-badge {
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: #e10e2d;
+  color: #ffffff;
+}
+.mm-prof-badge.champ {
+  background: #ffee00;
+  color: #000000;
+  box-shadow: 0 0 10px rgba(255, 238, 0, 0.65);
+}
+.mm-prof-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.mm-prof-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 6px;
+  background: rgba(0, 0, 0, 0.42);
+  border-top: 2px solid rgba(255, 255, 255, 0.14);
+  text-align: center;
+}
+.mm-prof-val {
+  font-size: 18px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.05;
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+}
+.mm-prof-val.gold { color: #ffee00; }
+.mm-prof-val.red  { color: #ff4b64; }
+.mm-prof-lbl {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+.mm-prof-foot {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
