@@ -1133,7 +1133,19 @@
     });
   }
 
+  var itsTimeAudio = null;
+  var itsTimePending = false;
+
+  function stopItsTimeAudio() {
+    itsTimePending = false;
+    if (itsTimeAudio) {
+      try { itsTimeAudio.pause(); itsTimeAudio.currentTime = 0; } catch (e) {}
+      itsTimeAudio = null;
+    }
+  }
+
   function launchFight() {
+    if (itsTimePending) return;
     var fnList = getFightNowFighters();
     var f1 = fnList[uiState.p1Index] || fnList[0];
     var f2 = fnList[uiState.p2Index] || fnList[1] || fnList[0];
@@ -1147,11 +1159,53 @@
       extraMode = { mode: "sparring", sparring: true, oppName: f2.name };
     }
 
-    uiState.inFight = true;
-    if (typeof window.startCustomFight === "function") {
-      window.startCustomFight(f1.p1EngineId, f2.p2EngineId, uiState.difficulty, v ? v.id : "ufc", uiState.twoPlayer, {
-        extraMode: extraMode
-      });
+    var proceedToFight = function () {
+      stopItsTimeAudio();
+      uiState.inFight = true;
+      if (typeof window.startCustomFight === "function") {
+        window.startCustomFight(f1.p1EngineId, f2.p2EngineId, uiState.difficulty, v ? v.id : "ufc", uiState.twoPlayer, {
+          extraMode: extraMode
+        });
+      }
+    };
+
+    if (uiState.muted || window.__BSMMA_MUTED__) {
+      proceedToFight();
+      return;
+    }
+
+    // Play Bruce Buffer "IT'S TIME!" announcement before transitioning to Tale of the Tape!
+    itsTimePending = true;
+    if (window.BSMMA_MUSIC && typeof window.BSMMA_MUSIC.setFightSuppressed === "function") {
+      window.BSMMA_MUSIC.setFightSuppressed(true);
+    }
+    var fightWrap = el("btn-start-fight") && el("btn-start-fight").closest(".fn-fight-wrap");
+    if (fightWrap) retriggerAnim(fightWrap, "fn-anim-ready");
+
+    try {
+      var src = (window.__FILE_ASSETS__ && window.__FILE_ASSETS__["assets/audio/its_time.mp3"])
+        ? window.__FILE_ASSETS__["assets/audio/its_time.mp3"]
+        : "./assets/audio/its_time.mp3";
+      var a = new Audio(src);
+      a.volume = 0.95;
+      itsTimeAudio = a;
+      var done = false;
+      var finish = function () {
+        if (done) return;
+        done = true;
+        if (!itsTimePending) return;
+        proceedToFight();
+      };
+      a.onended = finish;
+      a.onerror = finish;
+      // Safety timeout in case audio stalls
+      setTimeout(finish, 8200);
+      var p = a.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(finish);
+      }
+    } catch (e) {
+      proceedToFight();
     }
   }
 
@@ -1207,6 +1261,10 @@
     });
 
     el("btn-fn-back").onclick = function () {
+      stopItsTimeAudio();
+      if (window.BSMMA_MUSIC && typeof window.BSMMA_MUSIC.setFightSuppressed === "function") {
+        window.BSMMA_MUSIC.setFightSuppressed(false);
+      }
       transitionToScreen(uiState.activeMode === "fight_now" ? "main" : "modes");
     };
     el("btn-modes-back").onclick = function () { transitionToScreen("main"); };
