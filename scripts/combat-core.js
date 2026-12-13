@@ -3392,6 +3392,23 @@
 
     // Allow mouse clicks on native OnScreenButton actors (BLOCK, UPPERCUT, CROSS, JAB) when Touch Controls are forced ON
     // AND give all 4 buttons the exact same crisp flat-drop press animation as HI KICK & LO KICK!
+    // CRITICAL FOR ONLINE MODE: Suppress Stencyl's raw simulateKeyPress/Release inside OnScreenButton during Online Fights
+    // BEFORE origM runs, so tapping UPPERCUT/CROSS/JAB/BLOCK on Guest's phone NEVER triggers Player 1!
+    var suppressOsbSim = false;
+    if (typeof Script.simulateKeyPress === "function" && !Script.__bsmmaOsbSimPatched) {
+      Script.__bsmmaOsbSimPatched = true;
+      var origSimPress = Script.simulateKeyPress;
+      var origSimRel = Script.simulateKeyRelease;
+      Script.simulateKeyPress = function () {
+        if (suppressOsbSim) return;
+        return origSimPress.apply(this, arguments);
+      };
+      Script.simulateKeyRelease = function () {
+        if (suppressOsbSim) return;
+        return origSimRel.apply(this, arguments);
+      };
+    }
+
     var OnScreenBtn = HX["scripts.Design_26_26_OnScreenButton"];
     if (OnScreenBtn && OnScreenBtn.prototype && typeof OnScreenBtn.prototype.init === "function" && !OnScreenBtn.prototype.__bsmmaClickPatched) {
       OnScreenBtn.prototype.__bsmmaClickPatched = true;
@@ -3424,20 +3441,32 @@
           var origM = OnScreenBtn.prototype[mName];
           OnScreenBtn.prototype[mName] = function () {
             var wasDown = !!(this._Down || (this._TouchingIDs && this._TouchingIDs.length > 0));
-            var res = origM.apply(this, arguments);
+            var inOnline = !!window.__ONLINE_FIGHT_ACTIVE__;
+            var res;
+            if (inOnline) {
+              suppressOsbSim = true;
+              try {
+                res = origM.apply(this, arguments);
+              } finally {
+                suppressOsbSim = false;
+              }
+            } else {
+              res = origM.apply(this, arguments);
+            }
             applyOsbPressVisual(this);
-            if (window.__ONLINE_FIGHT_ACTIVE__) {
+            if (inOnline) {
               var isNowDown = !!(this._Down || (this._TouchingIDs && this._TouchingIDs.length > 0));
               var actName = OSB_CTRL_TO_ACTION[this._Control];
               if (actName && isNowDown !== wasDown) {
                 if (window.__ONLINE_ROLE__ === "guest") {
-                  // Cancel Stencyl's P1 control on Guest's phone & route cleanly to P2 + Host!
-                  try { Script.simulateKeyRelease(this._Control); } catch (e) {}
                   if (typeof window.BSMMA_ONLINE_INJECT_P2 === "function") {
                     window.BSMMA_ONLINE_INJECT_P2(actName, isNowDown);
                   }
                   if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput(actName, isNowDown);
                 } else if (window.__ONLINE_ROLE__ === "host") {
+                  if (typeof window.BSMMA_ONLINE_INJECT_P1 === "function") {
+                    window.BSMMA_ONLINE_INJECT_P1(actName, isNowDown);
+                  }
                   if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput(actName, isNowDown);
                 }
               }
@@ -3882,6 +3911,7 @@
     // 5b. Rock-Solid Knockdown Count, Spacebar Get-Up & Fair KO Rules (Design_77_77_refCount)
     if (RefCount && RefCount.prototype) {
       RefCount.prototype._event_Keyboard = function (pressed, released) {
+        if (window.__ONLINE_FIGHT_ACTIVE__) return;
         if (pressed) {
           triggerP1GetUpTap(this, Script, Engine);
         }
@@ -4293,6 +4323,7 @@
           var res = origP1HeadHit.apply(this, arguments);
           if (guestPad1) {
             ga.gameAttributes.h.P1HP = Math.max(1, Number(ga.getGameAttribute("P1HP") || 51) - 50);
+            this._RandomShockKO = 999;
           }
           if (!prevCol && this._collision && !ga.getGameAttribute("P1out") &&
               !ga.getGameAttribute("RoundOver") && Script.getCurrentSceneName() !== "Tutorial") {
@@ -4829,6 +4860,7 @@
           var res = origP2HeadHit.apply(this, arguments);
           if (guestPad2) {
             ga.gameAttributes.h.P2HP = Math.max(1, Number(ga.getGameAttribute("P2HP") || 51) - 50);
+            this._RandomShockKO = 999;
           }
           if (!prevCol && this._collision && !ga.getGameAttribute("p2out") &&
               !ga.getGameAttribute("RoundOver") && Script.getCurrentSceneName() !== "Tutorial") {
