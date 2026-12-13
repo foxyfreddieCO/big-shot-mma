@@ -416,9 +416,9 @@
       }
       return;
     }
-    if (msg.t === "fight_stats" && state.role === "guest" && msg.stats) {
+    if (msg.t === "fight_stats" && state.role === "guest") {
       if (typeof window.BSMMA_ONLINE_APPLY_STATS === "function") {
-        window.BSMMA_ONLINE_APPLY_STATS(msg.stats);
+        window.BSMMA_ONLINE_APPLY_STATS(msg.stats, msg.judgeCards, msg.lastScoredRound);
       }
       return;
     }

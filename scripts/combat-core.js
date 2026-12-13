@@ -1625,6 +1625,14 @@
     };
     state.judgeCards.push(entry);
     state.lastScoredRound = rNum;
+    if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
+      window.BSMMA_ONLINE.sendData({
+        t: "fight_stats",
+        stats: state.fightStats ? Object.assign({}, state.fightStats) : null,
+        judgeCards: state.judgeCards.slice(),
+        lastScoredRound: state.lastScoredRound
+      });
+    }
     return entry;
   }
 
@@ -6605,7 +6613,12 @@
         if (rOver && !hostPrevRoundOver) window.BSMMA_ONLINE.sendData({ t: "round_over", round: ga.getGameAttribute("Round") });
         if (fOver && !hostPrevFightOver) {
           var hostWon = !p1Out && (p2Out || (hp1 >= hp2));
-          if (state.fightStats) window.BSMMA_ONLINE.sendData({ t: "fight_stats", stats: Object.assign({}, state.fightStats) });
+          window.BSMMA_ONLINE.sendData({
+            t: "fight_stats",
+            stats: state.fightStats ? Object.assign({}, state.fightStats) : null,
+            judgeCards: Array.isArray(state.judgeCards) ? state.judgeCards.slice() : [],
+            lastScoredRound: state.lastScoredRound || 0
+          });
           window.BSMMA_ONLINE.sendData({ t: "fight_over", winner: hostWon ? "host" : "guest" });
           if (typeof window.BSMMA_ONLINE_ON_MATCH_END === "function") {
             window.BSMMA_ONLINE_ON_MATCH_END(hostWon ? "host" : "guest");
@@ -6740,10 +6753,17 @@
       }
     };
 
-    window.BSMMA_ONLINE_APPLY_STATS = function (stats) {
-      if (!stats || typeof stats !== "object") return;
-      if (!state.fightStats) state.fightStats = {};
-      Object.assign(state.fightStats, stats);
+    window.BSMMA_ONLINE_APPLY_STATS = function (stats, judgeCards, lastScoredRound) {
+      if (stats && typeof stats === "object") {
+        if (!state.fightStats) state.fightStats = {};
+        Object.assign(state.fightStats, stats);
+      }
+      if (Array.isArray(judgeCards) && judgeCards.length) {
+        state.judgeCards = judgeCards.slice();
+        if (typeof lastScoredRound === "number" && lastScoredRound > 0) {
+          state.lastScoredRound = lastScoredRound;
+        }
+      }
     };
 
     window.BSMMA_ONLINE_APPLY_PHASE = function (type, winner) {
