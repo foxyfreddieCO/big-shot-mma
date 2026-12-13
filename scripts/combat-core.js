@@ -1267,9 +1267,9 @@
     return getHudTextBitmap(BitmapData, key, 0xffffff, 5, 0x000000);
   }
 
-  // Redesigned 16-bit UFC 5 Knockdown Get-Up Capsule Bar (matches Health & Stamina Bars 1:1!)
-  function drawUfcGetUpBar(g, BitmapData, sw, sh, barVal, isP2, isMobile) {
-    var pct = Math.max(0, Math.min(1, Number(barVal || 0) / 200));
+  function drawUfcCapsuleBar(g, BitmapData, sw, sh, pct, isP2, promptStr) {
+    if (!BitmapData) return;
+    pct = Math.max(0, Math.min(1, Number(pct) || 0));
     var w = 248;
     var h = 23;
     var x = Math.round((sw - w) / 2);
@@ -1290,7 +1290,7 @@
     // Corner tape pip (Red for P1, Blue for P2)
     drawPixelPillFill(g, x, y, w, h, 5, pad, x + pad, x + pad + pipW, cornerHi, cornerCol, cornerLo);
 
-    // 2. Dynamic progress fill (Pulsing Crimson -> Amber -> Bright Emerald as you near getting up!)
+    // 2. Dynamic progress fill (Pulsing Crimson -> Amber -> Bright Emerald as you near 100%!)
     var hiCol, midCol, loCol;
     if (pct >= 0.70) {
       hiCol = 0x5eead4; midCol = 0x22c55e; loCol = 0x15803d;
@@ -1308,6 +1308,21 @@
     }
 
     // 3. Crisp 16-bit outlined prompt text INSIDE the capsule bar + live percentage!
+    var txtBmp = getHudTextBitmap(BitmapData, promptStr, 0xffffff, 1, 0x000000);
+    if (txtBmp) {
+      g.alpha = 1;
+      g.drawImage(txtBmp, innerL + 6, Math.round(y + (h - txtBmp.height) / 2), 0);
+    }
+    var pctBmp = getHudTextBitmap(BitmapData, Math.round(pct * 100) + "%", 0xfef08a, 1, 0x000000);
+    if (pctBmp) {
+      g.alpha = 1;
+      g.drawImage(pctBmp, innerR - pctBmp.width - 5, Math.round(y + (h - pctBmp.height) / 2), 0);
+    }
+  }
+
+  // Redesigned 16-bit UFC 5 Knockdown Get-Up Capsule Bar (matches Health & Stamina Bars 1:1!)
+  function drawUfcGetUpBar(g, BitmapData, sw, sh, barVal, isP2, isMobile) {
+    var pct = Math.max(0, Math.min(1, Number(barVal || 0) / 200));
     var promptStr;
     if (window.__ONLINE_FIGHT_ACTIVE__) {
       var isMyFighterDown = (window.__ONLINE_ROLE__ === "host") ? !isP2 : isP2;
@@ -1319,16 +1334,7 @@
         ? "P2 MASH ENTER TO GET UP!"
         : (isMobile ? "TAP SCREEN TO GET UP!" : "MASH SPACE TO GET UP!");
     }
-    var txtBmp = getHudTextBitmap(BitmapData, promptStr, 0xffffff, 1, 0x000000);
-    if (txtBmp) {
-      g.alpha = 1;
-      g.drawImage(txtBmp, innerL + 6, Math.round(y + (h - txtBmp.height) / 2), 0);
-    }
-    var pctBmp = getHudTextBitmap(BitmapData, Math.round(pct * 100) + "%", 0xfef08a, 1, 0x000000);
-    if (pctBmp) {
-      g.alpha = 1;
-      g.drawImage(pctBmp, innerR - pctBmp.width - 5, Math.round(y + (h - pctBmp.height) / 2), 0);
-    }
+    drawUfcCapsuleBar(g, BitmapData, sw, sh, pct, isP2, promptStr);
   }
 
   function drawUfcBroadcastClock(g, BitmapData, sw, roundNum, timerSec, venue, gpHud, extraHud) {
@@ -6181,6 +6187,20 @@
               window.__GRAND_PRIX_FIGHT__,
               window.__EXTRA_MODE_FIGHT__
             );
+            // Grappling Lab: Render Drive / Sprawl / Escape using the EXACT same 16-bit Knockdown Get-Up Bar!
+            if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.getHudBarState === "function") {
+              var grpBar = window.BSMMA_GRAPPLING.getHudBarState();
+              if (grpBar) {
+                drawUfcCapsuleBar(
+                  g, BitmapData,
+                  Script.getScreenWidth() || 600,
+                  Script.getScreenHeight() || 338,
+                  grpBar.pct,
+                  grpBar.isP2,
+                  grpBar.prompt
+                );
+              }
+            }
           }
 
           // 0b. Mode Broadcast Chyron Badge OR Sparring Lab Live Telemetry Bar (anchored bottom-LEFT so Pause button stays 100% clear!)

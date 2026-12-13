@@ -185,6 +185,17 @@
       gState.listenersBound = true;
       window.addEventListener("keydown", onKeyDown, true);
       window.addEventListener("keyup", onKeyUp, true);
+      window.addEventListener("pointerdown", onScreenTap, true);
+    }
+  }
+
+  function onScreenTap(ev) {
+    if (!isGrapplingTestActive()) return;
+    if (gState.phase === "sprawl") {
+      if (gState.attacker === 1) doSprawlDrive();
+      else doSprawlStuff();
+    } else if (gState.phase === "gnp" && gState.attacker !== 1) {
+      doBottomScrambleTap();
     }
   }
 
@@ -512,25 +523,9 @@
     var topIsP1 = (gState.attacker === 1);
 
     if (gState.phase === "sprawl") {
-      // Exact Knockdown Get-Up Style Broadcast Capsule Bar!
-      var bar = document.createElement("div");
-      bar.className = "grp-kd-bar";
-      bar.innerHTML =
-        '<div class="grp-kd-pip ' + (topIsP1 ? "" : "p2") + '"></div>' +
-        '<div class="grp-kd-track">' +
-          '<div id="grp-kd-fill" class="grp-kd-fill" style="width:50%"></div>' +
-          '<span id="grp-kd-label" class="grp-kd-label">' + (topIsP1 ? "MASH [G] TO DRIVE!" : "MASH [SHIFT] TO SPRAWL!") + '</span>' +
-          '<span id="grp-kd-pct" class="grp-kd-pct">50%</span>' +
-        '</div>';
-      bar.addEventListener("pointerdown", function (ev) {
-        ev.preventDefault();
-        if (topIsP1) doSprawlDrive();
-        else doSprawlStuff();
-      });
-      gState.hudEl.appendChild(bar);
-      gState.kdBarEl = bar;
+      // Rendered natively in combat-core.js via drawUfcCapsuleBar (pixel-identical to Knockdown Get-Up Bar!)
     } else if (gState.phase === "gnp") {
-      // Clean top pill (sits well below round clock)
+      // Clean top pill (sits well below round clock); Escape bar is rendered natively via drawUfcCapsuleBar!
       var pill = document.createElement("div");
       pill.className = "grp-top-pill";
       pill.innerHTML =
@@ -540,25 +535,6 @@
         '</div>';
       gState.hudEl.appendChild(pill);
       gState.topPillEl = pill;
-
-      // Knockdown-style Escape Capsule Bar
-      var escBar = document.createElement("div");
-      escBar.className = "grp-kd-bar";
-      escBar.innerHTML =
-        '<div class="grp-kd-pip ' + (topIsP1 ? "p2" : "") + '"></div>' +
-        '<div class="grp-kd-track">' +
-          '<div id="grp-kd-fill" class="grp-kd-fill cyan" style="width:10%"></div>' +
-          '<span id="grp-kd-label" class="grp-kd-label">' + (topIsP1 ? "OPPONENT ESCAPING..." : "MASH [SPACE] TO ESCAPE!") + '</span>' +
-          '<span id="grp-kd-pct" class="grp-kd-pct">10%</span>' +
-        '</div>';
-      if (!topIsP1) {
-        escBar.addEventListener("pointerdown", function (ev) {
-          ev.preventDefault();
-          doBottomScrambleTap();
-        });
-      }
-      gState.hudEl.appendChild(escBar);
-      gState.kdBarEl = escBar;
     } else if (gState.phase === "sub") {
       var sPill = document.createElement("div");
       sPill.className = "grp-top-pill";
@@ -679,7 +655,11 @@
     var ty = -th * 0.78;
 
     function drawLimb(img, px, py, ax, ay, deg) {
-      if (!img || !img.complete || !(img.naturalWidth > 0)) return;
+      if (!img) return;
+      var lw = img.naturalWidth || img.width || 0;
+      var lh = img.naturalHeight || img.height || 0;
+      if (!lw || !lh) return;
+      if (img.tagName === "IMG" && !img.complete) return;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(deg * Math.PI / 180);
@@ -767,7 +747,7 @@
 
     // 1:1 standing scale matched to the real Stencyl Octagon fighters!
     var scale = (vh / 360) * 1.06;
-    var matY = vh * 0.72;
+    var matY = vh * 0.67;
     var baseX = vw * gState.midPct;
 
     // Subtle canvas mat shadow under both fighters
@@ -1158,9 +1138,35 @@
     gState.hudEl = null;
   }
 
+  function getHudBarState() {
+    if (!isGrapplingTestActive()) return null;
+    var topIsP1 = (gState.attacker === 1);
+    var isMob = !!(navigator.maxTouchPoints > 0 && window.innerWidth <= 960);
+    if (gState.phase === "sprawl") {
+      return {
+        pct: (topIsP1 ? gState.sprawlMeter : (100 - gState.sprawlMeter)) / 100,
+        isP2: !topIsP1,
+        prompt: topIsP1
+          ? (isMob ? "TAP TO DRIVE TAKEDOWN!" : "MASH G TO DRIVE!")
+          : (isMob ? "TAP TO SPRAWL!" : "MASH SHIFT TO SPRAWL!")
+      };
+    }
+    if (gState.phase === "gnp") {
+      return {
+        pct: gState.escapeMeter / 100,
+        isP2: topIsP1,
+        prompt: topIsP1
+          ? "OPPONENT ESCAPING..."
+          : (isMob ? "TAP TO ESCAPE!" : "MASH SPACE TO ESCAPE!")
+      };
+    }
+    return null;
+  }
+
   window.BSMMA_GRAPPLING = {
     tick: tick,
     isGrapplingActive: isGrapplingActive,
+    getHudBarState: getHudBarState,
     attemptTakedown: attemptTakedown,
     cleanup: cleanup
   };
