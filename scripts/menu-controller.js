@@ -469,23 +469,47 @@
     starsEl.title = stars.toFixed(1) + " / 5.0 Stars";
 
     var faceImg = el(side + "-faceoff-img");
+    var swapCls = isP1 ? "fn-anim-swap-p1" : "fn-anim-swap-p2";
+    var triggerFaceSwap = function () {
+      if (!faceImg) return;
+      faceImg.style.visibility = "";
+      if (changed) {
+        faceImg.classList.remove("fn-anim-lock");
+        retriggerAnim(faceImg, swapCls);
+      }
+    };
+
     if (faceImg) {
       if (f.isCAF && (isP1 ? f.faceOffP1 : f.faceOffP2)) {
+        faceImg.__bsmmaRenderReq = (faceImg.__bsmmaRenderReq || 0) + 1;
         faceImg.src = isP1 ? f.faceOffP1 : f.faceOffP2;
+        triggerFaceSwap();
       } else if (window.BSMMA_RENDERER && typeof window.BSMMA_RENDERER.renderFighterFaceOff === "function") {
-        window.BSMMA_RENDERER.renderFighterFaceOff(faceImg, f, isP1);
+        var syncDone = false;
+        window.BSMMA_RENDERER.renderFighterFaceOff(faceImg, f, isP1, function () {
+          syncDone = true;
+          triggerFaceSwap();
+        });
+        // If loading asynchronously (first time picking this fighter), hide the old sprite
+        // so it NEVER slides in before the new fighter sprite is ready!
+        if (!syncDone && changed) {
+          faceImg.classList.remove("fn-anim-lock");
+          faceImg.classList.remove(swapCls);
+          faceImg.style.visibility = "hidden";
+        }
+      } else {
+        triggerFaceSwap();
       }
     }
 
     if (changed) {
-      var swapCls = isP1 ? "fn-anim-swap-p1" : "fn-anim-swap-p2";
-      if (faceImg) {
-        faceImg.classList.remove("fn-anim-lock");
-        retriggerAnim(faceImg, swapCls);
-      }
       var nameplate = el(side + "-first-name") && el(side + "-first-name").closest(".fn-nameplate");
       if (nameplate) retriggerAnim(nameplate, "fn-anim-name");
       if (starsEl) retriggerAnim(starsEl, "fn-anim-stars");
+    }
+
+    if (window.BSMMA_RENDERER && typeof window.BSMMA_RENDERER.prewarmFighters === "function") {
+      window.BSMMA_RENDERER.prewarmFighters(fighters);
     }
 
     var listEl = el(side + "-list");

@@ -51,8 +51,20 @@
     return null;
   }
 
-  function renderFighterFaceOff(imgEl, fighter, isP1) {
-    if (!imgEl || !fighter) return;
+  function renderFighterFaceOff(imgEl, fighter, isP1, onReady) {
+    if (!fighter) return;
+    var reqId = 0;
+    if (imgEl) {
+      reqId = (imgEl.__bsmmaRenderReq = (imgEl.__bsmmaRenderReq || 0) + 1);
+    }
+    function finishWithSrc(url) {
+      if (imgEl) {
+        if (imgEl.__bsmmaRenderReq !== reqId) return;
+        imgEl.style.imageRendering = "pixelated";
+        imgEl.src = url;
+      }
+      if (typeof onReady === "function") onReady(url);
+    }
     // Direct support for CAF custom fighters (compiled faceOffP1 / faceOffP2 sprites!)
     var cafFace = isP1
       ? (fighter.faceOffP1 || (fighter.assets && fighter.assets.faceOffP1))
@@ -66,11 +78,13 @@
       }
     }
     if (cafFace) {
-      imgEl.style.imageRendering = "pixelated";
-      imgEl.src = cafFace;
+      finishWithSrc(cafFace);
       return;
     }
-    if (!fighter.sprites) return;
+    if (!fighter.sprites) {
+      if (typeof onReady === "function") onReady(null);
+      return;
+    }
     var sideKey = isP1 ? "player1" : "player2";
     var offs = fighter.limbOffsets || {};
     var bScale = fighter.bodyScale || { x: 1, y: 1 };
@@ -80,7 +94,7 @@
     var gStyle = gear ? Number(gear.glovesStyle || 0) : 0;
     var cacheKey = "v8:" + fighter.id + ":" + sideKey + ":" + JSON.stringify(offs) + ":" + JSON.stringify(bScale) + ":s" + sStyle + ":g" + gStyle;
     if (compositeCache[cacheKey]) {
-      imgEl.src = compositeCache[cacheKey];
+      finishWithSrc(compositeCache[cacheKey]);
       return;
     }
 
@@ -104,8 +118,10 @@
     });
 
     function assemble() {
+      if (imgEl && imgEl.__bsmmaRenderReq !== reqId) return;
       if (!loaded.torso || !loaded.head) {
-        if (fighter.portrait) imgEl.src = "./" + fighter.portrait;
+        if (fighter.portrait) finishWithSrc("./" + fighter.portrait);
+        else if (typeof onReady === "function") onReady(null);
         return;
       }
 
@@ -218,18 +234,39 @@
           octx.drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch);
           var url = out.toDataURL("image/png");
           compositeCache[cacheKey] = url;
-          imgEl.src = url;
+          finishWithSrc(url);
           return;
         }
       } catch (e) {}
 
       var fallbackUrl = c.toDataURL("image/png");
       compositeCache[cacheKey] = fallbackUrl;
-      imgEl.src = fallbackUrl;
+      finishWithSrc(fallbackUrl);
     }
   }
 
+  var prewarmRunning = false;
+  function prewarmFighters(list) {
+    if (prewarmRunning || !Array.isArray(list) || !list.length) return;
+    prewarmRunning = true;
+    var idx = 0;
+    function step() {
+      if (idx >= list.length) {
+        prewarmRunning = false;
+        return;
+      }
+      var f = list[idx++];
+      if (f && f.sprites) {
+        renderFighterFaceOff(null, f, true);
+        renderFighterFaceOff(null, f, false);
+      }
+      setTimeout(step, 55);
+    }
+    setTimeout(step, 120);
+  }
+
   window.BSMMA_RENDERER = {
-    renderFighterFaceOff: renderFighterFaceOff
+    renderFighterFaceOff: renderFighterFaceOff,
+    prewarmFighters: prewarmFighters
   };
 })();
