@@ -80,6 +80,10 @@
   transition: transform 2.1s linear;
   transform: scale(1.045);
 }
+.ep-poster-card.breathing-long {
+  transition: transform 7.4s linear;
+  transform: scale(1.1);
+}
 .ep-poster-card.zooming {
   transition: transform 0.68s cubic-bezier(0.55, 0.02, 0.88, 0.42), filter 0.62s ease-in;
   transform: scale(2.95);

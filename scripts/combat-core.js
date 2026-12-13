@@ -7140,6 +7140,9 @@
           if (window.BSMMA_MENU && typeof window.BSMMA_MENU.hideAllMenusForFight === "function") {
             window.BSMMA_MENU.hideAllMenusForFight();
           }
+          var extraBoutTitle = null;
+          if (opts.extraMode && opts.extraMode.boxingMode) extraBoutTitle = "CLASSIC BOXING MAIN EVENT";
+          else if (opts.extraMode && opts.extraMode.sparring) extraBoutTitle = "SPARRING SESSION";
           window.showFightEventPoster({
             p1Char: p1Char,
             p2Char: p2Char,
@@ -7147,10 +7150,11 @@
             p2Name: opts.p2NameOverride || sb.oppName || null,
             venue: venue,
             actName: sb.actName || null,
-            boutTitle: sb.title || null,
+            boutTitle: sb.title || extraBoutTitle || null,
             isTitle: !!sb.isTitle,
             isGoat: !!sb.isGoat,
-            isRival: !!sb.isRival
+            isRival: !!sb.isRival,
+            itsTimeAudio: opts.itsTimeAudio || null
           }, function () {
             // Mounted right behind solid full-screen white -> white fades away smoothly to reveal Tale of the Tape!
             runTape();

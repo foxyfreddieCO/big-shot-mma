@@ -170,17 +170,32 @@
     }
 
     // Reset white flash & show poster overlay
+    var itsTimeAudio = cfg.itsTimeAudio || null;
     whiteFlash.style.transition = "none";
     whiteFlash.style.opacity = "0";
     overlay.style.display = "flex";
     void overlay.offsetWidth;
     overlay.classList.add("visible");
-    if (window.BSMMA_SFX && typeof window.BSMMA_SFX.playPosterReveal === "function") {
+    if (!itsTimeAudio && window.BSMMA_SFX && typeof window.BSMMA_SFX.playPosterReveal === "function") {
       window.BSMMA_SFX.playPosterReveal();
     }
 
     var zoomStarted = false;
     var autoTimer = null;
+
+    function stopIntroAudio() {
+      if (itsTimeAudio) {
+        try {
+          itsTimeAudio.onended = null;
+          itsTimeAudio.onerror = null;
+          if (!itsTimeAudio.ended) {
+            itsTimeAudio.pause();
+            itsTimeAudio.currentTime = 0;
+          }
+        } catch (e) {}
+        itsTimeAudio = null;
+      }
+    }
 
     function cleanupListeners() {
       window.removeEventListener("resize", resizeHandler);
@@ -193,6 +208,7 @@
       if (zoomStarted) return;
       zoomStarted = true;
       cleanupListeners();
+      stopIntroAudio();
 
       // Step 1: Dramatic zoom-in on the poster + simultaneous fade to 100% solid white + rising zoom SFX!
       if (window.BSMMA_SFX && typeof window.BSMMA_SFX.playPosterZoom === "function") {
@@ -200,6 +216,7 @@
       }
       if (cardEl) {
         cardEl.classList.remove("breathing");
+        cardEl.classList.remove("breathing-long");
         cardEl.classList.add("zooming");
       }
       whiteFlash.style.transition = "opacity 0.62s cubic-bezier(0.55, 0, 0.9, 0.45)";
@@ -237,12 +254,24 @@
       if (cardEl) cardEl.classList.add("entered");
     });
     setTimeout(function () {
-      if (cardEl && !zoomStarted) cardEl.classList.add("breathing");
+      if (cardEl && !zoomStarted) {
+        cardEl.classList.add(itsTimeAudio ? "breathing-long" : "breathing");
+      }
       window.addEventListener("keydown", onKey);
       overlay.onclick = startZoomToWhite;
     }, 420);
 
-    autoTimer = setTimeout(startZoomToWhite, 2450);
+    if (itsTimeAudio) {
+      if (itsTimeAudio.ended) {
+        autoTimer = setTimeout(startZoomToWhite, 900);
+      } else {
+        itsTimeAudio.onended = startZoomToWhite;
+        itsTimeAudio.onerror = startZoomToWhite;
+        autoTimer = setTimeout(startZoomToWhite, 7900);
+      }
+    } else {
+      autoTimer = setTimeout(startZoomToWhite, 2450);
+    }
   }
 
   window.showFightEventPoster = showFightEventPoster;
