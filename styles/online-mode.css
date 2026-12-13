@@ -457,3 +457,83 @@
   font-weight: 900;
   cursor: pointer;
 }
+
+/* ==================== SURPRISE POLISH: RANK BADGE, SERIES SCOREBOARD & 3-2-1 COUNTDOWN ==================== */
+.ol-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  background: rgba(8, 10, 18, 0.9);
+  border: 2px solid rgba(255, 238, 0, 0.45);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  text-transform: uppercase;
+}
+.ol-rank-tier {
+  color: #ffee00;
+}
+.ol-rank-streak {
+  color: #ff4d6d;
+}
+
+.ol-series-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  background: rgba(8, 10, 18, 0.92);
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  color: #ffffff;
+  text-transform: uppercase;
+}
+.ol-series-pill[hidden] { display: none !important; }
+.ol-series-pill .s-p1 { color: #ff4d6d; }
+.ol-series-pill .s-p2 { color: #60a5fa; }
+
+.ol-mini-rank {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 2px 5px;
+  background: rgba(255, 238, 0, 0.16);
+  border: 1px solid rgba(255, 238, 0, 0.48);
+  color: #ffee00;
+}
+
+#ol-countdown-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  background: radial-gradient(circle at center, rgba(225, 14, 45, 0.28) 0%, rgba(0, 0, 0, 0.72) 72%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
+}
+#ol-countdown-overlay[hidden] { display: none !important; }
+
+.ol-cd-sub {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: #ffee00;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+  text-transform: uppercase;
+}
+.ol-cd-num {
+  transform: scale(1);
+  animation: olCdPop 0.42s cubic-bezier(0.2, 0.9, 0.2, 1.15);
+}
+@keyframes olCdPop {
+  0%   { transform: scale(1.85); opacity: 0; }
+  45%  { transform: scale(0.96); opacity: 1; }
+  100% { transform: scale(1.0);  opacity: 1; }
+}

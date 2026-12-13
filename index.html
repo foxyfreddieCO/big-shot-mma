@@ -16,8 +16,8 @@
 	<link rel="stylesheet" href="./styles/event-poster.css">
 	<link rel="stylesheet" href="./styles/soundtrack-player.css">
 	<link rel="stylesheet" href="./styles/mobile-touch.css">
-	<link rel="stylesheet" href="./styles/menu-polish.css?v=18">
-	<link rel="stylesheet" href="./styles/online-mode.css?v=18">
+	<link rel="stylesheet" href="./styles/menu-polish.css?v=25">
+	<link rel="stylesheet" href="./styles/online-mode.css?v=25">
 
 	<!-- Preserve WebGL drawing buffer for clean frame capture -->
 	<script>
@@ -49,7 +49,7 @@
 	<script src="./scripts/BoxingPoki_customPreloader.js"></script>
 	<script src="./scripts/pixel-font.js"></script>
 	<script src="./scripts/fighter-renderer.js"></script>
-	<script src="./scripts/combat-core.js?v=21"></script>
+	<script src="./scripts/combat-core.js?v=26"></script>
 	<script src="./scripts/sound-fx.js"></script>
 	<script src="./config/soundtrack.js"></script>
 	<script src="./scripts/soundtrack-player.js"></script>
@@ -59,8 +59,8 @@
 	<script src="./assets/caf_base_bundle.js"></script>
 	<script src="./scripts/caf-engine.js"></script>
 	<script src="./scripts/story-mode.js"></script>
-	<script src="./scripts/online-net.js?v=24"></script>
-	<script src="./scripts/online-ui.js?v=24"></script>
+	<script src="./scripts/online-net.js?v=25"></script>
+	<script src="./scripts/online-ui.js?v=25"></script>
 	<script src="./scripts/menu-controller.js"></script>
 
 	<style>
@@ -2151,6 +2151,11 @@
 				</div>
 				<div class="ol-topbar-right">
 					<span id="ol-server-dot" class="ol-status-dot">CONNECTING...</span>
+					<div id="ol-hub-rank-pill" class="ol-rank-pill">
+						<span id="ol-hub-rank-tier" class="ol-rank-tier">ROOKIE</span>
+						<span id="ol-hub-rank-rec">0-0</span>
+						<span id="ol-hub-rank-streak" class="ol-rank-streak"></span>
+					</div>
 					<div class="ol-tag-pill">
 						<span class="ol-tag-lbl">TAG</span>
 						<span id="ol-player-tag" class="ol-tag-display">IRON VIPER</span>
@@ -2305,6 +2310,7 @@
 				<div class="fn-top-left" style="gap:10px;">
 					<button id="ol-room-code-chip" class="ol-code-chip" type="button">CODE: -----</button>
 					<span id="ol-room-ping" class="ol-status-dot offline">WAITING P2P</span>
+					<span id="ol-series-pill" class="ol-series-pill" hidden>SERIES <span id="ol-series-p1" class="s-p1">0</span> - <span id="ol-series-p2" class="s-p2">0</span></span>
 				</div>
 				<div class="fn-top-right">
 					<button id="btn-ol-room-leave" class="fn-pill-btn fn-back-btn" type="button" aria-label="LEAVE">
@@ -2399,6 +2405,12 @@
 				<div id="ol-ready-wrap" class="fn-fight-wrap">
 					<button id="btn-ol-ready" class="fn-fight-btn" type="button" aria-label="READY" disabled></button>
 				</div>
+			</div>
+
+			<!-- Synced 3-2-1 Arcade Fight Launch Countdown -->
+			<div id="ol-countdown-overlay" hidden>
+				<div class="ol-cd-sub">MATCHUP LOCKED — HANDS ON CONTROLS!</div>
+				<div id="ol-cd-num" class="ol-cd-num"></div>
 			</div>
 		</div>
 	</section>

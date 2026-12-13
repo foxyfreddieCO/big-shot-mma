@@ -12,11 +12,62 @@
 
   var NAME_KEY = "bsmma_online_player_name_v1";
   var SERVER_URL_KEY = "bsmma_online_server_url_v1";
+  var RECORD_KEY = "bsmma_online_record_v1";
+  var FORCE_CLOUD = (typeof window !== "undefined" && window.location && String(window.location.search || "").indexOf("onlineMode=cloud") >= 0);
   var ICE_SERVERS = [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
     { urls: "stun:stun2.l.google.com:19302" }
   ];
+
+  function computeOnlineRank(wins) {
+    var w = Number(wins || 0);
+    if (w >= 20) return "CHAMPION";
+    if (w >= 10) return "ELITE";
+    if (w >= 5) return "PRO";
+    if (w >= 2) return "CONTENDER";
+    return "ROOKIE";
+  }
+
+  function getOnlineRecord() {
+    var def = { wins: 0, losses: 0, streak: 0, bestStreak: 0 };
+    try {
+      var raw = localStorage.getItem(RECORD_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          def.wins = Math.max(0, Number(parsed.wins || 0));
+          def.losses = Math.max(0, Number(parsed.losses || 0));
+          def.streak = Math.max(0, Number(parsed.streak || 0));
+          def.bestStreak = Math.max(0, Number(parsed.bestStreak || 0));
+        }
+      }
+    } catch (e) {}
+    def.rank = computeOnlineRank(def.wins);
+    def.text = def.wins + "-" + def.losses;
+    return def;
+  }
+
+  function recordOnlineResult(won) {
+    var rec = getOnlineRecord();
+    if (won) {
+      rec.wins += 1;
+      rec.streak += 1;
+      if (rec.streak > rec.bestStreak) rec.bestStreak = rec.streak;
+    } else {
+      rec.losses += 1;
+      rec.streak = 0;
+    }
+    rec.rank = computeOnlineRank(rec.wins);
+    rec.text = rec.wins + "-" + rec.losses;
+    try {
+      localStorage.setItem(RECORD_KEY, JSON.stringify({
+        wins: rec.wins, losses: rec.losses, streak: rec.streak, bestStreak: rec.bestStreak
+      }));
+    } catch (e) {}
+    emit("record_update", rec);
+    return rec;
+  }
 
   // Unique per browser tab so two tabs on the same PC can play against each other!
   var playerId = "";
@@ -184,10 +235,13 @@
   async function createRoom(opts) {
     cleanupPeer();
     stopPolling();
+    var rec = getOnlineRecord();
     var res = await apiCall({
       action: "create_room",
       hostId: state.playerId,
       hostName: state.playerName,
+      hostRank: rec.rank,
+      hostRecord: rec.text,
       roomName: opts && opts.roomName ? opts.roomName : "",
       isPrivate: !!(opts && opts.isPrivate),
       password: opts && opts.password ? opts.password : "",
@@ -207,11 +261,14 @@
   async function joinRoom(opts) {
     cleanupPeer();
     stopPolling();
+    var rec = getOnlineRecord();
     var res = await apiCall({
       action: "join_room",
       roomId: opts && opts.roomId ? opts.roomId : "",
       guestId: state.playerId,
       guestName: state.playerName,
+      guestRank: rec.rank,
+      guestRecord: rec.text,
       password: opts && opts.password ? opts.password : ""
     });
     if (res && res.ok && res.room) {
@@ -227,10 +284,13 @@
   async function quickMatch() {
     cleanupPeer();
     stopPolling();
+    var rec = getOnlineRecord();
     var res = await apiCall({
       action: "quick_match",
       playerId: state.playerId,
-      playerName: state.playerName
+      playerName: state.playerName,
+      playerRank: rec.rank,
+      playerRecord: rec.text
     });
     if (res && res.ok && res.room) {
       state.room = res.room;
@@ -364,7 +424,7 @@
     }
     if ((msg.t === "round_over" || msg.t === "fight_over") && state.role === "guest") {
       if (typeof window.BSMMA_ONLINE_APPLY_PHASE === "function") {
-        window.BSMMA_ONLINE_APPLY_PHASE(msg.t);
+        window.BSMMA_ONLINE_APPLY_PHASE(msg.t, msg.winner);
       }
       return;
     }
@@ -422,12 +482,13 @@
     try { bcChannel.postMessage({ fromId: state.playerId, t: "bc_ping" }); } catch (e) {}
   }
 
+  var cloudFlushScheduled = null;
+
   function startCloudRelay() {
     if (state.transport === "CLOUD") return;
     state.transport = "CLOUD";
     state.dcReady = true;
     cloudOutQueue = [];
-    lastCloudRelayId = 0;
     if (state.pc) {
       try {
         state.pc.onconnectionstatechange = null;
@@ -438,16 +499,21 @@
     }
     emit("rtc_state", { connected: true, pingMs: state.pingMs || 45, phase: "connected", mode: "CLOUD" });
     if (cloudRelayTimer) clearInterval(cloudRelayTimer);
-    cloudRelayTimer = setInterval(flushCloudRelay, 150);
+    cloudRelayTimer = setInterval(function () {
+      if (state.inOnlineFight || cloudOutQueue.length > 0) {
+        flushCloudRelay();
+      } else if ((Date.now() % 450) < 130) {
+        flushCloudRelay();
+      }
+    }, 115);
     flushCloudRelay();
   }
 
   async function flushCloudRelay() {
-    if (state.transport !== "CLOUD" || !state.room || !getPeerId() || cloudRelayBusy) return;
-    // In lobby with nothing to send, throttle to every ~450ms; during fights flush every 150ms!
-    if (!state.inOnlineFight && !cloudOutQueue.length && (Date.now() % 450) > 170) return;
+    if (state.transport !== "CLOUD" || !state.room || !getPeerId()) return;
+    if (cloudRelayBusy) return;
     cloudRelayBusy = true;
-    var batch = cloudOutQueue.splice(0, 20);
+    var batch = cloudOutQueue.splice(0, 32);
     var t0 = Date.now();
     try {
       var res = await apiCall({
@@ -455,20 +521,22 @@
         roomId: state.room.id,
         fromId: state.playerId,
         toId: getPeerId(),
-        sinceRelayId: lastCloudRelayId,
         msgs: batch
       });
       if (res && res.ok) {
-        state.pingMs = Math.max(10, Math.round((Date.now() - t0) / 2));
+        state.pingMs = Math.max(8, Math.round((Date.now() - t0) / 2));
         var incoming = Array.isArray(res.msgs) ? res.msgs : [];
         for (var i = 0; i < incoming.length; i++) {
-          if (incoming[i].id > lastCloudRelayId) lastCloudRelayId = incoming[i].id;
-          handleIncomingDataObj(incoming[i].data);
+          if (incoming[i] && incoming[i].data) handleIncomingDataObj(incoming[i].data);
         }
       }
     } catch (e) {
     } finally {
       cloudRelayBusy = false;
+      // If more urgent messages queued while this request was in flight, flush immediately!
+      if (cloudOutQueue.length > 0 && state.transport === "CLOUD") {
+        setTimeout(flushCloudRelay, 15);
+      }
     }
   }
 
@@ -586,6 +654,10 @@
   }
 
   function ensurePeerConnection() {
+    if (FORCE_CLOUD) {
+      startCloudRelay();
+      return null;
+    }
     if (state.pc) return state.pc;
     if (typeof RTCPeerConnection === "undefined") return null;
 
@@ -701,13 +773,14 @@
   function startHostSyncLoop() {
     if (state.role !== "host") return false;
     stopHostSyncLoop();
+    var intervalMs = (state.transport === "CLOUD") ? 200 : 65;
     relayFrameTimer = setInterval(function () {
       if (!state.inOnlineFight || state.role !== "host") return;
       if (typeof window.BSMMA_ONLINE_GET_SNAPSHOT === "function") {
         var snap = window.BSMMA_ONLINE_GET_SNAPSHOT();
         if (snap) sendData({ t: "snap", s: snap });
       }
-    }, 65);
+    }, intervalMs);
     return true;
   }
 
@@ -731,10 +804,15 @@
     }
     if (state.transport === "CLOUD") {
       cloudOutQueue.push(obj);
-      if (cloudOutQueue.length > 30) cloudOutQueue.shift();
-      // Flush critical combat/start events immediately!
-      if (obj && (obj.t === "in" || obj.t === "drop" || obj.t === "fight_start" || obj.t === "return_lobby")) {
-        flushCloudRelay();
+      if (cloudOutQueue.length > 48) cloudOutQueue.shift();
+      // Micro-batch critical combat/start events and flush within 18ms!
+      if (obj && obj.t !== "snap") {
+        if (!cloudFlushScheduled) {
+          cloudFlushScheduled = setTimeout(function () {
+            cloudFlushScheduled = null;
+            flushCloudRelay();
+          }, 18);
+        }
       }
       return true;
     }
@@ -756,8 +834,12 @@
   function startPolling() {
     stopPolling();
     pollInFlight = false;
+    var lastFightPollMs = 0;
     async function tick() {
       if (!state.room || pollInFlight) return;
+      // During an active fight, slow room-meta polling to every 3.5s (inputs & sync fly over DataChannel / Cloud Relay)
+      if (state.inOnlineFight && (Date.now() - lastFightPollMs) < 3500) return;
+      lastFightPollMs = Date.now();
       pollInFlight = true;
       try {
         var res = await apiCall({
@@ -847,6 +929,8 @@
     getPlayerName: function () { return state.playerName; },
     setPlayerName: setPlayerName,
     rerollPlayerName: rerollPlayerName,
+    getOnlineRecord: getOnlineRecord,
+    recordOnlineResult: recordOnlineResult,
     getServerUrl: function () { return state.serverUrl; },
     setServerUrl: setServerUrl,
     getApiEndpoint: getApiEndpoint,

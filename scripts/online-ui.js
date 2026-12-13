@@ -229,6 +229,54 @@
     });
   }
 
+  function renderHubRankBadge() {
+    var OL = window.BSMMA_ONLINE;
+    if (!OL || typeof OL.getOnlineRecord !== "function") return;
+    var rec = OL.getOnlineRecord();
+    if (el("ol-hub-rank-tier")) el("ol-hub-rank-tier").textContent = rec.rank;
+    if (el("ol-hub-rank-rec")) el("ol-hub-rank-rec").textContent = rec.text;
+    if (el("ol-hub-rank-streak")) {
+      el("ol-hub-rank-streak").textContent = rec.streak >= 2 ? ("• " + rec.streak + " STREAK") : "";
+    }
+  }
+
+  function runMatchCountdown(onDone) {
+    var ov = el("ol-countdown-overlay");
+    var num = el("ol-cd-num");
+    if (!ov || !num) {
+      if (typeof onDone === "function") onDone();
+      return;
+    }
+    ov.hidden = false;
+    var steps = [
+      { label: "3", color: "#ffffff", scale: 4.0 },
+      { label: "2", color: "#ffee00", scale: 4.0 },
+      { label: "1", color: "#ff4d6d", scale: 4.0 },
+      { label: "FIGHT!", color: "#22c55e", scale: 3.1 }
+    ];
+    var idx = 0;
+    function showStep() {
+      if (idx >= steps.length) {
+        ov.hidden = true;
+        if (typeof onDone === "function") onDone();
+        return;
+      }
+      var stp = steps[idx++];
+      num.classList.remove("ol-cd-num");
+      void num.offsetWidth;
+      num.classList.add("ol-cd-num");
+      if (window.BSMMA_FONT && typeof window.BSMMA_FONT.render === "function") {
+        window.BSMMA_FONT.render(num, stp.label, { color: stp.color, scale: stp.scale, outline: false, shadow: true, letterSpacing: 2 });
+      } else {
+        num.textContent = stp.label;
+      }
+      if (idx < steps.length) sfxNav();
+      else if (window.BSMMA_SFX && typeof window.BSMMA_SFX.playFightStart === "function") window.BSMMA_SFX.playFightStart();
+      setTimeout(showStep, idx === steps.length ? 360 : 420);
+    }
+    showStep();
+  }
+
   function openOnlineHub() {
     var OL = window.BSMMA_ONLINE;
     if (!OL) return;
@@ -241,6 +289,7 @@
 
     var tagEl = el("ol-player-tag");
     if (tagEl) tagEl.textContent = OL.getPlayerName();
+    renderHubRankBadge();
 
     var srvWrap = el("ol-file-server-wrap");
     if (srvWrap) {
@@ -345,7 +394,7 @@
     var p2f = fighters[room.p2Index] || fighters[1] || fighters[0];
 
     var p1Head = el("ol-p1-player");
-    if (p1Head) p1Head.textContent = room.hostName + (isHost ? " (YOU)" : "");
+    if (p1Head) p1Head.innerHTML = escapeHtml(room.hostName + (isHost ? " (YOU)" : "")) + ' <span class="ol-mini-rank">' + escapeHtml(room.hostRank || "ROOKIE") + '</span>';
     var p1Badge = el("ol-p1-ready-badge");
     if (p1Badge) {
       p1Badge.className = "ol-badge " + (room.hostReady ? "open" : "full");
@@ -360,6 +409,14 @@
     }
 
     var hasGuest = !!room.guestId;
+    var seriesEl = el("ol-series-pill");
+    if (seriesEl) {
+      var totalS = (room.hostWins || 0) + (room.guestWins || 0);
+      seriesEl.hidden = (!hasGuest || totalS <= 0);
+      if (el("ol-series-p1")) el("ol-series-p1").textContent = String(room.hostWins || 0);
+      if (el("ol-series-p2")) el("ol-series-p2").textContent = String(room.guestWins || 0);
+    }
+
     var waitEl = el("ol-p2-waiting");
     var p2Face = el("ol-p2-face");
     if (waitEl) {
@@ -372,7 +429,11 @@
     }
 
     var p2Head = el("ol-p2-player");
-    if (p2Head) p2Head.textContent = hasGuest ? (room.guestName + (!isHost ? " (YOU)" : "")) : "OPEN SLOT";
+    if (p2Head) {
+      p2Head.innerHTML = hasGuest
+        ? ('<span class="ol-mini-rank">' + escapeHtml(room.guestRank || "ROOKIE") + '</span> ' + escapeHtml(room.guestName + (!isHost ? " (YOU)" : "")))
+        : "OPEN SLOT";
+    }
     var p2Badge = el("ol-p2-ready-badge");
     if (p2Badge) {
       p2Badge.className = "ol-badge " + (room.guestReady ? "open" : (hasGuest ? "priv" : "full"));
@@ -468,6 +529,8 @@
     }
   }
 
+  var matchResultRecordedForSeq = -1;
+
   function launchHostOnlineFight(room) {
     var OL = window.BSMMA_ONLINE;
     var st = OL.getState();
@@ -497,22 +560,24 @@
       guestName: room.guestName
     });
 
-    var roomSc = el("screen-online-room");
-    if (roomSc) roomSc.hidden = true;
-    window.__ONLINE_HUB_OPEN__ = false;
+    runMatchCountdown(function () {
+      var roomSc = el("screen-online-room");
+      if (roomSc) roomSc.hidden = true;
+      window.__ONLINE_HUB_OPEN__ = false;
 
-    var pill = el("online-fight-pill");
-    if (pill) pill.hidden = false;
+      var pill = el("online-fight-pill");
+      if (pill) pill.hidden = false;
+      var fpill = el("ol-fight-ping-txt");
+      if (fpill) fpill.textContent = (room.hostName || "P1") + " VS " + (room.guestName || "P2");
 
-    setTimeout(function () {
       OL.setRngSeed(matchSeed);
       if (window.BSMMA_MENU && typeof window.BSMMA_MENU.startOnlineHostFight === "function") {
         window.BSMMA_MENU.startOnlineHostFight({ f1: f1, f2: f2, venue: v });
       }
       setTimeout(function () {
         OL.startHostSyncLoop();
-      }, 350);
-    }, 100);
+      }, 300);
+    });
   }
 
   function enterGuestFightView(msg) {
@@ -526,11 +591,6 @@
     st.inOnlineFight = true;
     window.__ONLINE_FIGHT_ACTIVE__ = true;
     window.__ONLINE_ROLE__ = "guest";
-    window.__ONLINE_HUB_OPEN__ = false;
-
-    if (msg && typeof msg.seed === "number") {
-      OL.setRngSeed(msg.seed);
-    }
 
     var fighters = getFighters();
     var venues = getVenues();
@@ -541,18 +601,43 @@
     var f2 = fighters[p2Idx] || fighters[1] || fighters[0];
     var v  = venues[vIdx] || venues[0];
 
-    var roomSc = el("screen-online-room");
-    if (roomSc) roomSc.hidden = true;
-    var gStage = el("online-guest-stage");
-    if (gStage) gStage.hidden = true;
-    var pill = el("online-fight-pill");
-    if (pill) pill.hidden = false;
+    runMatchCountdown(function () {
+      window.__ONLINE_HUB_OPEN__ = false;
+      if (msg && typeof msg.seed === "number") OL.setRngSeed(msg.seed);
 
-    // Render the REAL native 60fps fight on Guest's screen (crisp pixels + native audio, zero stream lag!)
-    if (window.BSMMA_MENU && typeof window.BSMMA_MENU.startOnlineHostFight === "function") {
-      window.BSMMA_MENU.startOnlineHostFight({ f1: f1, f2: f2, venue: v });
-    }
+      var roomSc = el("screen-online-room");
+      if (roomSc) roomSc.hidden = true;
+      var gStage = el("online-guest-stage");
+      if (gStage) gStage.hidden = true;
+      var pill = el("online-fight-pill");
+      if (pill) pill.hidden = false;
+      var fpill = el("ol-fight-ping-txt");
+      if (fpill && st.room) fpill.textContent = (st.room.hostName || "P1") + " VS " + (st.room.guestName || "P2");
+
+      // Render the REAL native 60fps fight on Guest's screen (crisp pixels + native audio!)
+      if (window.BSMMA_MENU && typeof window.BSMMA_MENU.startOnlineHostFight === "function") {
+        window.BSMMA_MENU.startOnlineHostFight({ f1: f1, f2: f2, venue: v });
+      }
+    });
   }
+
+  // Record Online Win/Loss + Win Streak + Room Series Scoreboard on Match End!
+  window.BSMMA_ONLINE_ON_MATCH_END = function (winnerRole) {
+    var OL = window.BSMMA_ONLINE;
+    if (!OL || !winnerRole) return;
+    var st = OL.getState();
+    if (matchResultRecordedForSeq === lastStartedMatchSeq) return;
+    matchResultRecordedForSeq = lastStartedMatchSeq;
+
+    var iWon = (st.role === winnerRole);
+    var rec = OL.recordOnlineResult(iWon);
+    renderHubRankBadge();
+    if (st.role === "host" && st.room) {
+      OL.updateRoom({ winner: winnerRole, hostRank: rec.rank, hostRecord: rec.text });
+    } else if (st.role === "guest" && st.room) {
+      OL.updateRoom({ guestRank: rec.rank, guestRecord: rec.text });
+    }
+  };
 
   function exitOnlineFightToRoom() {
     var OL = window.BSMMA_ONLINE;

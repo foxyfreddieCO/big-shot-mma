@@ -10,6 +10,33 @@
 
   var installed = false;
 
+  // CRITICAL: Register Online Mode keyboard capture SYNCHRONOUSLY AT SCRIPT LOAD (BEFORE lime.embed()!).
+  // Because this fires BEFORE OpenFL/Lime's own window keydown/keyup listeners, stopImmediatePropagation()
+  // guarantees Lime NEVER sees Guest's raw arrow/X/Z keys and NEVER accidentally moves Player 1 on Guest's screen!
+  var ONLINE_CAPTURE_KEYS = { 37: 1, 38: 1, 39: 1, 40: 1, 32: 1, 13: 1, 65: 1, 68: 1, 69: 1, 81: 1, 83: 1, 87: 1, 88: 1, 90: 1, 74: 1, 75: 1, 76: 1, 73: 1, 79: 1, 85: 1 };
+  window.addEventListener("keydown", function (e) {
+    if (!window.__ONLINE_FIGHT_ACTIVE__ || window.__ONLINE_HUB_OPEN__) return;
+    var tag = (document.activeElement && document.activeElement.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    var code = e.keyCode || e.which;
+    if (!ONLINE_CAPTURE_KEYS[code]) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (typeof window.BSMMA_ONLINE_LOCAL_KEY === "function") {
+      window.BSMMA_ONLINE_LOCAL_KEY(code, true, !!e.repeat);
+    }
+  }, true);
+  window.addEventListener("keyup", function (e) {
+    if (!window.__ONLINE_FIGHT_ACTIVE__ || window.__ONLINE_HUB_OPEN__) return;
+    var code = e.keyCode || e.which;
+    if (!ONLINE_CAPTURE_KEYS[code]) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (typeof window.BSMMA_ONLINE_LOCAL_KEY === "function") {
+      window.BSMMA_ONLINE_LOCAL_KEY(code, false, false);
+    }
+  }, true);
+
   var P1_PALETTES = [[152, 86, 77, 255, 12, 55], [244, 169, 114, 163, 57, 243], [152, 86, 77, 163, 57, 243], [201, 138, 87, 51, 63, 75], [108, 58, 37, 51, 63, 75], [244, 169, 114, 51, 63, 75], [108, 58, 37, 255, 12, 55], [227, 127, 96, 255, 12, 55], [69, 51, 39, 51, 63, 75], [227, 127, 96, 229, 229, 229], [226, 144, 94, 34, 227, 128], [108, 58, 37, 51, 63, 75], [152, 86, 77, 51, 63, 75], [208, 163, 139, 229, 229, 229], [108, 58, 37, 19, 136, 205], [201, 138, 87, 255, 12, 55], [208, 163, 139, 19, 136, 205], [201, 138, 87, 51, 63, 75], [152, 86, 77, 110, 23, 34], [201, 138, 87, 255, 12, 55], [108, 58, 37, 255, 12, 55], [208, 163, 139, 91, 182, 227]];
   var P2_PALETTES = [[200, 138, 91, 31, 137, 202], [201, 138, 87, 51, 63, 75], [152, 86, 77, 163, 57, 243], [201, 138, 87, 51, 63, 75], [108, 58, 37, 51, 63, 75], [244, 169, 114, 51, 63, 75], [227, 127, 96, 229, 229, 229], [244, 169, 114, 34, 227, 128], [108, 58, 37, 255, 12, 55], [208, 163, 139, 34, 227, 128], [244, 169, 114, 163, 57, 243], [201, 138, 87, 253, 186, 49], [227, 127, 96, 255, 12, 55], [69, 51, 39, 51, 63, 75], [227, 127, 96, 229, 229, 229], [226, 144, 94, 34, 227, 128], [108, 58, 37, 51, 63, 75], [152, 86, 77, 51, 63, 75], [152, 86, 77, 255, 12, 55], [108, 58, 37, 19, 136, 205], [201, 138, 87, 229, 229, 229], [108, 58, 37, 51, 63, 75], [208, 163, 139, 229, 229, 229], [208, 163, 139, 19, 136, 205], [201, 138, 87, 255, 12, 55], [108, 58, 37, 255, 12, 55], [201, 138, 87, 51, 63, 75], [201, 138, 87, 255, 12, 55], [152, 86, 77, 110, 23, 34], [108, 58, 37, 255, 12, 55]];
 
@@ -3391,12 +3418,30 @@
         }
         return origOsbInit.apply(this, arguments);
       };
+      var OSB_CTRL_TO_ACTION = { right: "jab", left: "cross", action2: "uppercut", action1: "block" };
       ["_event_OnActor", "_event_OnActor2", "_event_OnActor3", "_event_OnActor4", "_event_MultiTouch", "_event_MultiTouch2", "_event_MultiTouch3"].forEach(function (mName) {
         if (typeof OnScreenBtn.prototype[mName] === "function") {
           var origM = OnScreenBtn.prototype[mName];
           OnScreenBtn.prototype[mName] = function () {
+            var wasDown = !!(this._Down || (this._TouchingIDs && this._TouchingIDs.length > 0));
             var res = origM.apply(this, arguments);
             applyOsbPressVisual(this);
+            if (window.__ONLINE_FIGHT_ACTIVE__) {
+              var isNowDown = !!(this._Down || (this._TouchingIDs && this._TouchingIDs.length > 0));
+              var actName = OSB_CTRL_TO_ACTION[this._Control];
+              if (actName && isNowDown !== wasDown) {
+                if (window.__ONLINE_ROLE__ === "guest") {
+                  // Cancel Stencyl's P1 control on Guest's phone & route cleanly to P2 + Host!
+                  try { Script.simulateKeyRelease(this._Control); } catch (e) {}
+                  if (typeof window.BSMMA_ONLINE_INJECT_P2 === "function") {
+                    window.BSMMA_ONLINE_INJECT_P2(actName, isNowDown);
+                  }
+                  if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput(actName, isNowDown);
+                } else if (window.__ONLINE_ROLE__ === "host") {
+                  if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput(actName, isNowDown);
+                }
+              }
+            }
             return res;
           };
         }
@@ -6197,8 +6242,8 @@
             g.alpha = 1;
           }
 
-          // 3. 2-Player Controls Legend (Get-Up Bars are now rendered via drawUfcGetUpBar above!)
-          if (is2P && !p1Out && !p2Out && !fightOver && !refUpHud) {
+          // 3. 2-Player Local Controls Legend (hidden in Online Mode where each player uses standard 1P controls!)
+          if (is2P && !window.__ONLINE_FIGHT_ACTIVE__ && !p1Out && !p2Out && !fightOver && !refUpHud) {
             g.alpha = 0.85;
             g.drawString("P1: D-JAB E-CRS Q-UP A-BLK W/S-KICK", 6, 322);
             g.drawString("P2: J-JAB U-CRS O-UP L-BLK I/K-KICK", 306, 322);
@@ -6524,11 +6569,15 @@
             window.BSMMA_ONLINE.sendData({ t: "hp", p1: hp1, p2: hp2 });
           }
         }
-        // 4. Round Over & Fight Over + Post-Fight Stats sync
+        // 4. Round Over & Fight Over + Post-Fight Stats & Winner Result sync
         if (rOver && !hostPrevRoundOver) window.BSMMA_ONLINE.sendData({ t: "round_over", round: ga.getGameAttribute("Round") });
         if (fOver && !hostPrevFightOver) {
+          var hostWon = !p1Out && (p2Out || (hp1 >= hp2));
           if (state.fightStats) window.BSMMA_ONLINE.sendData({ t: "fight_stats", stats: Object.assign({}, state.fightStats) });
-          window.BSMMA_ONLINE.sendData({ t: "fight_over" });
+          window.BSMMA_ONLINE.sendData({ t: "fight_over", winner: hostWon ? "host" : "guest" });
+          if (typeof window.BSMMA_ONLINE_ON_MATCH_END === "function") {
+            window.BSMMA_ONLINE_ON_MATCH_END(hostWon ? "host" : "guest");
+          }
         }
       }
       hostPrevStun1 = p1Stun;
@@ -6539,10 +6588,14 @@
       hostPrevHp2 = hp2;
       hostPrevRoundOver = rOver;
       hostPrevFightOver = fOver;
+      var p1aS = (state.p1Body && actorAlive(state.p1Body.actor)) ? state.p1Body.actor : null;
+      var p2aS = (state.p2Body && actorAlive(state.p2Body.actor)) ? state.p2Body.actor : null;
       return {
         timer: ga.getGameAttribute("Timer"),
         p1Stun: p1Stun,
-        p2Stun: p2Stun
+        p2Stun: p2Stun,
+        p1X: p1aS ? Math.round(p1aS.getX()) : null,
+        p2X: p2aS ? Math.round(p2aS.getX()) : null
       };
     };
 
@@ -6661,12 +6714,17 @@
       Object.assign(state.fightStats, stats);
     };
 
-    window.BSMMA_ONLINE_APPLY_PHASE = function (type) {
+    window.BSMMA_ONLINE_APPLY_PHASE = function (type, winner) {
       if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
       var h = Engine.engine.gameAttributes && Engine.engine.gameAttributes.h;
       if (!h) return;
       if (type === "round_over" && !h.RoundOver) h.RoundOver = true;
-      if (type === "fight_over" && !h.fightOver) h.fightOver = true;
+      if (type === "fight_over") {
+        if (!h.fightOver) h.fightOver = true;
+        if (winner && typeof window.BSMMA_ONLINE_ON_MATCH_END === "function") {
+          window.BSMMA_ONLINE_ON_MATCH_END(winner);
+        }
+      }
     };
 
     // Event-based authoritative damage sync from Host -> Guest (only fires on actual hits, never during KD recovery!)
@@ -6703,47 +6761,79 @@
         var curS2 = !!h.P2Stuned || (state.p2HeadBeh && (state.p2HeadBeh._stunCount || 0) > 0);
         if (curS2 !== s.p2Stun) window.BSMMA_ONLINE_APPLY_STUN("p2", s.p2Stun);
       }
+      // Gentle bounded spacing nudge when standing so both fighters stay in exact punch range across internet latency
+      if (!state.p1Kick && !state.p2Kick) {
+        var p1a = (state.p1Body && actorAlive(state.p1Body.actor)) ? state.p1Body.actor : null;
+        var p2a = (state.p2Body && actorAlive(state.p2Body.actor)) ? state.p2Body.actor : null;
+        if (p1a && typeof s.p1X === "number") {
+          var d1 = s.p1X - p1a.getX();
+          if (Math.abs(d1) > 28) p1a.setXVelocity(Math.max(-14, Math.min(14, d1 * 0.28)));
+        }
+        if (p2a && typeof s.p2X === "number") {
+          var d2 = s.p2X - p2a.getX();
+          if (Math.abs(d2) > 28) p2a.setXVelocity(Math.max(-14, Math.min(14, d2 * 0.28)));
+        }
+      }
     };
 
     var onlineLocalBlockHeld = false;
 
-    window.addEventListener("keydown", function (e) {
-      if (!installed || window.__FIGHT_NOW_OPEN__ || window.__ONLINE_HUB_OPEN__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ || window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || window.__CAF_STUDIO_OPEN__ || !isFightScene(Script)) return;
-      var code = e.keyCode || e.which;
-      var ga = Engine.engine;
+    // Called directly from the Pre-Lime top-level keydown/keyup capture listener (BEFORE OpenFL/Lime sees the key!)
+    window.BSMMA_ONLINE_LOCAL_KEY = function (code, pressed, isRepeat) {
+      if (!installed || !Engine || !Engine.engine || !isFightScene(Script)) return;
       var isOnlineHost = !!(window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host");
       var isOnlineGuest = !!(window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest");
-      var is2P = !!ga.getGameAttribute("2player") && !isOnlineHost && !isOnlineGuest;
+      if (!isOnlineHost && !isOnlineGuest) return;
 
-      // ---- ONLINE MODE: Both Host (P1) and Guest (P2) use comfortable 1P keys & mirror inputs live! ----
-      if (isOnlineHost || isOnlineGuest) {
-        var olAct = null;
-        if (code === 39 || code === 68) olAct = "jab";
-        else if (code === 37 || code === 69) olAct = "cross";
-        else if (code === 88 || code === 81) olAct = "uppercut";
-        else if (code === 90) olAct = "block";
-        else if (code === 38 || code === 83 || code === 87) olAct = "high_kick";
-        else if (code === 40 || code === 65) olAct = "low_kick";
-        else if (code === 32 || code === 13) olAct = "getup";
+      var olAct = null;
+      if (code === 39 || code === 68) olAct = "jab";
+      else if (code === 37 || code === 69) olAct = "cross";
+      else if (code === 88 || code === 81) olAct = "uppercut";
+      else if (code === 90) olAct = "block";
+      else if (code === 38 || code === 83 || code === 87) olAct = "high_kick";
+      else if (code === 40 || code === 65) olAct = "low_kick";
+      else if (code === 32 || code === 13) olAct = "getup";
+      if (!olAct) return;
 
-        if (olAct) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          if (olAct === "block") {
-            if (!onlineLocalBlockHeld) {
-              onlineLocalBlockHeld = true;
-              if (isOnlineHost) window.BSMMA_ONLINE_INJECT_P1("block", true);
-              else window.BSMMA_ONLINE_INJECT_P2("block", true);
-              if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput("block", true);
-            }
-          } else if (!e.repeat) {
-            if (isOnlineHost) window.BSMMA_ONLINE_INJECT_P1(olAct, true);
-            else window.BSMMA_ONLINE_INJECT_P2(olAct, true);
-            if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput(olAct, true);
-          }
-          return;
+      if (olAct === "block") {
+        if (pressed && !onlineLocalBlockHeld) {
+          onlineLocalBlockHeld = true;
+          if (isOnlineHost) window.BSMMA_ONLINE_INJECT_P1("block", true);
+          else window.BSMMA_ONLINE_INJECT_P2("block", true);
+          if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput("block", true);
+        } else if (!pressed && onlineLocalBlockHeld) {
+          onlineLocalBlockHeld = false;
+          if (isOnlineHost) window.BSMMA_ONLINE_INJECT_P1("block", false);
+          else window.BSMMA_ONLINE_INJECT_P2("block", false);
+          if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput("block", false);
         }
+      } else if (pressed && !isRepeat) {
+        if (isOnlineHost) window.BSMMA_ONLINE_INJECT_P1(olAct, true);
+        else window.BSMMA_ONLINE_INJECT_P2(olAct, true);
+        if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput(olAct, true);
       }
+    };
+
+    // Mobile/tablet tap-screen-to-get-up during Online knockdowns (routes cleanly to P1 on Host, P2 on Guest!)
+    window.addEventListener("pointerdown", function (e) {
+      if (!installed || !window.__ONLINE_FIGHT_ACTIVE__ || window.__ONLINE_HUB_OPEN__) return;
+      if (!Engine || !Engine.engine || !isFightScene(Script)) return;
+      var ga = Engine.engine;
+      if (!state.activeRefCount || !actorAlive(state.activeRefCount.actor)) return;
+      if (window.__ONLINE_ROLE__ === "host" && ga.getGameAttribute("P1out")) {
+        window.BSMMA_ONLINE_INJECT_P1("getup", true);
+        if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput("getup", true);
+      } else if (window.__ONLINE_ROLE__ === "guest" && ga.getGameAttribute("p2out")) {
+        window.BSMMA_ONLINE_INJECT_P2("getup", true);
+        if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput("getup", true);
+      }
+    }, { passive: true });
+
+    window.addEventListener("keydown", function (e) {
+      if (!installed || window.__FIGHT_NOW_OPEN__ || window.__ONLINE_HUB_OPEN__ || window.__ONLINE_FIGHT_ACTIVE__ || window.__STORY_CAREER_OPEN__ || window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ || window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || window.__CAF_STUDIO_OPEN__ || !isFightScene(Script)) return;
+      var code = e.keyCode || e.which;
+      var ga = Engine.engine;
+      var is2P = !!ga.getGameAttribute("2player");
 
       // Knockdown Get-Up taps (Space for P1, Enter for P2 in 2P mode!)
       if (code === 32 && !e.repeat && ga.getGameAttribute("P1out")) {
@@ -7198,12 +7288,22 @@
     }
   };
 
-  // Expose mobile kick trigger
+  // Expose mobile kick trigger (supports 1P AND Online Host/Guest!)
   window.performMobileKick = function (kind) {
     var HX = window.__SB_HX__;
     var Script = HX ? HX["com.stencyl.behavior.Script"] : null;
     var Engine = HX ? HX["com.stencyl.Engine"] : null;
     if (!Script || !Engine) return;
+    if (window.__ONLINE_FIGHT_ACTIVE__) {
+      var act = (kind === "high") ? "high_kick" : "low_kick";
+      if (window.__ONLINE_ROLE__ === "guest") {
+        if (typeof window.BSMMA_ONLINE_INJECT_P2 === "function") window.BSMMA_ONLINE_INJECT_P2(act, true);
+      } else {
+        if (typeof window.BSMMA_ONLINE_INJECT_P1 === "function") window.BSMMA_ONLINE_INJECT_P1(act, true);
+      }
+      if (window.BSMMA_ONLINE) window.BSMMA_ONLINE.sendOnlineInput(act, true);
+      return;
+    }
     performP1Kick(kind, Script, Engine);
   };
 
@@ -7237,7 +7337,8 @@
                   !!window.__SHOW_MOBILE_CONTROLS__);
 
     // Stay visible on Pause just like native BLOCK / UPPERCUT / CROSS / JAB buttons!
-    var show = !modalOpen && !inBoxingMode && isFight && !is2P && !roundOver && !refScreenUp && !continueUp && (force !== undefined ? !!force : isTouch);
+    // Also show in Online Mode on mobile/tablet so players on phones can throw kicks!
+    var show = !modalOpen && !inBoxingMode && isFight && (!is2P || !!window.__ONLINE_FIGHT_ACTIVE__) && !roundOver && !refScreenUp && !continueUp && (force !== undefined ? !!force : isTouch);
     var fadeA = show ? getStencylFadeAlpha(Engine) : 0;
     if (show !== lastMobileKickShow) {
       lastMobileKickShow = show;

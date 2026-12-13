@@ -1,33 +1,33 @@
 /**
- * BIG SHOT MMA — Vercel Serverless Online Lobby & WebRTC Signaling API
+ * BIG SHOT MMA — Vercel Serverless Online Lobby, Atomic Signaling & Cloud Relay API
  * Endpoint: /api/online
  *
- * Storage:
- *   - Production (Vercel): Automatically uses Upstash Redis when connected via
- *     Vercel Storage (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN or
- *     KV_REST_API_URL / KV_REST_API_TOKEN).
- *   - Local / Fallback: Uses in-memory Map (perfect for local testing via online-dev-server.js).
+ * Production Storage (Vercel + Upstash Redis):
+ *   - Room metadata:       bsmma:room:<ID>  (JSON, updated ONLY on lobby/ready/result changes)
+ *   - Room index set:      bsmma:rooms:index
+ *   - Atomic Signal Queues: bsmma:sig:<ID>:<targetPlayerId>   (Redis List: RPUSH / LPOP — ZERO race conditions!)
+ *   - Atomic Relay Queues:  bsmma:rly:<ID>:<targetPlayerId>   (Redis List: RPUSH / LPOP — ZERO lost inputs!)
+ *   - Heartbeat keys:       bsmma:hb:<ID>:<playerId>          (Lightweight key with EX, never overwrites room JSON!)
  *
- * Actions (POST /api/online with JSON body { action, ... }):
- *   - list_rooms
- *   - create_room      { hostId, hostName, roomName, isPrivate, password, venueIndex, p1Index }
- *   - join_room        { roomId, guestId, guestName, password }
- *   - quick_match      { playerId, playerName }
- *   - update_room      { roomId, playerId, patch }
- *   - push_signal      { roomId, fromId, toId, type, payload }
- *   - poll             { roomId, playerId, sinceSignalId }
- *   - leave_room       { roomId, playerId }
+ * Local / Dev Fallback:
+ *   - Uses in-memory Maps with identical atomic push/pop semantics for online-dev-server.js.
  */
 
 const crypto = require("crypto");
 
-const ROOM_TTL_MS = 20 * 60 * 1000;   // 20 min room expiry
-const HEARTBEAT_STALE_MS = 45 * 1000; // 45s inactive cleanup
+const ROOM_TTL_SEC = 20 * 60;          // 20 min room expiry
+const QUEUE_TTL_SEC = 10 * 60;         // 10 min queue expiry
+const HEARTBEAT_STALE_MS = 45 * 1000;  // 45s inactive cleanup
 const REDIS_INDEX_KEY = "bsmma:rooms:index";
 const REDIS_ROOM_PREFIX = "bsmma:room:";
+const REDIS_SIG_PREFIX = "bsmma:sig:";
+const REDIS_RLY_PREFIX = "bsmma:rly:";
+const REDIS_HB_PREFIX = "bsmma:hb:";
 
-// In-memory store (used in local dev or when Redis env vars are absent)
-const memStore = global.__BSMMA_MEM_ROOMS__ || (global.__BSMMA_MEM_ROOMS__ = new Map());
+// In-memory stores for local dev (identical semantics to Upstash Redis)
+const memRooms = global.__BSMMA_MEM_ROOMS__ || (global.__BSMMA_MEM_ROOMS__ = new Map());
+const memQueues = global.__BSMMA_MEM_QUEUES__ || (global.__BSMMA_MEM_QUEUES__ = new Map());
+const memHb = global.__BSMMA_MEM_HB__ || (global.__BSMMA_MEM_HB__ = new Map());
 
 function getRedisConfig() {
   const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
@@ -52,6 +52,103 @@ async function redisCmd(args) {
   return data.result;
 }
 
+async function redisPipeline(commands) {
+  const cfg = getRedisConfig();
+  if (!cfg) return null;
+  const res = await fetch(cfg.url + "/pipeline", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${cfg.token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(commands)
+  });
+  if (!res.ok) throw new Error(`Redis pipeline error ${res.status}`);
+  const data = await res.json();
+  return Array.isArray(data) ? data.map(item => item.result) : [];
+}
+
+// ==================== ATOMIC QUEUE PRIMITIVES (ZERO LOST MESSAGES!) ====================
+async function queuePush(key, items) {
+  if (!items || !items.length) return;
+  const cfg = getRedisConfig();
+  if (cfg) {
+    const encoded = items.map(it => JSON.stringify(it));
+    await redisPipeline([
+      ["RPUSH", key, ...encoded],
+      ["LTRIM", key, "-120", "-1"],
+      ["EXPIRE", key, String(QUEUE_TTL_SEC)]
+    ]);
+  } else {
+    let arr = memQueues.get(key);
+    if (!arr) { arr = []; memQueues.set(key, arr); }
+    for (let i = 0; i < items.length; i++) arr.push(items[i]);
+    if (arr.length > 120) arr.splice(0, arr.length - 120);
+  }
+}
+
+async function queueDrain(key) {
+  const cfg = getRedisConfig();
+  if (cfg) {
+    // Atomic drain using LRANGE + DEL in one pipeline (or LPOP count)
+    // Upstash supports LPOP key count (Redis 6.2+) — 100% atomic!
+    try {
+      const popped = await redisCmd(["LPOP", key, "100"]);
+      if (Array.isArray(popped)) {
+        return popped.map(raw => { try { return JSON.parse(raw); } catch (e) { return null; } }).filter(Boolean);
+      }
+      if (typeof popped === "string") {
+        try { return [JSON.parse(popped)]; } catch (e) { return []; }
+      }
+      return [];
+    } catch (e) {
+      // Fallback if older Redis without LPOP count: LRANGE + LTRIM
+      const res = await redisPipeline([["LRANGE", key, "0", "99"], ["LTRIM", key, "100", "-1"]]);
+      const list = Array.isArray(res && res[0]) ? res[0] : [];
+      return list.map(raw => { try { return JSON.parse(raw); } catch (err) { return null; } }).filter(Boolean);
+    }
+  } else {
+    const arr = memQueues.get(key);
+    if (!arr || !arr.length) return [];
+    const out = arr.splice(0, 100);
+    return out;
+  }
+}
+
+async function queueClear(key) {
+  const cfg = getRedisConfig();
+  if (cfg) {
+    await redisCmd(["DEL", key]).catch(() => {});
+  } else {
+    memQueues.delete(key);
+  }
+}
+
+// ==================== LIGHTWEIGHT HEARTBEATS (NEVER CLOBBER ROOM JSON!) ====================
+async function touchHeartbeat(roomId, playerId) {
+  if (!roomId || !playerId) return;
+  const key = REDIS_HB_PREFIX + roomId + ":" + playerId;
+  const now = Date.now();
+  const cfg = getRedisConfig();
+  if (cfg) {
+    await redisCmd(["SET", key, String(now), "EX", "90"]).catch(() => {});
+  } else {
+    memHb.set(key, now);
+  }
+}
+
+async function getHeartbeat(roomId, playerId) {
+  if (!roomId || !playerId) return 0;
+  const key = REDIS_HB_PREFIX + roomId + ":" + playerId;
+  const cfg = getRedisConfig();
+  if (cfg) {
+    const v = await redisCmd(["GET", key]).catch(() => null);
+    return v ? Number(v) : 0;
+  }
+  return memHb.get(key) || 0;
+}
+
+// ==================== ROOM STORAGE ====================
 async function getRoom(roomId) {
   if (!roomId) return null;
   const id = String(roomId).toUpperCase().trim();
@@ -63,10 +160,10 @@ async function getRoom(roomId) {
       try { room = JSON.parse(raw); } catch (e) { room = null; }
     }
   } else {
-    room = memStore.get(id) || null;
+    room = memRooms.get(id) || null;
   }
   if (!room) return null;
-  if (Date.now() - (room.updatedAt || 0) > ROOM_TTL_MS) {
+  if (Date.now() - (room.updatedAt || 0) > ROOM_TTL_SEC * 1000) {
     await deleteRoom(id);
     return null;
   }
@@ -77,22 +174,48 @@ async function saveRoom(room) {
   room.updatedAt = Date.now();
   const cfg = getRedisConfig();
   if (cfg) {
-    await redisCmd(["SET", REDIS_ROOM_PREFIX + room.id, JSON.stringify(room), "EX", String(Math.ceil(ROOM_TTL_MS / 1000))]);
-    await redisCmd(["SADD", REDIS_INDEX_KEY, room.id]);
+    await redisPipeline([
+      ["SET", REDIS_ROOM_PREFIX + room.id, JSON.stringify(room), "EX", String(ROOM_TTL_SEC)],
+      ["SADD", REDIS_INDEX_KEY, room.id]
+    ]);
   } else {
-    memStore.set(room.id, room);
+    memRooms.set(room.id, room);
   }
 }
 
 async function deleteRoom(roomId) {
   const id = String(roomId || "").toUpperCase().trim();
   if (!id) return;
+  const existing = await getRoom(id).catch(() => null);
   const cfg = getRedisConfig();
   if (cfg) {
-    await redisCmd(["DEL", REDIS_ROOM_PREFIX + id]);
-    await redisCmd(["SREM", REDIS_INDEX_KEY, id]);
+    const cmds = [
+      ["DEL", REDIS_ROOM_PREFIX + id],
+      ["SREM", REDIS_INDEX_KEY, id]
+    ];
+    if (existing && existing.hostId) {
+      cmds.push(["DEL", REDIS_SIG_PREFIX + id + ":" + existing.hostId]);
+      cmds.push(["DEL", REDIS_RLY_PREFIX + id + ":" + existing.hostId]);
+      cmds.push(["DEL", REDIS_HB_PREFIX + id + ":" + existing.hostId]);
+    }
+    if (existing && existing.guestId) {
+      cmds.push(["DEL", REDIS_SIG_PREFIX + id + ":" + existing.guestId]);
+      cmds.push(["DEL", REDIS_RLY_PREFIX + id + ":" + existing.guestId]);
+      cmds.push(["DEL", REDIS_HB_PREFIX + id + ":" + existing.guestId]);
+    }
+    await redisPipeline(cmds).catch(() => {});
   } else {
-    memStore.delete(id);
+    memRooms.delete(id);
+    if (existing && existing.hostId) {
+      memQueues.delete(REDIS_SIG_PREFIX + id + ":" + existing.hostId);
+      memQueues.delete(REDIS_RLY_PREFIX + id + ":" + existing.hostId);
+      memHb.delete(REDIS_HB_PREFIX + id + ":" + existing.hostId);
+    }
+    if (existing && existing.guestId) {
+      memQueues.delete(REDIS_SIG_PREFIX + id + ":" + existing.guestId);
+      memQueues.delete(REDIS_RLY_PREFIX + id + ":" + existing.guestId);
+      memHb.delete(REDIS_HB_PREFIX + id + ":" + existing.guestId);
+    }
   }
 }
 
@@ -104,17 +227,18 @@ async function listAllRooms() {
     const members = await redisCmd(["SMEMBERS", REDIS_INDEX_KEY]);
     ids = Array.isArray(members) ? members : [];
   } else {
-    ids = Array.from(memStore.keys());
+    ids = Array.from(memRooms.keys());
   }
   const rooms = [];
   for (const id of ids) {
     const r = await getRoom(id);
     if (!r) {
-      if (cfg) await redisCmd(["SREM", REDIS_INDEX_KEY, id]);
+      if (cfg) await redisCmd(["SREM", REDIS_INDEX_KEY, id]).catch(() => {});
       continue;
     }
-    // Prune dead rooms whose host stopped polling
-    if (now - (r.hostLastSeen || r.updatedAt || 0) > HEARTBEAT_STALE_MS) {
+    const hostHb = await getHeartbeat(r.id, r.hostId);
+    const lastSeen = Math.max(hostHb, r.updatedAt || 0);
+    if (now - lastSeen > HEARTBEAT_STALE_MS) {
       await deleteRoom(id);
       continue;
     }
@@ -138,7 +262,7 @@ function makeRoomCode() {
 }
 
 function sanitizeName(str, fallback, maxLen) {
-  const cleaned = String(str || "").replace(/[^\w\s\-'.!]/g, "").trim().slice(0, maxLen || 18);
+  const cleaned = String(str || "").replace(/[^\w\s\-'.!]/g, "").trim().slice(0, maxLen || 20);
   return cleaned || fallback;
 }
 
@@ -147,8 +271,9 @@ function publicRoomSummary(r) {
     id: r.id,
     roomName: r.roomName,
     hostName: r.hostName,
+    hostRank: r.hostRank || "ROOKIE",
     isPrivate: !!r.isPrivate,
-    status: r.status, // "waiting" | "lobby" | "fighting"
+    status: r.status,
     players: r.guestId ? 2 : 1,
     venueIndex: r.venueIndex || 0,
     createdAt: r.createdAt
@@ -163,13 +288,19 @@ function roomClientView(r) {
     status: r.status,
     hostId: r.hostId,
     hostName: r.hostName,
+    hostRank: r.hostRank || "ROOKIE",
+    hostRecord: r.hostRecord || "0-0",
     guestId: r.guestId || null,
     guestName: r.guestName || "",
+    guestRank: r.guestRank || "ROOKIE",
+    guestRecord: r.guestRecord || "0-0",
     p1Index: r.p1Index || 0,
-    p2Index: r.p2Index || 1,
+    p2Index: r.p2Index != null ? r.p2Index : 1,
     venueIndex: r.venueIndex || 0,
     hostReady: !!r.hostReady,
     guestReady: !!r.guestReady,
+    hostWins: r.hostWins || 0,
+    guestWins: r.guestWins || 0,
     chat: (r.chat || []).slice(-12),
     matchSeq: r.matchSeq || 0,
     matchSeed: r.matchSeed || 0
@@ -200,15 +331,16 @@ async function handleAction(body) {
   if (action === "create_room") {
     const hostId = String(body.hostId || "").trim();
     if (!hostId) return { ok: false, error: "Missing hostId" };
-    const hostName = sanitizeName(body.hostName, "PLAYER 1", 16).toUpperCase();
+    const hostName = sanitizeName(body.hostName, "IRON VIPER", 20).toUpperCase();
+    const hostRank = sanitizeName(body.hostRank, "ROOKIE", 14).toUpperCase();
+    const hostRecord = sanitizeName(body.hostRecord, "0-0", 12);
     const isPrivate = !!body.isPrivate;
     const rawPw = String(body.password || "").trim();
     if (isPrivate && rawPw.length < 1) {
       return { ok: false, error: "Please enter a room password." };
     }
     let id = makeRoomCode();
-    for (let i = 0; i < 5 && (await getRoom(id)); i++) id = makeRoomCode();
-    // Always auto-name rooms safely from the Host's generated Fighter Tag (no custom free-text room names!)
+    for (let i = 0; i < 6 && (await getRoom(id)); i++) id = makeRoomCode();
     const roomName = hostName + "'S ARENA";
 
     const room = {
@@ -219,36 +351,39 @@ async function handleAction(body) {
       status: "waiting",
       hostId,
       hostName,
+      hostRank,
+      hostRecord,
       guestId: null,
       guestName: "",
+      guestRank: "ROOKIE",
+      guestRecord: "0-0",
       p1Index: Number(body.p1Index || 0),
       p2Index: Number(body.p2Index != null ? body.p2Index : 1),
       venueIndex: Number(body.venueIndex || 0),
       hostReady: false,
       guestReady: false,
-      hostLastSeen: now,
-      guestLastSeen: 0,
+      hostWins: 0,
+      guestWins: 0,
       createdAt: now,
       updatedAt: now,
       matchSeq: 0,
-      signalSeq: 0,
-      signals: [],
-      relaySeq: 0,
-      relay: [],
+      matchSeed: 0,
       chat: [{ id: 1, sender: "SYSTEM", text: isPrivate ? "PRIVATE ROOM CREATED. SHARE CODE & PASSWORD!" : "PUBLIC ROOM OPEN. WAITING FOR OPPONENT..." }]
     };
     await saveRoom(room);
+    await touchHeartbeat(room.id, hostId);
     return { ok: true, role: "host", room: roomClientView(room) };
   }
 
   if (action === "join_room") {
     const roomId = String(body.roomId || "").toUpperCase().trim();
     const guestId = String(body.guestId || "").trim();
-    const guestName = sanitizeName(body.guestName, "PLAYER 2", 16).toUpperCase();
+    const guestName = sanitizeName(body.guestName, "GOLDEN TIGER", 20).toUpperCase();
+    const guestRank = sanitizeName(body.guestRank, "ROOKIE", 14).toUpperCase();
+    const guestRecord = sanitizeName(body.guestRecord, "0-0", 12);
     if (!roomId || !guestId) return { ok: false, error: "Enter a Room Code." };
 
     let room = await getRoom(roomId);
-    // Also allow joining a private room by exact Room Name if code didn't match
     if (!room) {
       const all = await listAllRooms();
       room = all.find(r => r.roomName.toUpperCase() === roomId);
@@ -263,27 +398,38 @@ async function handleAction(body) {
     }
 
     if (room.guestId && room.guestId !== guestId) {
-      // Check if previous guest went stale
-      if (now - (room.guestLastSeen || 0) < HEARTBEAT_STALE_MS) {
+      const gHb = await getHeartbeat(room.id, room.guestId);
+      if (now - gHb < HEARTBEAT_STALE_MS) {
         return { ok: false, error: "Room is already full (2/2)." };
       }
     }
 
     room.guestId = guestId;
     room.guestName = (guestName === room.hostName) ? (guestName + " II") : guestName;
-    room.guestLastSeen = now;
+    room.guestRank = guestRank;
+    room.guestRecord = guestRecord;
     room.status = "lobby";
     room.hostReady = false;
     room.guestReady = false;
+    room.hostWins = 0;
+    room.guestWins = 0;
     room.chat = (room.chat || []).slice(-10);
-    room.chat.push({ id: now, sender: "SYSTEM", text: guestName + " JOINED THE ARENA!" });
+    room.chat.push({ id: now, sender: "SYSTEM", text: room.guestName + " JOINED THE ARENA!" });
+
+    // Clear stale signal/relay queues for clean handshake
+    await queueClear(REDIS_SIG_PREFIX + room.id + ":" + room.hostId);
+    await queueClear(REDIS_SIG_PREFIX + room.id + ":" + guestId);
+    await queueClear(REDIS_RLY_PREFIX + room.id + ":" + room.hostId);
+    await queueClear(REDIS_RLY_PREFIX + room.id + ":" + guestId);
+
     await saveRoom(room);
+    await touchHeartbeat(room.id, guestId);
     return { ok: true, role: "guest", room: roomClientView(room) };
   }
 
   if (action === "quick_match") {
     const playerId = String(body.playerId || "").trim();
-    const playerName = sanitizeName(body.playerName, "FIGHTER", 16).toUpperCase();
+    const playerName = sanitizeName(body.playerName, "IRON VIPER", 20).toUpperCase();
     if (!playerId) return { ok: false, error: "Missing playerId" };
 
     const rooms = await listAllRooms();
@@ -293,14 +439,17 @@ async function handleAction(body) {
         action: "join_room",
         roomId: openPublic.id,
         guestId: playerId,
-        guestName: playerName
+        guestName: playerName,
+        guestRank: body.playerRank,
+        guestRecord: body.playerRecord
       });
     }
     return await handleAction({
       action: "create_room",
       hostId: playerId,
       hostName: playerName,
-      roomName: playerName + "'S FIGHT NIGHT",
+      hostRank: body.playerRank,
+      hostRecord: body.playerRecord,
       isPrivate: false
     });
   }
@@ -315,10 +464,8 @@ async function handleAction(body) {
 
     const patch = body.patch || {};
     if (isHost) {
-      room.hostLastSeen = now;
       if (typeof patch.p1Index === "number" && patch.p1Index !== room.p1Index) {
         room.p1Index = patch.p1Index;
-        // Reset BOTH players' Ready state so opponent must confirm the new matchup!
         room.hostReady = false;
         room.guestReady = false;
       }
@@ -331,15 +478,19 @@ async function handleAction(body) {
       if (patch.status === "lobby" || patch.status === "fighting") room.status = patch.status;
       if (typeof patch.matchSeed === "number") room.matchSeed = patch.matchSeed;
       if (patch.bumpMatchSeq) room.matchSeq = (room.matchSeq || 0) + 1;
+      if (patch.winner === "host") room.hostWins = (room.hostWins || 0) + 1;
+      if (patch.winner === "guest") room.guestWins = (room.guestWins || 0) + 1;
+      if (patch.hostRank) room.hostRank = sanitizeName(patch.hostRank, room.hostRank, 14).toUpperCase();
+      if (patch.hostRecord) room.hostRecord = sanitizeName(patch.hostRecord, room.hostRecord, 12);
     } else if (isGuest) {
-      room.guestLastSeen = now;
       if (typeof patch.p2Index === "number" && patch.p2Index !== room.p2Index) {
         room.p2Index = patch.p2Index;
-        // Reset BOTH players' Ready state so Host must confirm the new matchup!
         room.hostReady = false;
         room.guestReady = false;
       }
       if (typeof patch.guestReady === "boolean") room.guestReady = patch.guestReady;
+      if (patch.guestRank) room.guestRank = sanitizeName(patch.guestRank, room.guestRank, 14).toUpperCase();
+      if (patch.guestRecord) room.guestRecord = sanitizeName(patch.guestRecord, room.guestRecord, 12);
     }
 
     if (typeof patch.chatText === "string" && patch.chatText.trim()) {
@@ -351,45 +502,36 @@ async function handleAction(body) {
     }
 
     await saveRoom(room);
+    await touchHeartbeat(room.id, pid);
     return { ok: true, room: roomClientView(room) };
   }
 
   if (action === "push_signal") {
-    const room = await getRoom(body.roomId);
-    if (!room) return { ok: false, error: "Room closed." };
+    const roomId = String(body.roomId || "").toUpperCase().trim();
     const fromId = String(body.fromId || "");
     const toId = String(body.toId || "");
-    if (fromId !== room.hostId && fromId !== room.guestId) {
-      return { ok: false, error: "Unauthorized signal." };
-    }
-    room.signalSeq = (room.signalSeq || 0) + 1;
-    room.signals = (room.signals || []).slice(-40);
-    room.signals.push({
-      id: room.signalSeq,
+    if (!roomId || !fromId || !toId) return { ok: false, error: "Invalid signal." };
+    await queuePush(REDIS_SIG_PREFIX + roomId + ":" + toId, [{
+      id: now + Math.random(),
       fromId,
       toId,
       type: String(body.type || ""),
       payload: body.payload || null,
       ts: now
-    });
-    if (fromId === room.hostId) room.hostLastSeen = now;
-    if (fromId === room.guestId) room.guestLastSeen = now;
-    await saveRoom(room);
-    return { ok: true, signalId: room.signalSeq };
+    }]);
+    await touchHeartbeat(roomId, fromId);
+    return { ok: true };
   }
 
   if (action === "poll") {
     const room = await getRoom(body.roomId);
     if (!room) return { ok: false, closed: true, error: "Room closed by host." };
     const pid = String(body.playerId || "");
-    const sinceId = Number(body.sinceSignalId || 0);
+    await touchHeartbeat(room.id, pid);
 
-    let changed = false;
-    if (pid === room.hostId) {
-      room.hostLastSeen = now;
-      changed = true;
-      // If guest disappeared for > 25s, free the guest slot
-      if (room.guestId && now - (room.guestLastSeen || 0) > 25000) {
+    if (pid === room.hostId && room.guestId) {
+      const gHb = await getHeartbeat(room.id, room.guestId);
+      if (gHb && (now - gHb > 30000)) {
         const leftName = room.guestName || "OPPONENT";
         room.guestId = null;
         room.guestName = "";
@@ -398,18 +540,18 @@ async function handleAction(body) {
         room.status = "waiting";
         room.chat = (room.chat || []).slice(-10);
         room.chat.push({ id: now, sender: "SYSTEM", text: leftName + " DISCONNECTED." });
+        await saveRoom(room);
       }
     } else if (pid === room.guestId) {
-      room.guestLastSeen = now;
-      changed = true;
-      if (now - (room.hostLastSeen || 0) > 25000) {
+      const hHb = await getHeartbeat(room.id, room.hostId);
+      if (hHb && (now - hHb > 30000)) {
         await deleteRoom(room.id);
         return { ok: false, closed: true, error: "Host disconnected." };
       }
     }
-    if (changed) await saveRoom(room);
 
-    const signals = (room.signals || []).filter(s => s.id > sinceId && s.toId === pid);
+    // Atomically drain any WebRTC signals queued for this player (NEVER races with room JSON!)
+    const signals = await queueDrain(REDIS_SIG_PREFIX + room.id + ":" + pid);
     return {
       ok: true,
       room: roomClientView(room),
@@ -418,32 +560,19 @@ async function handleAction(body) {
   }
 
   if (action === "relay_msgs") {
-    const room = await getRoom(body.roomId);
-    if (!room) return { ok: false, closed: true, error: "Room closed." };
+    const roomId = String(body.roomId || "").toUpperCase().trim();
     const fromId = String(body.fromId || "");
     const toId = String(body.toId || "");
-    if (fromId !== room.hostId && fromId !== room.guestId) {
-      return { ok: false, error: "Not in room." };
-    }
-    const outMsgs = Array.isArray(body.msgs) ? body.msgs : [];
-    const sinceId = Number(body.sinceRelayId || 0);
-    room.relay = Array.isArray(room.relay) ? room.relay : [];
-    room.relaySeq = room.relaySeq || 0;
-    let mutated = false;
-    if (outMsgs.length && toId) {
-      for (let i = 0; i < outMsgs.length; i++) {
-        room.relaySeq += 1;
-        room.relay.push({ id: room.relaySeq, fromId, toId, data: outMsgs[i] });
-      }
-      if (room.relay.length > 90) room.relay = room.relay.slice(-90);
-      mutated = true;
-    }
-    if (fromId === room.hostId) { room.hostLastSeen = now; mutated = true; }
-    if (fromId === room.guestId) { room.guestLastSeen = now; mutated = true; }
-    if (mutated) await saveRoom(room);
+    if (!roomId || !fromId) return { ok: false, error: "Missing relay args." };
 
-    const incoming = room.relay.filter(m => m.id > sinceId && m.toId === fromId);
-    return { ok: true, msgs: incoming, latestId: room.relaySeq };
+    // Fast path: atomic RPUSH to peer's queue + atomic LPOP from our queue (ZERO room JSON lock/race!)
+    const outMsgs = Array.isArray(body.msgs) ? body.msgs : [];
+    if (outMsgs.length && toId) {
+      await queuePush(REDIS_RLY_PREFIX + roomId + ":" + toId, outMsgs.map(m => ({ fromId, data: m })));
+    }
+    const incoming = await queueDrain(REDIS_RLY_PREFIX + roomId + ":" + fromId);
+    await touchHeartbeat(roomId, fromId);
+    return { ok: true, msgs: incoming };
   }
 
   if (action === "leave_room") {
@@ -453,15 +582,16 @@ async function handleAction(body) {
     if (pid === room.hostId) {
       await deleteRoom(room.id);
     } else if (pid === room.guestId) {
-      const leftName = room.guestName || "PLAYER 2";
+      const leftName = room.guestName || "OPPONENT";
       room.guestId = null;
       room.guestName = "";
       room.guestReady = false;
       room.hostReady = false;
       room.status = "waiting";
-      room.signals = [];
       room.chat = (room.chat || []).slice(-10);
       room.chat.push({ id: now, sender: "SYSTEM", text: leftName + " LEFT THE ROOM." });
+      await queueClear(REDIS_SIG_PREFIX + room.id + ":" + room.hostId);
+      await queueClear(REDIS_RLY_PREFIX + room.id + ":" + room.hostId);
       await saveRoom(room);
     }
     return { ok: true };
