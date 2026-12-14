@@ -225,3 +225,59 @@
   .grp-top-pill { top: 82px; padding: 4px 10px; }
   .grp-sub-capsule { bottom: 14px; }
 }
+
+/* =========================================================================
+   MOBILE 1:1 MORPHING BUTTONS (Mounted inside #noncontent over native pads)
+   Matches native BLOCK / UPPERCUT / CROSS / JAB colors, bevel & press anim!
+   ========================================================================= */
+#grp-mobile-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.grp-mob-btn {
+  position: absolute;
+  appearance: none;
+  border: 2px solid #000000;
+  border-radius: 5px;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Calibri", "Segoe UI", system-ui, sans-serif;
+  font-weight: 900;
+  font-size: clamp(10px, 1.55vw, 15px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.35), 0 2px 0 #000000;
+  transition: transform 0.05s ease, filter 0.08s ease;
+}
+.grp-mob-btn:active,
+.grp-mob-btn.pressed {
+  transform: translateY(3px);
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
+  filter: brightness(0.92);
+}
+.grp-mob-btn.navy {
+  background: linear-gradient(180deg, #274472 0%, #1d355b 100%);
+  color: #bfe0ff;
+}
+.grp-mob-btn.gold {
+  background: linear-gradient(180deg, #e5ad00 0%, #c89200 100%);
+  color: #fff6b8;
+}
+/* Exact slot coordinates matching native BLOCK, UPPERCUT, CROSS, JAB + TAKEDOWN */
+.grp-mob-btn.slot-block    { left: 1.9%;  bottom: 1.8%;  width: 11.4%; height: 11.8%; }
+.grp-mob-btn.slot-uppercut { left: 15.3%; bottom: 1.8%;  width: 11.4%; height: 11.8%; }
+.grp-mob-btn.slot-cross    { right: 15.3%; bottom: 1.8%; width: 11.4%; height: 11.8%; }
+.grp-mob-btn.slot-jab      { right: 1.9%;  bottom: 1.8%; width: 11.4%; height: 11.8%; }
+.grp-mob-btn.slot-td       { left: 1.9%;  bottom: 15.8%; width: 11.4%; height: 11.8%; }
+

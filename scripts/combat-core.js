@@ -7600,7 +7600,8 @@
 
     // Stay visible on Pause just like native BLOCK / UPPERCUT / CROSS / JAB buttons!
     // Also show in Online Mode on mobile/tablet so players on phones can throw kicks!
-    var show = !modalOpen && !inBoxingMode && isFight && (!is2P || !!window.__ONLINE_FIGHT_ACTIVE__) && !roundOver && !refScreenUp && !continueUp && (force !== undefined ? !!force : isTouch);
+    var inGrappleActive = !!(window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive());
+    var show = !modalOpen && !inBoxingMode && !inGrappleActive && isFight && (!is2P || !!window.__ONLINE_FIGHT_ACTIVE__) && !roundOver && !refScreenUp && !continueUp && (force !== undefined ? !!force : isTouch);
     var fadeA = show ? getStencylFadeAlpha(Engine) : 0;
     if (show !== lastMobileKickShow) {
       lastMobileKickShow = show;

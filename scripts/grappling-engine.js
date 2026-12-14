@@ -82,6 +82,8 @@
     ctx: null,
     vignetteEl: null,
     topPillEl: null,
+    mobOverlayEl: null,
+    mobLastKey: "",
     listenersBound: false
   };
 
@@ -294,6 +296,7 @@
     playSfx("select");
     spawnSpark(gState.midPct, 0.38, "#ffee00", dist < 130 ? "DOUBLE LEG!" : "SINGLE LEG!");
     clearTopPill();
+    clearMobileMorphButtons();
     return true;
   }
 
@@ -304,6 +307,7 @@
     gState.phaseStartMs = now;
     gState.slamEndsAt = now + 320;
     clearTopPill();
+    clearMobileMorphButtons();
     playSfx("slam");
     if (b) b.shake(0.009, 0.32);
     spawnSpark(gState.midPct, 0.52, "#ffee00", "TAKEDOWN!");
@@ -343,6 +347,7 @@
     if (b) b.shake(0.006, 0.22);
     spawnSpark(gState.midPct, 0.44, "#ffee00", gState.subName + "!");
     clearTopPill();
+    clearMobileMorphButtons();
   }
 
   function releaseToStanding(calloutText, stuffedShooter) {
@@ -367,6 +372,7 @@
     gState.aiNextShootAt = now + 8000 + Math.random() * 6000;
     if (calloutText) spawnSpark(gState.midPct, 0.42, "#38bdf8", calloutText);
     clearTopPill();
+    clearMobileMorphButtons();
   }
 
   function finishRecoveryToIdle() {
@@ -374,6 +380,7 @@
     gState.phase = "idle";
     if (b) b.setFightersVisible(true);
     clearTopPill();
+    clearMobileMorphButtons();
     if (gState.canvasEl) gState.canvasEl.style.display = "none";
     var h = getGameAttrs();
     if (h) {
@@ -397,6 +404,7 @@
     gState.keys.blockHold = false;
     gState.touchDir = 0;
     clearTopPill();
+    clearMobileMorphButtons();
     playSfx("ko");
     spawnSpark(gState.midPct, 0.44, "#ffee00", methodLabel);
     if (b && typeof b.finishFight === "function") {
@@ -409,19 +417,19 @@
     if (gState.phase !== "gnp") return;
     var now = Date.now();
     if (now < gState.topStrikeCdUntil) return;
-    // kind: 1 = X (fast left punch), 2 = C (right cross/hammerfist), 3 = V (heavy elbow)
-    var cd = kind === 3 ? 330 : (kind === 2 ? 270 : 220);
-    gState.topStrikeCdUntil = now + cd;
-    gState.topStrikeKind = kind;
+    // kind: 1 = Left Ground Punch (ArrowLeft), 2 = Right Ground Punch (ArrowRight)
+    var isRight = (kind === 2);
+    gState.topStrikeCdUntil = now + (isRight ? 265 : 225);
+    gState.topStrikeKind = isRight ? 2 : 1;
     gState.topStrikeStartMs = now;
-    gState.topStrikeAnimUntil = now + (kind === 3 ? 280 : 230);
+    gState.topStrikeAnimUntil = now + 230;
 
     var h = getGameAttrs();
     var b = getBridge();
     if (!h) return;
     var defSide = gState.attacker === 1 ? 2 : 1;
     var blocked = !!gState.bottomBlocking;
-    var baseDmg = kind === 3 ? 9.5 : (kind === 2 ? 7.2 : 5.4);
+    var baseDmg = isRight ? 7.4 : 5.8;
     var dmg = blocked ? (baseDmg * 0.25) : (baseDmg + Math.random() * 1.8);
 
     if (defSide === 2) h.P2HP = Math.max(0, Number(h.P2HP || 0) - dmg);
@@ -434,10 +442,9 @@
     } else {
       playSfx("hit");
       gState.bottomHurtUntil = now + 185;
-      if (b) b.shake(kind === 3 ? 0.009 : 0.006, 0.16);
-      var lbl = kind === 3 ? "BIG ELBOW!" : (kind === 2 ? "GROUND CROSS!" : "GROUND JAB!");
-      spawnSpark(gState.midPct, 0.56, "#e10e2d", lbl);
-      gState.escapeMeter = Math.max(0, gState.escapeMeter - (kind === 3 ? 4.5 : 3.2));
+      if (b) b.shake(isRight ? 0.007 : 0.0055, 0.16);
+      spawnSpark(gState.midPct, 0.56, "#e10e2d", isRight ? "RIGHT!" : "LEFT!");
+      gState.escapeMeter = Math.max(0, gState.escapeMeter - 3.4);
     }
 
     var remHp = defSide === 2 ? Number(h.P2HP || 0) : Number(h.P1HP || 0);
@@ -494,11 +501,11 @@
     if (gState.phase === "sprawl") {
       if (ev.repeat) return;
       if (gState.attacker === 1) {
-        if (kl === "g" || k === " " || k === "Enter" || kl === "x" || kl === "c") doSprawlDrive();
+        if (kl === "g" || k === " " || k === "Enter" || k === "ArrowLeft" || k === "ArrowRight") doSprawlDrive();
         if (gState.twoPlayer && (kl === "l" || k === "Shift" || k === "ArrowDown")) doSprawlStuff();
       } else {
-        // P1 defends with Z (Block!) or Shift or Space
-        if (kl === "z" || k === "Shift" || k === " " || k === "ArrowDown") doSprawlStuff();
+        // P1 defends with ArrowDown / Z / Shift / Space
+        if (k === "ArrowDown" || kl === "z" || k === "Shift" || k === " ") doSprawlStuff();
         if (gState.twoPlayer && (kl === "l" || k === "Enter")) doSprawlDrive();
       }
       return;
@@ -508,19 +515,18 @@
       var topIsP1 = (gState.attacker === 1);
       if (topIsP1) {
         if (!ev.repeat) {
-          // EXACT standing striking keys: X = Left Punch, C = Right Punch, V = Heavy Elbow, G/S = Lock Sub!
-          if (kl === "x" || kl === "j" || k === "ArrowLeft") doTopStrike(1);
-          else if (kl === "c" || kl === "k" || k === "ArrowRight") doTopStrike(2);
-          else if (kl === "v" || k === "ArrowUp") doTopStrike(3);
-          else if (kl === "g" || kl === "s") enterSubmission();
+          // Arrow keys just like standing Jab & Cross: Left = Left Ground Punch, Right = Right Ground Punch, G/Up = Sub!
+          if (k === "ArrowLeft" || kl === "a" || kl === "x") doTopStrike(1);
+          else if (k === "ArrowRight" || kl === "d" || kl === "c") doTopStrike(2);
+          else if (kl === "g" || k === "ArrowUp" || kl === "s") enterSubmission();
         }
         if (gState.twoPlayer) {
           if (k === "Shift" || kl === "l") gState.keys.blockHold = true;
           if (!ev.repeat && (k === " " || k === "Enter")) doBottomScrambleTap();
         }
       } else {
-        // P1 on bottom: EXACT standing Block (Z) + Get-Up (Space)!
-        if (kl === "z" || k === "Shift") gState.keys.blockHold = true;
+        // P1 on bottom: ArrowDown / Z = Block, Space = Escape!
+        if (k === "ArrowDown" || kl === "z" || k === "Shift") gState.keys.blockHold = true;
         if (!ev.repeat && (k === " " || k === "Enter" || k === "ArrowUp")) doBottomScrambleTap();
         if (gState.twoPlayer && !ev.repeat) {
           if (kl === "j" || k === "ArrowLeft") doTopStrike(1);
@@ -552,19 +558,20 @@
     if (kl === "d") gState.keys.p1Right = false;
     if (k === "ArrowLeft") { gState.keys.p2Left = false; gState.keys.p1Left = false; }
     if (k === "ArrowRight") { gState.keys.p2Right = false; gState.keys.p1Right = false; }
-    if (kl === "z" || k === "Shift" || kl === "l") gState.keys.blockHold = false;
+    if (kl === "z" || k === "Shift" || kl === "l" || k === "ArrowDown") gState.keys.blockHold = false;
   }
 
   function mountTopPill() {
     ensureHud();
     clearTopPill();
+    clearMobileMorphButtons();
     var topIsP1 = (gState.attacker === 1);
     var pill = document.createElement("div");
     pill.className = "grp-top-pill";
     pill.innerHTML =
       '<div class="grp-top-pill-head">' +
         '<span class="grp-top-title">GROUND &amp; POUND</span>' +
-        '<span class="grp-top-sub">' + (topIsP1 ? "X / C / V: PUNCHES  •  G: SUB" : "HOLD Z: BLOCK  •  SPACE: ESCAPE") + '</span>' +
+        '<span class="grp-top-sub">' + (topIsP1 ? "← / →: GROUND PUNCHES  •  G: SUB" : "HOLD ↓ / Z: BLOCK  •  SPACE: ESCAPE") + '</span>' +
       '</div>';
     gState.hudEl.appendChild(pill);
     gState.topPillEl = pill;
@@ -937,10 +944,8 @@
       var topY = matY + (12 + breath) * scale;
 
       if (now < gState.topStrikeAnimUntil) {
-        var dur = gState.topStrikeKind === 3 ? 280 : 230;
-        var sp = Math.min(1, (now - gState.topStrikeStartMs) / dur);
-        var useBackArm = (gState.topStrikeKind === 1); // X = Left (back arm), C/V = Right (front arm)
-        var isHeavy = (gState.topStrikeKind === 3);
+        var sp = Math.min(1, (now - gState.topStrikeStartMs) / 230);
+        var useBackArm = (gState.topStrikeKind === 1); // Left Ground Punch = back arm, Right Ground Punch = front arm
 
         if (sp < 0.28) {
           // 1) Chamber back: pull punching shoulder & elbow back/up
@@ -951,29 +956,29 @@
             topPose.backUpDelta = (-58 * wp) * dir;
             topPose.backFoDelta = (-46 * wp) * dir;
           } else {
-            topPose.frontUpDelta = ((isHeavy ? -78 : -64) * wp) * dir;
-            topPose.frontFoDelta = ((isHeavy ? -58 : -44) * wp) * dir;
+            topPose.frontUpDelta = (-64 * wp) * dir;
+            topPose.frontFoDelta = (-44 * wp) * dir;
           }
         } else if (sp < 0.66) {
           // 2) Punch straight down & forward into opponent's face!
           var ep = (sp - 0.28) / 0.38;
           var punch = Math.sin(ep * Math.PI * 0.5);
-          topPose.torsoDeg = (24 + (isHeavy ? 26 : 18) * punch) * dir;
-          topX += (isHeavy ? 14 : 10) * punch * scale * dir;
-          topY += (isHeavy ? 10 : 7) * punch * scale;
+          topPose.torsoDeg = (24 + 20 * punch) * dir;
+          topX += 11 * punch * scale * dir;
+          topY += 8 * punch * scale;
           if (useBackArm) {
             topPose.backUpDelta = (-58 + 118 * punch) * dir;
-            topPose.backFoDelta = (-46 + 88 * punch) * dir; // forearm snaps straight out!
+            topPose.backFoDelta = (-46 + 88 * punch) * dir;
           } else {
-            topPose.frontUpDelta = ((isHeavy ? -78 + 148 : -64 + 126) * punch) * dir;
-            topPose.frontFoDelta = ((isHeavy ? -58 + 70 : -44 + 84) * punch) * dir;
+            topPose.frontUpDelta = (-64 + 126 * punch) * dir;
+            topPose.frontFoDelta = (-44 + 84 * punch) * dir;
           }
         } else {
           // 3) Smooth recoil back to mount guard
           var rc = 1 - ((sp - 0.66) / 0.34);
-          topPose.torsoDeg = (24 + 18 * rc) * dir;
-          topX += 10 * rc * scale * dir;
-          topY += 7 * rc * scale;
+          topPose.torsoDeg = (24 + 20 * rc) * dir;
+          topX += 11 * rc * scale * dir;
+          topY += 8 * rc * scale;
           if (useBackArm) {
             topPose.backUpDelta = (60 * rc) * dir;
             topPose.backFoDelta = (42 * rc) * dir;
@@ -1141,7 +1146,7 @@
           if (now - gState.gnpStartedAt > 2600 && (p1HpNow < 32 || Math.random() < 0.24)) {
             enterSubmission();
           } else {
-            doTopStrike(Math.random() < 0.25 ? 3 : (Math.random() < 0.5 ? 1 : 2));
+            doTopStrike(Math.random() < 0.5 ? 1 : 2);
           }
         }
       }
@@ -1210,6 +1215,116 @@
     }
   }
 
+  function isMobileControlsVisible() {
+    if (window.__HIDE_MOBILE_CONTROLS__) return false;
+    var ga = gState.Engine && gState.Engine.engine;
+    return !!(
+      ("ontouchstart" in window) ||
+      (navigator.maxTouchPoints > 0) ||
+      (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+      (ga && !!ga.getGameAttribute("RunningOnMobile")) ||
+      !!window.__SHOW_MOBILE_CONTROLS__
+    );
+  }
+
+  function clearMobileMorphButtons() {
+    if (gState.mobOverlayEl && gState.mobOverlayEl.parentNode) {
+      gState.mobOverlayEl.parentNode.removeChild(gState.mobOverlayEl);
+    }
+    gState.mobOverlayEl = null;
+    gState.mobLastKey = "";
+  }
+
+  function syncMobileMorphButtons(inActiveFight, h) {
+    if (!inActiveFight || isEnginePaused() || !isMobileControlsVisible() || (h && h["2player"]) || gState.phase === "finish_hold") {
+      clearMobileMorphButtons();
+      return;
+    }
+    var host = document.getElementById("noncontent");
+    if (!host) return;
+    var key = gState.phase + ":" + gState.attacker;
+    if (gState.mobLastKey === key && gState.mobOverlayEl) return;
+    gState.mobLastKey = key;
+
+    if (!gState.mobOverlayEl) {
+      var ov = document.createElement("div");
+      ov.id = "grp-mobile-overlay";
+      host.appendChild(ov);
+      gState.mobOverlayEl = ov;
+    }
+    gState.mobOverlayEl.innerHTML = "";
+
+    function addMobBtn(slotCls, colorCls, label, onDown, onUp) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "grp-mob-btn " + colorCls + " " + slotCls;
+      if (window.BSMMA_FONT && typeof window.BSMMA_FONT.render === "function") {
+        window.BSMMA_FONT.render(btn, label, {
+          color: colorCls === "gold" ? "#fff6b8" : "#bfe0ff",
+          scale: label.length > 7 ? 0.52 : 0.65,
+          outline: false,
+          shadow: true,
+          letterSpacing: 1
+        });
+      } else {
+        btn.textContent = label;
+      }
+      btn.addEventListener("pointerdown", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        btn.classList.add("pressed");
+        if (typeof onDown === "function") onDown();
+      });
+      var endFn = function (ev) {
+        if (ev) ev.stopPropagation();
+        btn.classList.remove("pressed");
+        if (typeof onUp === "function") onUp();
+      };
+      btn.addEventListener("pointerup", endFn);
+      btn.addEventListener("pointerleave", endFn);
+      btn.addEventListener("pointercancel", endFn);
+      gState.mobOverlayEl.appendChild(btn);
+    }
+
+    var topIsP1 = (gState.attacker === 1);
+    if (gState.phase === "idle") {
+      addMobBtn("slot-td", "navy", "TAKEDOWN", function () { attemptTakedown(1); });
+    } else if (gState.phase === "sprawl") {
+      if (topIsP1) {
+        addMobBtn("slot-cross", "gold", "DRIVE", doSprawlDrive);
+        addMobBtn("slot-jab", "navy", "DRIVE", doSprawlDrive);
+      } else {
+        addMobBtn("slot-block", "navy", "SPRAWL", doSprawlStuff);
+        addMobBtn("slot-uppercut", "gold", "SPRAWL", doSprawlStuff);
+      }
+    } else if (gState.phase === "gnp") {
+      if (topIsP1) {
+        addMobBtn("slot-uppercut", "gold", "SUBMIT", enterSubmission);
+        addMobBtn("slot-cross", "gold", "L PUNCH", function () { doTopStrike(1); });
+        addMobBtn("slot-jab", "navy", "R PUNCH", function () { doTopStrike(2); });
+      } else {
+        addMobBtn("slot-block", "navy", "BLOCK",
+          function () { gState.keys.blockHold = true; },
+          function () { gState.keys.blockHold = false; });
+        addMobBtn("slot-cross", "gold", "ESCAPE", doBottomScrambleTap);
+        addMobBtn("slot-jab", "navy", "ESCAPE", doBottomScrambleTap);
+      }
+    } else if (gState.phase === "sub") {
+      addMobBtn("slot-block", "navy", "LEFT",
+        function () { gState.touchDir = -1; },
+        function () { if (gState.touchDir === -1) gState.touchDir = 0; });
+      addMobBtn("slot-uppercut", "gold", "LEFT",
+        function () { gState.touchDir = -1; },
+        function () { if (gState.touchDir === -1) gState.touchDir = 0; });
+      addMobBtn("slot-cross", "gold", "RIGHT",
+        function () { gState.touchDir = 1; },
+        function () { if (gState.touchDir === 1) gState.touchDir = 0; });
+      addMobBtn("slot-jab", "navy", "RIGHT",
+        function () { gState.touchDir = 1; },
+        function () { if (gState.touchDir === 1) gState.touchDir = 0; });
+    }
+  }
+
   function tick(Engine, Script) {
     gState.Engine = Engine;
     gState.Script = Script;
@@ -1238,12 +1353,14 @@
 
     var inActiveFight = !!(h && !h.RoundOver && !h.fightOver && !h.P1out && !h.p2out);
     if (!inActiveFight) {
+      clearMobileMorphButtons();
       if (gState.phase !== "idle") finishRecoveryToIdle();
       return;
     }
 
     ensureHud();
     ensureFighterRigsLoaded();
+    syncMobileMorphButtons(inActiveFight, h);
 
     var now = Date.now();
     var dt = gState.lastTickMs ? Math.min(0.05, Math.max(0.004, (now - gState.lastTickMs) / 1000)) : 0.016;
@@ -1316,6 +1433,7 @@
     gState.keys.blockHold = false;
     gState.touchDir = 0;
     clearTopPill();
+    clearMobileMorphButtons();
     if (gState.canvasEl && gState.canvasEl.parentNode) gState.canvasEl.parentNode.removeChild(gState.canvasEl);
     gState.canvasEl = null;
     gState.ctx = null;
