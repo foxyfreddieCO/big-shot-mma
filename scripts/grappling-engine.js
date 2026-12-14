@@ -64,7 +64,7 @@
     subTapMeter: 0,
     subEscapeMeter: 0,
     subZoneDeg: 270,       // Attacker crimson arc center (deg)
-    subZoneSpan: 60,       // Tighter attacker crimson arc (harder to submit!)
+    subZoneSpan: 68,       // Attacker crimson arc width (deg)
     subMarkerDeg: 270,     // Defender gold escape arc center (deg)
     subAiDir: 1,
     subAiFlipAt: 0,
@@ -361,8 +361,8 @@
     gState.subTapMeter = 12;
     gState.subEscapeMeter = 0;
     gState.subZoneDeg = 270;
-    gState.subMarkerDeg = normDeg(270 + (Math.random() < 0.5 ? -44 : 44));
-    gState.subZoneSpan = 60;
+    gState.subMarkerDeg = normDeg(270 + (Math.random() < 0.5 ? -40 : 40));
+    gState.subZoneSpan = 68;
     gState.subAiDir = Math.random() < 0.5 ? 1 : -1;
     gState.subAiFlipAt = now + 440;
     gState.touchDir = 0;
@@ -728,6 +728,13 @@
     ctx.restore();
   }
 
+  // Defender's gold area starts wider (42 deg -> half 21) so subs are catchable,
+  // and gradually narrows as they near escaping (min 24 deg -> half 12, never super small!)
+  function getSubMarkerHalfSpan() {
+    var escFrac = Math.max(0, Math.min(1, gState.subEscapeMeter / 100));
+    return 21 - 9 * escFrac;
+  }
+
   // ==================== TRUE 16-BIT PIXEL-ART CIRCULAR SUBMISSION WHEEL ====================
   function drawSubmissionWheel(ctx, vw, vh, now) {
     var W = 96;
@@ -746,7 +753,8 @@
     var tapPct = Math.max(0, Math.min(1, gState.subTapMeter / 100));
     var escPct = Math.max(0, Math.min(1, gState.subEscapeMeter / 100));
     var halfSpan = gState.subZoneSpan * 0.5;
-    var locked = angleDiffDeg(gState.subMarkerDeg, gState.subZoneDeg) <= (halfSpan + 7);
+    var mHalf = getSubMarkerHalfSpan();
+    var locked = angleDiffDeg(gState.subMarkerDeg, gState.subZoneDeg) <= (halfSpan + mHalf - 2);
     var pulse = (Math.floor(now / 140) % 2 === 0);
 
     // Pixel-exact radial ring rasterizer (ZERO anti-aliasing — pure chunky 16-bit pixel art!)
@@ -775,7 +783,7 @@
         }
         // Main Chase Track Ring (31.5..42.5)
         if (dist >= 31.5) {
-          var inMarker = angleDiffDeg(deg, gState.subMarkerDeg) <= 10;
+          var inMarker = angleDiffDeg(deg, gState.subMarkerDeg) <= mHalf;
           var inZone = angleDiffDeg(deg, gState.subZoneDeg) <= halfSpan;
           if (inMarker) {
             if (dist >= 41 || dist <= 33) setPx(idx, 0, 0, 0, 255);
@@ -1258,24 +1266,23 @@
       if (p1Dir === 0) p1Dir = gState.touchDir;
       var p2Dir = (gState.keys.p2Right ? 1 : 0) - (gState.keys.p2Left ? 1 : 0);
 
-      // Bottom defender gets a clear speed advantage on the wheel so submissions are hard & earned!
-      var zoneRotSpeed = 165;   // Attacker deg/sec (slower)
-      var markerRotSpeed = 255; // Bottom defender deg/sec (faster!)
+      // Slight bottom speed edge (catchable!) + wider gold defender area that narrows as they near escape!
+      var zoneRotSpeed = 195;   // Attacker deg/sec
+      var markerRotSpeed = 218; // Bottom defender deg/sec (modest edge)
 
       if (topIsP1Sub) {
         gState.subZoneDeg = normDeg(gState.subZoneDeg + p1Dir * zoneRotSpeed * dt);
         if (gState.twoPlayer) {
           gState.subMarkerDeg = normDeg(gState.subMarkerDeg + p2Dir * markerRotSpeed * dt);
         } else {
-          // CPU defender actively escapes at high speed & jukes direction!
+          // CPU defender dodges at a fair, readable pace
           if (now >= gState.subAiFlipAt) {
-            gState.subAiFlipAt = now + (320 + Math.random() * 440) / diffMult;
+            gState.subAiFlipAt = now + (420 + Math.random() * 500) / diffMult;
             var rel = normDeg(gState.subMarkerDeg - gState.subZoneDeg);
-            // Bias away from attacker's crimson zone
             gState.subAiDir = (rel < 180) ? 1 : -1;
-            if (Math.random() < 0.28) gState.subAiDir *= -1;
+            if (Math.random() < 0.34) gState.subAiDir *= -1;
           }
-          gState.subMarkerDeg = normDeg(gState.subMarkerDeg + gState.subAiDir * (195 * diffMult) * dt);
+          gState.subMarkerDeg = normDeg(gState.subMarkerDeg + gState.subAiDir * (158 * diffMult) * dt);
         }
       } else {
         gState.subMarkerDeg = normDeg(gState.subMarkerDeg + p1Dir * markerRotSpeed * dt);
@@ -1290,14 +1297,15 @@
         }
       }
 
-      var locked = angleDiffDeg(gState.subMarkerDeg, gState.subZoneDeg) <= (gState.subZoneSpan * 0.5 + 7);
+      var curMHalf = getSubMarkerHalfSpan();
+      var locked = angleDiffDeg(gState.subMarkerDeg, gState.subZoneDeg) <= (gState.subZoneSpan * 0.5 + curMHalf - 2);
       var defHpSub = Number(topIsP1Sub ? (h.P2HP || 40) : (h.P1HP || 40));
-      var lowHpBonus = defHpSub < 25 ? 1.40 : (defHpSub < 45 ? 1.15 : 0.90);
+      var lowHpBonus = defHpSub < 25 ? 1.38 : (defHpSub < 45 ? 1.15 : 0.96);
 
       if (locked) {
-        gState.subTapMeter = Math.min(100, gState.subTapMeter + dt * 15.5 * lowHpBonus);
+        gState.subTapMeter = Math.min(100, gState.subTapMeter + dt * 18.5 * lowHpBonus);
       } else {
-        gState.subEscapeMeter = Math.min(100, gState.subEscapeMeter + dt * 23.0);
+        gState.subEscapeMeter = Math.min(100, gState.subEscapeMeter + dt * 19.5);
       }
 
       if (gState.vignetteEl) {
