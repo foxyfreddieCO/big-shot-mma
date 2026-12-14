@@ -3478,13 +3478,20 @@
         if (window.__SHOW_MOBILE_CONTROLS__ && !("ontouchstart" in window)) {
           this._EnableMultiTouch = false;
         }
-        return origOsbInit.apply(this, arguments);
+        var rInit = origOsbInit.apply(this, arguments);
+        if (this.actor) {
+          if (!Array.isArray(state.osbActors)) state.osbActors = [];
+          if (state.osbActors.indexOf(this.actor) === -1) state.osbActors.push(this.actor);
+        }
+        return rInit;
       };
       var OSB_CTRL_TO_ACTION = { right: "jab", left: "cross", action2: "uppercut", action1: "block" };
       ["_event_OnActor", "_event_OnActor2", "_event_OnActor3", "_event_OnActor4", "_event_MultiTouch", "_event_MultiTouch2", "_event_MultiTouch3"].forEach(function (mName) {
         if (typeof OnScreenBtn.prototype[mName] === "function") {
           var origM = OnScreenBtn.prototype[mName];
           OnScreenBtn.prototype[mName] = function () {
+            // Never let standing mobile buttons steal touches while grappling is active!
+            if (window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive()) return;
             var wasDown = !!(this._Down || (this._TouchingIDs && this._TouchingIDs.length > 0));
             var inOnline = !!window.__ONLINE_FIGHT_ACTIVE__;
             var res;
@@ -3531,6 +3538,10 @@
         if (!gaK) return false;
         return !!(getFirstActor(Script, 94) || gaK.getGameAttribute("P1out") || gaK.getGameAttribute("p2out"));
       } catch (e) { return false; }
+    };
+
+    window.BSMMA_IS_IN_FIGHT_SCENE = function () {
+      return !!(Script && isFightScene(Script));
     };
 
     // Cleanly abort an active Stencyl fight scene back to the idle menu scene (stops all fight SFX & physics)
@@ -3635,12 +3646,25 @@
               var a = hiddenGrappleActors[i];
               if (actorAlive(a) && typeof a.set_alpha === "function") a.set_alpha(0);
             }
+            // Also hide the 4 native standing mobile pads so morphed grappling pads NEVER overlap them!
+            if (Array.isArray(state.osbActors)) {
+              for (var oi = 0; oi < state.osbActors.length; oi++) {
+                var oa = state.osbActors[oi];
+                if (actorAlive(oa) && typeof oa.set_alpha === "function") oa.set_alpha(0);
+              }
+            }
           } else {
             for (var j = 0; j < hiddenGrappleActors.length; j++) {
               var a2 = hiddenGrappleActors[j];
               if (actorAlive(a2) && typeof a2.set_alpha === "function") a2.set_alpha(1);
             }
             hiddenGrappleActors = [];
+            if (Array.isArray(state.osbActors)) {
+              for (var oj = 0; oj < state.osbActors.length; oj++) {
+                var oa2 = state.osbActors[oj];
+                if (actorAlive(oa2) && typeof oa2.set_alpha === "function") oa2.set_alpha(1);
+              }
+            }
           }
         } catch (e) {}
       },
@@ -7510,6 +7534,8 @@
     if (Engine.engine && typeof Engine.engine.unpause === "function") {
       try { Engine.engine.unpause(); } catch (e) {}
     }
+    window.__FIGHT_LAUNCH_GRACE_UNTIL__ = Date.now() + 6000;
+    state.osbActors = [];
     if (state.subFinishTimer) { clearTimeout(state.subFinishTimer); state.subFinishTimer = null; }
 
     // Sync full-bleed ambient arena backdrop behind the 16:9 fight canvas (eliminates black sidebars!)
@@ -7679,6 +7705,8 @@
     if (Engine.engine && typeof Engine.engine.unpause === "function") {
       try { Engine.engine.unpause(); } catch (e) {}
     }
+    window.__FIGHT_LAUNCH_GRACE_UNTIL__ = Date.now() + 6000;
+    state.osbActors = [];
     if (state.subFinishTimer) { clearTimeout(state.subFinishTimer); state.subFinishTimer = null; }
 
     var ga = Engine.engine;

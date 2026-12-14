@@ -1746,7 +1746,7 @@
     fadeWithAction: fadeWithAction,
     hideAllMenusForFight: function () {
       uiState.inFight = true;
-      window.__FIGHT_LAUNCH_GRACE_UNTIL__ = Date.now() + 3000;
+      window.__FIGHT_LAUNCH_GRACE_UNTIL__ = Date.now() + 6000;
       showScreen("in_fight");
       var sm = document.getElementById("story-career-modal");
       if (sm && !window.__STORY_CAREER_OPEN__) {
@@ -1760,6 +1760,7 @@
     },
     setMainMenuVisible: function (visible) {
       if (Date.now() < (window.__FIGHT_LAUNCH_GRACE_UNTIL__ || 0)) return;
+      if (typeof window.BSMMA_IS_IN_FIGHT_SCENE === "function" && window.BSMMA_IS_IN_FIGHT_SCENE()) return;
       var posterEl = document.getElementById("bsmma-event-poster-overlay");
       if (window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || (posterEl && posterEl.classList.contains("visible"))) return;
       if (visible && uiState.activeScreen === "in_fight" && !window.__STORY_CAREER_OPEN__) {
@@ -1773,6 +1774,7 @@
     },
     syncCanvasState: function (isInFight) {
       if (Date.now() < (window.__FIGHT_LAUNCH_GRACE_UNTIL__ || 0)) return;
+      if (typeof window.BSMMA_IS_IN_FIGHT_SCENE === "function" && window.BSMMA_IS_IN_FIGHT_SCENE()) return;
       var posterEl = document.getElementById("bsmma-event-poster-overlay");
       if (window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || (posterEl && posterEl.classList.contains("visible"))) return;
       if (!isInFight && uiState.inFight && uiState.activeScreen === "in_fight" && !window.__STORY_CAREER_OPEN__) {

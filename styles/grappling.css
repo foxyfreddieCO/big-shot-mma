@@ -227,13 +227,12 @@
 }
 
 /* =========================================================================
-   MOBILE 1:1 MORPHING BUTTONS (Mounted inside #noncontent over native pads)
-   Matches native BLOCK / UPPERCUT / CROSS / JAB colors, bevel & press anim!
+   MOBILE 1:1 MORPHING BUTTONS (Mounted ABOVE #grp-live-canvas & aligned to
+   exact #openfl-content canvas rect so iPad/iPhone/Android NEVER overlap!)
    ========================================================================= */
 #grp-mobile-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 55;
+  position: fixed;
+  z-index: 8700;
   pointer-events: none;
   touch-action: none;
   user-select: none;
@@ -274,10 +273,10 @@
   background: linear-gradient(180deg, #e5ad00 0%, #c89200 100%);
   color: #fff6b8;
 }
-/* Exact slot coordinates matching native BLOCK, UPPERCUT, CROSS, JAB + TAKEDOWN */
-.grp-mob-btn.slot-block    { left: 1.9%;  bottom: 1.8%;  width: 11.4%; height: 11.8%; }
-.grp-mob-btn.slot-uppercut { left: 15.3%; bottom: 1.8%;  width: 11.4%; height: 11.8%; }
-.grp-mob-btn.slot-cross    { right: 15.3%; bottom: 1.8%; width: 11.4%; height: 11.8%; }
-.grp-mob-btn.slot-jab      { right: 1.9%;  bottom: 1.8%; width: 11.4%; height: 11.8%; }
-.grp-mob-btn.slot-td       { left: 1.9%;  bottom: 15.8%; width: 11.4%; height: 11.8%; }
+/* Exact slot coordinates inside the 16:9 fight canvas rect (matches native BLOCK/UPPERCUT/CROSS/JAB) */
+.grp-mob-btn.slot-block    { left: 1.5%;  bottom: 2.2%;  width: 12.2%; height: 14.5%; }
+.grp-mob-btn.slot-uppercut { left: 15.0%; bottom: 2.2%;  width: 12.2%; height: 14.5%; }
+.grp-mob-btn.slot-cross    { right: 15.0%; bottom: 2.2%; width: 12.2%; height: 14.5%; }
+.grp-mob-btn.slot-jab      { right: 1.5%;  bottom: 2.2%; width: 12.2%; height: 14.5%; }
+.grp-mob-btn.slot-td       { left: 1.5%;  bottom: 18.8%; width: 12.2%; height: 12.2%; }
 

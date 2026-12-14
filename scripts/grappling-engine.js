@@ -114,7 +114,23 @@
     return isOnlineGuest() ? 2 : 1;
   }
 
+  function isAnyMenuOverlayOpen() {
+    if (window.__FIGHT_NOW_OPEN__ || window.__ONLINE_HUB_OPEN__ || window.__STORY_CAREER_OPEN__ ||
+        window.__CHAMP_VENUE_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ ||
+        window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || window.__CAF_STUDIO_OPEN__) {
+      return true;
+    }
+    var mainSc = document.getElementById("screen-main-menu");
+    if (mainSc && !mainSc.hidden) return true;
+    var splashSc = document.getElementById("screen-title-splash");
+    if (splashSc && !splashSc.hidden) return true;
+    var setSc = document.getElementById("screen-settings");
+    if (setSc && !setSc.hidden) return true;
+    return false;
+  }
+
   function isGrapplingTestActive() {
+    if (isAnyMenuOverlayOpen()) return false;
     var em = window.__EXTRA_MODE_FIGHT__;
     if (em && (em.boxingMode || em.kickboxingMode || em.noGrappling)) return false;
     return true;
@@ -1669,24 +1685,41 @@
     gState.mobLastKey = "";
   }
 
+  function alignMobileOverlayToCanvas() {
+    if (!gState.mobOverlayEl) return;
+    var target = document.querySelector("#openfl-content canvas") || document.getElementById("noncontent");
+    if (!target) return;
+    var r = target.getBoundingClientRect();
+    if (r.width > 40 && r.height > 40) {
+      gState.mobOverlayEl.style.left = Math.round(r.left) + "px";
+      gState.mobOverlayEl.style.top = Math.round(r.top) + "px";
+      gState.mobOverlayEl.style.width = Math.round(r.width) + "px";
+      gState.mobOverlayEl.style.height = Math.round(r.height) + "px";
+    }
+  }
+
   function syncMobileMorphButtons(inActiveFight, h) {
     if (!inActiveFight || isEnginePaused() || !isMobileControlsVisible() || (h && h["2player"] && !isOnline()) || gState.phase === "finish_hold") {
       clearMobileMorphButtons();
       return;
     }
-    var host = document.getElementById("noncontent");
-    if (!host) return;
+    ensureHud();
+    if (!gState.hudEl) return;
     var amITop = (gState.attacker === mySide());
     var key = gState.phase + ":" + (amITop ? "top" : "bot") + ":" + (isOnlineGuest() ? "g" : "h");
-    if (gState.mobLastKey === key && gState.mobOverlayEl) return;
+    if (gState.mobLastKey === key && gState.mobOverlayEl) {
+      alignMobileOverlayToCanvas();
+      return;
+    }
     gState.mobLastKey = key;
 
     if (!gState.mobOverlayEl) {
       var ov = document.createElement("div");
       ov.id = "grp-mobile-overlay";
-      host.appendChild(ov);
+      gState.hudEl.appendChild(ov);
       gState.mobOverlayEl = ov;
     }
+    alignMobileOverlayToCanvas();
     gState.mobOverlayEl.innerHTML = "";
 
     function addMobBtn(slotCls, colorCls, label, onDown, onUp) {
