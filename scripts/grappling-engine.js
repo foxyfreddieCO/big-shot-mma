@@ -85,6 +85,7 @@
     lastOnlineBroadcastMs: 0,
     lastGuestWheelSent: 0,
     lastGuestBlockSent: false,
+    netTarget: { sp: 50, esc: 0, subT: 0, subE: 0, subZ: 270, subM: 270, hasData: false },
     // Refs
     Engine: null,
     Script: null,
@@ -136,10 +137,36 @@
     return true;
   }
 
+  function lerpAngleDeg(cur, target, t) {
+    var diff = ((target - cur + 540) % 360) - 180;
+    return normDeg(cur + diff * t);
+  }
+
   function sendGuestInput(act, extra) {
     if (!isOnlineGuest() || !window.BSMMA_ONLINE || typeof window.BSMMA_ONLINE.sendData !== "function") return;
     var msg = Object.assign({ t: "grp_in", act: act }, extra || {});
     window.BSMMA_ONLINE.sendData(msg);
+
+    // Zero-latency local visual prediction on Guest so P2 feels 1:1 as snappy as Host (P1)!
+    var now = Date.now();
+    if (act === "drive" && gState.phase === "sprawl" && gState.attacker === 2) {
+      gState.sprawlMeter = Math.min(99, gState.sprawlMeter + 6.5);
+      playSfx("select");
+    } else if (act === "sprawl" && gState.phase === "sprawl" && gState.attacker === 1) {
+      gState.sprawlMeter = Math.max(1, gState.sprawlMeter - 9.0);
+      playSfx("block");
+    } else if (act === "escape" && gState.phase === "gnp" && gState.attacker === 1 && !gState.bottomBlocking) {
+      gState.escapeMeter = Math.min(99, gState.escapeMeter + 7.5);
+      playSfx("select");
+    } else if (act === "block" && gState.phase === "gnp" && gState.attacker === 1) {
+      gState.bottomBlocking = !!(extra && extra.val);
+    } else if (act === "strike" && gState.phase === "gnp" && gState.attacker === 2 && now >= gState.topStrikeCdUntil) {
+      var isR = extra && extra.kind === 2;
+      gState.topStrikeCdUntil = now + (isR ? 265 : 225);
+      gState.topStrikeKind = isR ? 2 : 1;
+      gState.topStrikeStartMs = now;
+      gState.topStrikeAnimUntil = now + 230;
+    }
   }
 
   function broadcastHostState(evObj) {
@@ -724,6 +751,8 @@
     playSfx("select");
     if (gState.escapeMeter >= 100) {
       releaseToStanding("SCRAMBLE!", 0);
+    } else if (isOnlineHost() && Date.now() - gState.lastOnlineBroadcastMs >= 16) {
+      broadcastHostState();
     }
   }
 
@@ -733,6 +762,7 @@
     var driveGain = Math.max(6.8, Math.min(10.8, 8.6 + (atkS.takedown - 5) * 0.42));
     gState.sprawlMeter = Math.min(100, gState.sprawlMeter + driveGain);
     if (gState.sprawlMeter >= 100) enterMatSlamToGnP();
+    else if (isOnlineHost() && Date.now() - gState.lastOnlineBroadcastMs >= 16) broadcastHostState();
   }
 
   function doSprawlStuff() {
@@ -743,6 +773,8 @@
     playSfx("block");
     if (gState.sprawlMeter <= 0) {
       releaseToStanding("SPRAWL!", gState.attacker);
+    } else if (isOnlineHost() && Date.now() - gState.lastOnlineBroadcastMs >= 16) {
+      broadcastHostState();
     }
   }
 
@@ -1659,8 +1691,8 @@
       }
     }
 
-    // Periodic 22Hz Host -> Guest authoritative state broadcast during active grappling
-    if (isOnlineHost() && now - gState.lastOnlineBroadcastMs >= 45) {
+    // Periodic 40Hz Host -> Guest authoritative state broadcast during active grappling (silky smooth for P2!)
+    if (isOnlineHost() && now - gState.lastOnlineBroadcastMs >= 25) {
       broadcastHostState();
     }
   }
@@ -1902,7 +1934,13 @@
       doTopStrike(msg.kind === 2 ? 2 : 1);
     } else if (msg.act === "sub" && gState.phase === "gnp" && gState.attacker === 2) {
       enterSubmissionAttempt();
-    } else if (msg.act === "deny" && gState.phase === "sub_deny" && gState.attacker === 1) {
+    } else if (msg.act === "deny" && gState.attacker === 1 &&
+        (gState.phase === "sub_deny" || (gState.phase === "sub" && (Date.now() - gState.phaseStartMs) < 220))) {
+      // Fair online latency grace: honor Guest's DENY even if ping delayed it up to 220ms past sub_deny!
+      if (gState.phase === "sub") {
+        gState.phase = "sub_deny";
+        gState.subDenyGraceUntil = 0;
+      }
       doDenySubmission();
     } else if (msg.act === "block" && gState.phase === "gnp" && gState.attacker === 1) {
       gState.keys.p2BlockHold = !!msg.val;
@@ -1924,23 +1962,45 @@
     gState.phase = msg.ph || "idle";
     gState.attacker = msg.atk === 2 ? 2 : 1;
     if (typeof msg.mid === "number") gState.midPct = msg.mid;
-    if (typeof msg.sp === "number") gState.sprawlMeter = msg.sp;
-    if (typeof msg.esc === "number") gState.escapeMeter = msg.esc;
+    if (typeof msg.sp === "number") {
+      gState.netTarget.sp = msg.sp;
+      if (prevPhase !== gState.phase) gState.sprawlMeter = msg.sp;
+    }
+    if (typeof msg.esc === "number") {
+      gState.netTarget.esc = msg.esc;
+      if (prevPhase !== gState.phase) gState.escapeMeter = msg.esc;
+    }
     gState.bottomBlocking = !!msg.blk;
     if (typeof msg.hurt === "number" && msg.hurt > 0) gState.bottomHurtUntil = now + msg.hurt;
     if (typeof msg.stk === "number") gState.topStrikeKind = msg.stk;
     if (typeof msg.stkRem === "number" && msg.stkRem > 0) {
-      gState.topStrikeAnimUntil = now + msg.stkRem;
-      gState.topStrikeStartMs = now - Math.max(0, 230 - msg.stkRem);
+      // Don't reset Guest's own locally predicted punch if already mid-swing
+      if (gState.attacker !== 2 || now >= gState.topStrikeAnimUntil - 40) {
+        gState.topStrikeAnimUntil = now + msg.stkRem;
+        gState.topStrikeStartMs = now - Math.max(0, 230 - msg.stkRem);
+      }
     }
     if (msg.subN) gState.subName = msg.subN;
     if (typeof msg.sdDur === "number" && msg.sdDur > 0) gState.subDenyDurMs = msg.sdDur;
     if (typeof msg.sdRem === "number") gState.subDenyEndsAt = now + msg.sdRem;
     if (typeof msg.subSp === "number" && msg.subSp > 20) gState.subZoneSpan = msg.subSp;
-    if (typeof msg.subT === "number") gState.subTapMeter = msg.subT;
-    if (typeof msg.subE === "number") gState.subEscapeMeter = msg.subE;
-    if (typeof msg.subZ === "number") gState.subZoneDeg = msg.subZ;
-    if (typeof msg.subM === "number") gState.subMarkerDeg = msg.subM;
+    if (typeof msg.subT === "number") {
+      gState.netTarget.subT = msg.subT;
+      if (prevPhase !== gState.phase) gState.subTapMeter = msg.subT;
+    }
+    if (typeof msg.subE === "number") {
+      gState.netTarget.subE = msg.subE;
+      if (prevPhase !== gState.phase) gState.subEscapeMeter = msg.subE;
+    }
+    if (typeof msg.subZ === "number") {
+      gState.netTarget.subZ = msg.subZ;
+      if (prevPhase !== gState.phase) gState.subZoneDeg = msg.subZ;
+    }
+    if (typeof msg.subM === "number") {
+      gState.netTarget.subM = msg.subM;
+      if (prevPhase !== gState.phase) gState.subMarkerDeg = msg.subM;
+    }
+    gState.netTarget.hasData = true;
 
     // Exact Host-authoritative HP sync on every grappling snapshot!
     var h = getGameAttrs();
@@ -2074,13 +2134,46 @@
     gState.lastTickMs = now;
 
     if (gState.phase !== "idle") {
-      // Online Guest renders strictly from Host's authoritative snapshots!
+      // Online Guest: 60fps local prediction + smooth interpolation toward Host's authoritative 40Hz snapshots!
       if (isOnlineGuest()) {
         h.canPunch = false;
         h.canPunch2 = false;
-        if (gState.phase === "sub" && gState.vignetteEl) {
-          var aG = Math.max(0, (gState.subTapMeter - 25) / 110);
-          gState.vignetteEl.style.boxShadow = "inset 0 0 110px rgba(225, 14, 45, " + aG.toFixed(2) + ")";
+        var nt = gState.netTarget;
+        var blend = Math.min(1, dt * 16);
+        if (nt && nt.hasData) {
+          gState.sprawlMeter += (nt.sp - gState.sprawlMeter) * blend;
+          gState.escapeMeter += (nt.esc - gState.escapeMeter) * blend;
+          gState.subTapMeter += (nt.subT - gState.subTapMeter) * blend;
+          gState.subEscapeMeter += (nt.subE - gState.subEscapeMeter) * blend;
+        }
+        if (gState.phase === "sub") {
+          var guestDir = (gState.keys.p1Right ? 1 : 0) - (gState.keys.p1Left ? 1 : 0);
+          if (guestDir === 0) guestDir = gState.touchDir;
+          var guestIsTop = (gState.attacker === 2);
+          var angBlend = Math.min(1, dt * 18);
+          if (guestIsTop) {
+            // Guest controls red zone directly at 60fps; smoothly interpolate Host's gold marker
+            gState.subZoneDeg = normDeg(gState.subZoneDeg + guestDir * 195 * dt);
+            if (nt && nt.hasData) {
+              if (angleDiffDeg(gState.subZoneDeg, nt.subZ) > 14) {
+                gState.subZoneDeg = lerpAngleDeg(gState.subZoneDeg, nt.subZ, Math.min(1, dt * 8));
+              }
+              gState.subMarkerDeg = lerpAngleDeg(gState.subMarkerDeg, nt.subM, angBlend);
+            }
+          } else {
+            // Guest controls gold marker directly at 60fps; smoothly interpolate Host's red zone
+            gState.subMarkerDeg = normDeg(gState.subMarkerDeg + guestDir * 218 * dt);
+            if (nt && nt.hasData) {
+              if (angleDiffDeg(gState.subMarkerDeg, nt.subM) > 14) {
+                gState.subMarkerDeg = lerpAngleDeg(gState.subMarkerDeg, nt.subM, Math.min(1, dt * 8));
+              }
+              gState.subZoneDeg = lerpAngleDeg(gState.subZoneDeg, nt.subZ, angBlend);
+            }
+          }
+          if (gState.vignetteEl) {
+            var aG = Math.max(0, (gState.subTapMeter - 25) / 110);
+            gState.vignetteEl.style.boxShadow = "inset 0 0 110px rgba(225, 14, 45, " + aG.toFixed(2) + ")";
+          }
         }
         renderLiveGrappleCanvas(now);
         return;
