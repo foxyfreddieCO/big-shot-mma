@@ -1,0 +1,2483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+	<meta name="apple-mobile-web-app-title" content="Big Shot MMA">
+	<meta name="theme-color" content="#000000">
+	<title>Big Shot MMA</title>
+	<link rel="icon" type="image/png" href="./favicon.png">
+	<link rel="apple-touch-icon" href="./favicon.png">
+	<link rel="stylesheet" href="./styles/broadcast-overlays.css">
+	<link rel="stylesheet" href="./styles/story-studio.css">
+	<link rel="stylesheet" href="./styles/event-poster.css?v=2">
+	<link rel="preload" as="image" href="./assets/backgrounds/fight_now_bg.jpg">
+	<link rel="stylesheet" href="./styles/grappling.css?v=6">
+	<link rel="stylesheet" href="./styles/soundtrack-player.css?v=30">
+	<link rel="stylesheet" href="./styles/mobile-touch.css">
+	<link rel="stylesheet" href="./styles/menu-polish.css?v=25">
+	<link rel="stylesheet" href="./styles/online-mode.css?v=29">
+
+	<!-- Preserve WebGL drawing buffer for clean frame capture -->
+	<script>
+		(function () {
+			var orig = HTMLCanvasElement.prototype.getContext;
+			HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+				if (type === "webgl" || type === "experimental-webgl" || type === "webgl2") {
+					attrs = Object.assign({}, attrs || {}, { preserveDrawingBuffer: true });
+				}
+				return orig.call(this, type, attrs);
+			};
+		})();
+	</script>
+
+	<!-- Centralized Asset Registry & Overrides (loaded BEFORE engine boot) -->
+	<script src="./config/asset-registry.js?v=6"></script>
+	<script>
+		// When double-clicking index.html directly (file://), load the offline asset bundle
+		// so Chrome & Safari run with zero CORS or tainted-canvas errors. Over http:// this is skipped.
+		if (window.location && (window.location.protocol === "file:" || window.location.search.indexOf("forceOffline=1") !== -1)) {
+			document.write('<script src="./config/offline-assets.js"><\/script>');
+			document.write('<script src="./scripts/file-protocol-loader.js"><\/script>');
+		}
+	</script>
+	<script src="./config/fighter-overrides.js"></script>
+	<script src="./config/strings-overrides.js"></script>
+	<script src="./scripts/game-fonts.js"></script>
+	<script src="./scripts/poki-sdk.js"></script>
+	<script src="./scripts/BoxingPoki_customPreloader.js?v=2"></script>
+	<script src="./scripts/pixel-font.js"></script>
+	<script src="./scripts/fighter-renderer.js?v=4"></script>
+	<script src="./scripts/combat-core.js?v=57"></script>
+	<script src="./scripts/grappling-engine.js?v=23"></script>
+	<script src="./scripts/gamepad-controller.js?v=4"></script>
+	<script src="./scripts/sound-fx.js"></script>
+	<script src="./config/soundtrack.js"></script>
+	<script src="./scripts/soundtrack-player.js?v=29"></script>
+	<script src="./scripts/event-poster.js?v=2"></script>
+	<script src="./scripts/tale-of-the-tape.js?v=4"></script>
+	<script src="./scripts/pride-wheel.js"></script>
+	<script src="./assets/caf_base_bundle.js"></script>
+	<script src="./scripts/caf-engine.js?v=29"></script>
+	<script src="./scripts/story-mode.js?v=3"></script>
+	<script src="./scripts/online-net.js?v=36"></script>
+	<script src="./scripts/online-ui.js?v=37"></script>
+	<script src="./scripts/menu-controller.js?v=46"></script>
+
+	<style>
+		* { box-sizing: border-box; }
+		html, body {
+			margin: 0; padding: 0; width: 100%; height: 100%;
+			overflow: hidden; background: #000; color: #eee;
+			font-family: "Barlow Condensed", "Arial Narrow", Impact, system-ui, sans-serif;
+			user-select: none;
+		}
+		#stage-wrap {
+			position: relative; width: 100%; height: 100%;
+			display: flex; align-items: center; justify-content: center;
+			background: #000;
+			overflow: hidden;
+		}
+		#fight-ambient-bg {
+			position: absolute;
+			inset: -28px;
+			z-index: 1;
+			background: url("./assets/venues/venue_ufc.png") center/cover no-repeat;
+			filter: blur(18px) brightness(0.46) saturate(1.18);
+			transform: scale(1.06);
+			pointer-events: none;
+			transition: background-image 0.25s ease;
+		}
+		#noncontent {
+			position: relative;
+			z-index: 2;
+			width: min(100vw, calc(100vh * 600 / 337));
+			height: min(100vh, calc(100vw * 337 / 600));
+			box-shadow: 0 0 70px rgba(0, 0, 0, 0.92);
+		}
+		#noncontent canvas, .px-img {
+			image-rendering: -webkit-optimize-contrast;
+			image-rendering: crisp-edges;
+			image-rendering: pixelated;
+		}
+
+		/* Stripped-down shells for Main Menu, Modes, Settings & Post-Fight */
+		.dev-screen {
+			position: fixed; inset: 0; z-index: 500;
+			background: rgba(16, 16, 16, 0.92);
+			display: flex; flex-direction: column;
+			align-items: center; justify-content: center;
+			padding: 20px; overflow: auto;
+			font-family: system-ui, -apple-system, sans-serif;
+		}
+		.dev-screen[hidden] { display: none !important; }
+		.dev-box {
+			width: min(960px, 96vw);
+			border: 1px solid #444; background: #1a1a1a;
+			padding: 18px; display: flex; flex-direction: column; gap: 14px;
+		}
+		.dev-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+		.dev-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+		.dev-col { border: 1px solid #333; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+		.dev-screen button {
+			background: #2b2b2b; color: #eee; border: 1px solid #555;
+			padding: 7px 12px; cursor: pointer; font-size: 13px;
+		}
+		.dev-screen button:hover { background: #3b3b3b; }
+		.dev-screen button.selected { background: #eee; color: #111; font-weight: 700; }
+		pre { margin: 0; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px; background: #111; padding: 10px; border: 1px solid #333; }
+		h1, h2, h3 { margin: 0; font-weight: 600; }
+		.muted { color: #999; font-size: 12px; }
+
+		/* =========================================================================
+		   MAIN MENU — OFFICIAL BIG SHOT MMA DESIGN (1280x720 16:9 Scaled Stage)
+		   ========================================================================= */
+		#screen-main-menu {
+			position: fixed;
+			inset: 0;
+			z-index: 600;
+			background: #000000;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			overflow: hidden;
+		}
+		#screen-main-menu[hidden] { display: none !important; }
+
+		.mm-stage {
+			position: relative;
+			width: 1280px;
+			height: 720px;
+			flex-shrink: 0;
+			transform-origin: center center;
+			background: #000000;
+			image-rendering: pixelated;
+			overflow: hidden;
+		}
+		.mm-bg-motion {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 112%;
+			height: 112%;
+			z-index: 1;
+			pointer-events: none;
+			background: url("./assets/backgrounds/main_menu_bg.jpg") center/cover no-repeat;
+			image-rendering: pixelated;
+			will-change: transform, opacity;
+			animation: mmBgPanLoop 15s linear infinite;
+		}
+		@keyframes mmBgPanLoop {
+			0%   { transform: translate3d(0%, 0%, 0);       opacity: 0; }
+			6%   { transform: translate3d(-0.4%, -0.35%, 0); opacity: 1; }
+			88%  { transform: translate3d(-6.2%, -5.6%, 0);  opacity: 1; }
+			95%  { transform: translate3d(-6.7%, -6.1%, 0);  opacity: 0; }
+			96%  { transform: translate3d(0%, 0%, 0);        opacity: 0; }
+			100% { transform: translate3d(0%, 0%, 0);        opacity: 0; }
+		}
+		.mm-left-fade {
+			position: absolute;
+			top: 0;
+			bottom: 0;
+			left: 0;
+			width: 58%;
+			z-index: 5;
+			pointer-events: none;
+			background: linear-gradient(
+				90deg,
+				rgba(0, 0, 0, 0.90) 0%,
+				rgba(0, 0, 0, 0.72) 28%,
+				rgba(0, 0, 0, 0.40) 56%,
+				rgba(0, 0, 0, 0.12) 78%,
+				rgba(0, 0, 0, 0) 100%
+			);
+		}
+
+		.mm-logo-wrap {
+			position: absolute;
+			top: 20px;
+			left: 24px;
+			width: 446px;
+			height: 196px;
+			z-index: 10;
+			pointer-events: none;
+			filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.85));
+		}
+		.mm-logo-top, .mm-logo-bot {
+			position: absolute;
+			left: 0;
+			width: 100%;
+			height: auto;
+			image-rendering: pixelated;
+			display: block;
+		}
+		.mm-logo-top { top: 0; }
+		.mm-logo-bot { top: 18px; }
+
+		.mm-nav-list {
+			position: absolute;
+			left: 0;
+			top: 244px;
+			z-index: 20;
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 20px;
+		}
+
+		.mm-item {
+			position: relative;
+			appearance: none;
+			border: none;
+			padding: 0;
+			margin: 0;
+			background: transparent;
+			text-align: left;
+			cursor: pointer;
+			width: 430px;
+			height: 74px;
+			overflow: hidden;
+			transition: height 0.22s cubic-bezier(0.22, 1, 0.36, 1), width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+		}
+		.mm-item.selected {
+			width: 590px;
+			height: 132px;
+		}
+
+		.mm-item-bg {
+			position: absolute;
+			inset: 0;
+			background: url("./assets/UI/menu_magma.png") left center / cover no-repeat;
+			-webkit-mask-image: linear-gradient(90deg, #000000 0%, #000000 54%, rgba(0, 0, 0, 0.65) 74%, transparent 100%);
+			mask-image: linear-gradient(90deg, #000000 0%, #000000 54%, rgba(0, 0, 0, 0.65) 74%, transparent 100%);
+			filter: grayscale(100%) brightness(0.64) contrast(1.06);
+			opacity: 0.90;
+			transition: filter 0.24s ease, opacity 0.24s ease;
+		}
+		.mm-item.selected .mm-item-bg {
+			filter: grayscale(0%) brightness(1.04) contrast(1.08);
+			opacity: 0.98;
+		}
+
+		.mm-item-content {
+			position: relative;
+			z-index: 2;
+			height: 100%;
+			padding: 12px 24px 12px 24px;
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
+			justify-content: center;
+		}
+
+		.mm-title-pill {
+			display: inline-flex;
+			align-items: center;
+			background: transparent;
+			padding: 5px 0 3px 0;
+			transition: background-color 0.16s ease, padding 0.16s ease;
+		}
+		.mm-item.selected .mm-title-pill {
+			background: #ffffff;
+			padding: 7px 14px 5px 12px;
+			margin-left: -8px;
+			box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42);
+		}
+
+		.mm-item-desc {
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 18px;
+			font-weight: 500;
+			line-height: 1.24;
+			color: #ffffff;
+			text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+			max-width: 470px;
+			max-height: 0;
+			opacity: 0;
+			margin-top: 0;
+			overflow: hidden;
+			transition: max-height 0.22s ease, opacity 0.2s ease, margin-top 0.22s ease;
+		}
+		.mm-item.selected .mm-item-desc {
+			max-height: 54px;
+			opacity: 1;
+			margin-top: 8px;
+		}
+
+		/* =========================================================================
+		   FIGHT NOW SCREEN — OFFICIAL EA SPORTS UFC x 16-BIT ARCADE DESIGN
+		   Fixed 1280x720 16:9 stage scaled cleanly to any viewport
+		   ========================================================================= */
+		#screen-fight-now {
+			position: fixed;
+			inset: 0;
+			z-index: 600;
+			background: #050508 url("./assets/backgrounds/fight_now_bg.jpg") center/cover no-repeat;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			overflow: hidden;
+		}
+		#screen-fight-now[hidden] { display: none !important; }
+
+		.fn-stage {
+			position: relative;
+			width: 1280px;
+			height: 720px;
+			flex-shrink: 0;
+			transform-origin: center center;
+			background: #050508 url("./assets/backgrounds/fight_now_bg.jpg") center/cover no-repeat;
+			image-rendering: pixelated;
+			overflow: hidden;
+		}
+		/* Subtle bottom-to-top black fade: ABOVE fighters (z-10), BELOW portraits/VS/FIGHT (z-25..35) */
+		.fn-bottom-fade {
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			height: 62%;
+			z-index: 15;
+			pointer-events: none;
+			background: linear-gradient(
+				0deg,
+				rgba(0, 0, 0, 0.88) 0%,
+				rgba(0, 0, 0, 0.72) 20%,
+				rgba(0, 0, 0, 0.42) 44%,
+				rgba(0, 0, 0, 0.14) 68%,
+				rgba(0, 0, 0, 0) 90%
+			);
+		}
+
+		/* Top Controls Bar (Left: Mode/Diff/Random in matching style | Right: BACK) */
+		.fn-topbar {
+			position: absolute;
+			top: 18px;
+			left: 22px;
+			right: 22px;
+			z-index: 40;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			pointer-events: none;
+		}
+		.fn-top-left, .fn-top-right {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			pointer-events: auto;
+		}
+		.fn-top-sep {
+			width: 2px;
+			height: 24px;
+			background: rgba(255, 42, 68, 0.35);
+			margin: 0 2px;
+		}
+		.px-font-img {
+			display: block;
+			image-rendering: -webkit-optimize-contrast;
+			image-rendering: crisp-edges;
+			image-rendering: pixelated;
+			pointer-events: none;
+		}
+		/* True 16-Bit Pixel-Stepped Red-Glow Arcade Buttons (BACK, 1P/2P, EASY/PRO/CHAMP, RANDOM) */
+		.fn-pill-btn {
+			appearance: none;
+			position: relative;
+			background: transparent;
+			border: none;
+			padding: 0;
+			cursor: pointer;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			filter: drop-shadow(0 0 8px rgba(255, 24, 56, 0.58));
+			transition: transform 0.08s ease, filter 0.1s ease;
+		}
+		.fn-pill-frame {
+			display: inline-flex;
+			padding: 3px;
+			background: #d8102b;
+			clip-path: polygon(
+				0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0,
+				calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px,
+				100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%,
+				6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px)
+			);
+		}
+		.fn-pill-inner {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			background: #0a0306;
+			padding: 6px 12px;
+			min-height: 28px;
+			clip-path: polygon(
+				0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0,
+				calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
+				100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
+				4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px)
+			);
+		}
+		.fn-pill-btn:hover {
+			transform: scale(1.06);
+			filter: drop-shadow(0 0 14px rgba(255, 36, 66, 0.9));
+		}
+		.fn-pill-btn:hover .fn-pill-frame { background: #ff2e4c; }
+		.fn-pill-btn:hover .fn-pill-inner { background: #21070f; }
+		.fn-pill-btn:active {
+			transform: scale(0.96) translateY(1px);
+		}
+		.fn-pill-btn.active {
+			filter: drop-shadow(0 0 14px rgba(255, 24, 56, 0.88));
+		}
+		.fn-pill-btn.active .fn-pill-frame { background: #ff5570; }
+		.fn-pill-btn.active .fn-pill-inner { background: #e10e2d; }
+		.fn-back-btn .fn-pill-frame {
+			padding: 4px;
+			background: #e11430;
+		}
+		.fn-back-btn .fn-pill-inner {
+			padding: 7px 16px;
+			min-height: 36px;
+		}
+		.fn-back-btn {
+			filter: drop-shadow(0 0 12px rgba(255, 24, 56, 0.72));
+		}
+
+		/* Hero Face-Off Sprites Layer (HUGE close-up crisp pixel art, cropped at mid-thigh just like mockup!) */
+		.fn-faceoff-layer {
+			position: absolute;
+			inset: 0;
+			z-index: 10;
+			pointer-events: none;
+		}
+		.fn-fighter-wrap {
+			position: absolute;
+			bottom: -148px;
+			height: 750px;
+			display: flex;
+			align-items: flex-end;
+			justify-content: center;
+		}
+		.fn-fighter-wrap.p1 {
+			left: 24px;
+			width: 610px;
+			filter: drop-shadow(0 0 26px rgba(220, 18, 38, 0.34)) drop-shadow(0 14px 28px rgba(0, 0, 0, 0.92));
+		}
+		.fn-fighter-wrap.p2 {
+			right: 24px;
+			width: 610px;
+			filter: drop-shadow(0 0 26px rgba(30, 90, 235, 0.34)) drop-shadow(0 14px 28px rgba(0, 0, 0, 0.92));
+		}
+		.fn-fighter-sprite {
+			height: 100%;
+			width: auto;
+			object-fit: contain;
+			image-rendering: -webkit-optimize-contrast;
+			image-rendering: crisp-edges;
+			image-rendering: pixelated;
+			display: block;
+		}
+
+		/* Mid-Lower Nameplates + Star Ratings + Center Gold Venue Selector */
+		.fn-mid-band {
+			position: absolute;
+			left: 20px;
+			right: 20px;
+			bottom: 242px;
+			z-index: 25;
+			display: flex;
+			align-items: flex-end;
+			justify-content: space-between;
+			pointer-events: none;
+		}
+		.fn-nameplate {
+			width: 495px;
+			display: flex;
+			flex-direction: column;
+			gap: 1px;
+			text-shadow: 0 3px 10px rgba(0, 0, 0, 0.95), 0 2px 2px rgba(0, 0, 0, 0.95);
+		}
+		.fn-nameplate.p1 { align-items: flex-start; text-align: left; }
+		.fn-nameplate.p2 { align-items: flex-end; text-align: right; }
+
+		.fn-name-top-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+		.fn-first-name {
+			font-family: "Calibri", "Avenir Next Condensed", "Roboto", "Segoe UI", system-ui, sans-serif;
+			font-size: 46px;
+			font-weight: 700;
+			line-height: 0.92;
+			letter-spacing: 0.015em;
+			color: #ffffff;
+			text-transform: uppercase;
+			text-shadow: 0 0 14px rgba(255, 255, 255, 0.78), 0 0 28px rgba(255, 255, 255, 0.36), 0 3px 8px rgba(0, 0, 0, 0.95);
+		}
+		.fn-last-name {
+			font-family: "Calibri", "Avenir Next Condensed", "Roboto", "Segoe UI", system-ui, sans-serif;
+			font-size: 54px;
+			font-weight: 700;
+			line-height: 0.92;
+			letter-spacing: 0.015em;
+			color: #ffffff;
+			text-transform: uppercase;
+			text-shadow: 0 0 16px rgba(255, 255, 255, 0.78), 0 0 32px rgba(255, 255, 255, 0.36), 0 3px 8px rgba(0, 0, 0, 0.95);
+		}
+		.fn-stars {
+			display: inline-flex;
+			align-items: center;
+			gap: 1px;
+			filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
+		}
+		.fn-stars svg {
+			width: 38px;
+			height: 38px;
+			display: block;
+		}
+
+		/* Center Gold-Trimmed Venue Selector */
+		.fn-venue-picker {
+			pointer-events: auto;
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			margin-bottom: 4px;
+		}
+		.fn-venue-arrow {
+			appearance: none;
+			background: transparent;
+			border: none;
+			color: #ffffff;
+			font-size: 20px;
+			padding: 6px;
+			cursor: pointer;
+			text-shadow: 0 2px 4px #000;
+			transition: transform 0.1s ease, color 0.1s ease;
+		}
+		.fn-venue-arrow:hover { transform: scale(1.25); color: #facc15; }
+		.fn-venue-frame-wrap {
+			filter: drop-shadow(0 0 12px rgba(255, 238, 0, 0.52)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
+			cursor: pointer;
+			transition: transform 0.08s ease;
+		}
+		.fn-venue-frame-wrap:hover { transform: scale(1.03); }
+		/* Continuous 100% unbroken 16-bit pixel-stepped yellow border (outer fill + inset inner) */
+		.fn-venue-frame {
+			width: 256px;
+			height: 74px;
+			padding: 3px;
+			background: #ffee00;
+			clip-path: polygon(
+				0 9px, 3px 9px, 3px 6px, 6px 6px, 6px 3px, 9px 3px, 9px 0,
+				calc(100% - 9px) 0, calc(100% - 9px) 3px, calc(100% - 6px) 3px, calc(100% - 6px) 6px, calc(100% - 3px) 6px, calc(100% - 3px) 9px, 100% 9px,
+				100% calc(100% - 9px), calc(100% - 3px) calc(100% - 9px), calc(100% - 3px) calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) calc(100% - 3px), calc(100% - 9px) calc(100% - 3px), calc(100% - 9px) 100%,
+				9px 100%, 9px calc(100% - 3px), 6px calc(100% - 3px), 6px calc(100% - 6px), 3px calc(100% - 6px), 3px calc(100% - 9px), 0 calc(100% - 9px)
+			);
+		}
+		.fn-venue-card {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			background: #060911;
+			clip-path: polygon(
+				0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0,
+				calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px,
+				100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%,
+				6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px)
+			);
+			overflow: hidden;
+		}
+		.fn-venue-card img#venue-preview {
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			display: block;
+			filter: brightness(0.84);
+		}
+		.fn-venue-bar {
+			position: absolute;
+			left: 0; right: 0; bottom: 0;
+			height: 22px;
+			background: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.94) 45%);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: 0 10px;
+		}
+		.fn-venue-count {
+			position: absolute;
+			left: 10px;
+			bottom: 3px;
+			display: inline-flex;
+			align-items: center;
+		}
+		.fn-venue-title {
+			display: inline-flex;
+			align-items: center;
+		}
+
+		/* Twin 8-Column x 2-Row Vertically Scrollable Portrait Grids + Center VS */
+		.fn-roster-dock {
+			position: absolute;
+			left: 20px;
+			right: 20px;
+			bottom: 92px;
+			z-index: 30;
+			display: grid;
+			grid-template-columns: 1fr 124px 1fr;
+			align-items: center;
+			gap: 8px;
+		}
+		.fn-grid-scroll {
+			display: grid;
+			grid-template-columns: repeat(8, 1fr);
+			grid-auto-rows: 66px;
+			gap: 5px;
+			/* Exactly 2 rows visible at all times (66*2 + 5 + 4 padding = 141px), frameless with hidden scrollbar! */
+			height: 141px;
+			overflow-y: auto;
+			overflow-x: hidden;
+			padding: 2px;
+			background: transparent;
+			scrollbar-width: none;
+		}
+		.fn-grid-scroll::-webkit-scrollbar { display: none; }
+
+		.fn-portrait-tile {
+			position: relative;
+			width: 100%;
+			height: 66px;
+			padding: 0;
+			margin: 0;
+			border: 2px solid #e2e8f0;
+			background: #0d2244;
+			cursor: pointer;
+			overflow: hidden;
+			transition: transform 0.08s ease, border-color 0.08s ease, box-shadow 0.08s ease;
+		}
+		.fn-portrait-tile img {
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			object-position: center top;
+			display: block;
+			image-rendering: pixelated;
+		}
+		.fn-portrait-tile:hover {
+			transform: scale(1.06);
+			z-index: 4;
+			border-color: #facc15;
+		}
+		.fn-grid-scroll.p1 .fn-portrait-tile.selected {
+			border: 3px solid #ff1a35;
+			box-shadow: 0 0 12px rgba(255, 26, 53, 0.95), inset 0 0 0 1px #ff8fa0;
+			z-index: 5;
+		}
+		.fn-grid-scroll.p2 .fn-portrait-tile.selected {
+			border: 3px solid #2563eb;
+			box-shadow: 0 0 12px rgba(37, 99, 235, 0.95), inset 0 0 0 1px #93c5fd;
+			z-index: 5;
+		}
+		.fn-grid-scroll.picking-inactive {
+			opacity: 0.62;
+			transition: opacity 0.14s ease;
+		}
+		.fn-grid-scroll.picking-active .fn-portrait-tile.selected {
+			transform: scale(1.06);
+			box-shadow: 0 0 18px rgba(255, 255, 255, 0.92), 0 0 26px rgba(255, 26, 53, 0.95);
+		}
+		.fn-grid-scroll.p2.picking-active .fn-portrait-tile.selected {
+			box-shadow: 0 0 18px rgba(255, 255, 255, 0.92), 0 0 26px rgba(37, 99, 235, 0.95);
+		}
+
+		/* Custom Uploaded Pixel-Art VS Emblem */
+		.fn-vs-wrap {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			pointer-events: none;
+		}
+		.fn-vs-img {
+			width: 118px;
+			height: 118px;
+			object-fit: contain;
+			display: block;
+			image-rendering: pixelated;
+			filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.85));
+		}
+
+		/* Bottom Center Crimson Pixel-Chamfered FIGHT Button */
+		.fn-bottom-bar {
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: 18px;
+			z-index: 35;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			pointer-events: none;
+		}
+		.fn-fight-wrap {
+			pointer-events: auto;
+			filter: drop-shadow(0 0 18px rgba(255, 10, 32, 0.88)) drop-shadow(0 4px 0 #660410);
+			transition: transform 0.08s ease, filter 0.1s ease;
+		}
+		.fn-fight-wrap:hover {
+			transform: scale(1.07);
+			filter: drop-shadow(0 0 28px rgba(255, 36, 62, 1)) drop-shadow(0 4px 0 #660410);
+		}
+		.fn-fight-wrap:active {
+			transform: scale(0.96) translateY(2px);
+		}
+		/* True 16-Bit Pixel-Stepped Crimson FIGHT Button */
+		.fn-fight-btn {
+			appearance: none;
+			position: relative;
+			min-width: 178px;
+			height: 58px;
+			padding: 0 28px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			background: #ff0822;
+			border: none;
+			cursor: pointer;
+			clip-path: polygon(
+				0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0,
+				calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+				100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+				8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px)
+			);
+			box-shadow: inset 0 -5px 0 #b80016, inset 0 4px 0 #ff3b52;
+		}
+
+		/* =========================================================================
+		   SMOOTH BLACK FADE MENU TRANSITION & FIGHTER SELECTION ANIMATIONS
+		   ========================================================================= */
+		.bsmma-screen-wipe {
+			position: fixed;
+			inset: 0;
+			z-index: 9999;
+			background: #000000;
+			pointer-events: none;
+			opacity: 0;
+			transition: opacity 0.22s ease-in-out;
+		}
+		.bsmma-screen-wipe.active {
+			opacity: 1;
+			pointer-events: auto;
+		}
+
+		@keyframes fnFighterInP1 {
+			0%   { opacity: 0.25; transform: translateX(-56px) scale(0.95); filter: brightness(1.42); }
+			100% { opacity: 1;    transform: translateX(0) scale(1);       filter: brightness(1); }
+		}
+		@keyframes fnFighterInP2 {
+			0%   { opacity: 0.25; transform: translateX(56px) scale(0.95);  filter: brightness(1.42); }
+			100% { opacity: 1;    transform: translateX(0) scale(1);       filter: brightness(1); }
+		}
+		@keyframes fnFighterLock {
+			0%   { transform: scale(1);     filter: brightness(1); }
+			35%  { transform: scale(1.045); filter: brightness(1.52); }
+			100% { transform: scale(1);     filter: brightness(1); }
+		}
+		@keyframes fnNameInP1 {
+			0%   { opacity: 0.2; transform: translateX(-22px); }
+			100% { opacity: 1;   transform: translateX(0); }
+		}
+		@keyframes fnNameInP2 {
+			0%   { opacity: 0.2; transform: translateX(22px); }
+			100% { opacity: 1;   transform: translateX(0); }
+		}
+		@keyframes fnStarsPop {
+			0%   { opacity: 0.4; transform: scale(0.82); }
+			60%  { opacity: 1;   transform: scale(1.07); }
+			100% { opacity: 1;   transform: scale(1); }
+		}
+		@keyframes fnFightReadyPop {
+			0%   { transform: scale(0.9); }
+			55%  { transform: scale(1.1); }
+			100% { transform: scale(1); }
+		}
+
+		.fn-fighter-sprite.fn-anim-swap-p1 { animation: fnFighterInP1 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+		.fn-fighter-sprite.fn-anim-swap-p2 { animation: fnFighterInP2 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+		.fn-fighter-sprite.fn-anim-lock    { animation: fnFighterLock 0.22s ease-out; }
+		.fn-nameplate.p1.fn-anim-name      { animation: fnNameInP1 0.20s ease-out; }
+		.fn-nameplate.p2.fn-anim-name      { animation: fnNameInP2 0.20s ease-out; }
+		.fn-stars.fn-anim-stars            { animation: fnStarsPop 0.22s ease-out; }
+		.fn-fight-wrap.fn-anim-ready       { animation: fnFightReadyPop 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
+
+		/* =========================================================================
+		   SETTINGS SCREEN — MAIN MENU MAGMA BARS x FIGHT NOW 16-BIT BROADCAST PANEL
+		   ========================================================================= */
+		#screen-settings {
+			position: fixed;
+			inset: 0;
+			z-index: 600;
+			background:
+				linear-gradient(90deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.58) 100%),
+				url("./assets/backgrounds/main_menu_bg.jpg") center/cover no-repeat;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			overflow: hidden;
+		}
+		#screen-settings[hidden] { display: none !important; }
+
+		.set-stage {
+			position: relative;
+			width: 1280px;
+			height: 720px;
+			flex-shrink: 0;
+			transform-origin: center center;
+			background: #000000;
+			image-rendering: pixelated;
+			overflow: hidden;
+		}
+		.set-backdrop-dim {
+			position: absolute;
+			inset: 0;
+			z-index: 4;
+			pointer-events: none;
+			background:
+				linear-gradient(90deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.72) 42%, rgba(0, 0, 0, 0.52) 100%),
+				linear-gradient(180deg, rgba(0, 0, 0, 0.48) 0%, rgba(0, 0, 0, 0.15) 45%, rgba(0, 0, 0, 0.78) 100%);
+		}
+		.set-topbar {
+			position: absolute;
+			top: 22px;
+			left: 28px;
+			right: 24px;
+			z-index: 30;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+		}
+		.set-title-group {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+		.set-title-px {
+			display: inline-flex;
+			align-items: center;
+			filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.55)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.95));
+		}
+		.set-title-accent {
+			width: 220px;
+			height: 4px;
+			background: linear-gradient(90deg, #ff1230 0%, #ff5a1f 55%, transparent 100%);
+			box-shadow: 0 0 12px rgba(255, 24, 56, 0.85);
+		}
+		.set-nav-list {
+			position: absolute;
+			left: 0;
+			top: 138px;
+			z-index: 20;
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 18px;
+		}
+		.set-item {
+			position: relative;
+			appearance: none;
+			border: none;
+			padding: 0;
+			margin: 0;
+			background: transparent;
+			text-align: left;
+			cursor: pointer;
+			width: 445px;
+			height: 76px;
+			overflow: hidden;
+			transition: height 0.22s cubic-bezier(0.22, 1, 0.36, 1), width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+		}
+		.set-item.selected {
+			width: 520px;
+			height: 132px;
+		}
+		.set-item .mm-item-bg {
+			-webkit-mask-image: linear-gradient(90deg, #000000 0%, #000000 58%, rgba(0, 0, 0, 0.6) 78%, transparent 100%);
+			mask-image: linear-gradient(90deg, #000000 0%, #000000 58%, rgba(0, 0, 0, 0.6) 78%, transparent 100%);
+		}
+		.set-item.selected .mm-item-bg {
+			filter: grayscale(0%) brightness(1.04) contrast(1.08);
+			opacity: 0.98;
+		}
+		.set-item.selected .mm-title-pill {
+			background: #ffffff;
+			padding: 7px 14px 5px 12px;
+			margin-left: -8px;
+			box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42);
+		}
+		.set-item.selected .mm-item-desc {
+			max-height: 54px;
+			opacity: 1;
+			margin-top: 8px;
+		}
+		.set-item-header {
+			display: flex;
+			align-items: center;
+			gap: 14px;
+		}
+		.set-status-tag {
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 13px;
+			font-weight: 800;
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+			padding: 3px 9px;
+			background: rgba(12, 6, 10, 0.85);
+			border: 2px solid #b81128;
+			color: #ff425c;
+		}
+		.set-status-tag.on {
+			border-color: #facc15;
+			color: #ffee00;
+		}
+
+		/* Right-Side 16-Bit Stepped Broadcast Detail Panel */
+		.set-detail-wrap {
+			position: absolute;
+			top: 124px;
+			right: 34px;
+			width: 676px;
+			height: 546px;
+			z-index: 25;
+			filter: drop-shadow(0 0 18px rgba(225, 14, 45, 0.35)) drop-shadow(0 12px 28px rgba(0, 0, 0, 0.9));
+		}
+		.set-detail-frame {
+			width: 100%;
+			height: 100%;
+			padding: 3px;
+			background: linear-gradient(180deg, #ff2442 0%, #8f0a1d 60%, #ff2442 100%);
+			clip-path: polygon(
+				0 12px, 4px 12px, 4px 8px, 8px 8px, 8px 4px, 12px 4px, 12px 0,
+				calc(100% - 12px) 0, calc(100% - 12px) 4px, calc(100% - 8px) 4px, calc(100% - 8px) 8px, calc(100% - 4px) 8px, calc(100% - 4px) 12px, 100% 12px,
+				100% calc(100% - 12px), calc(100% - 4px) calc(100% - 12px), calc(100% - 4px) calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) calc(100% - 4px), calc(100% - 12px) calc(100% - 4px), calc(100% - 12px) 100%,
+				12px 100%, 12px calc(100% - 4px), 8px calc(100% - 4px), 8px calc(100% - 8px), 4px calc(100% - 8px), 4px calc(100% - 12px), 0 calc(100% - 12px)
+			);
+		}
+		.set-detail-inner {
+			width: 100%;
+			height: 100%;
+			background: linear-gradient(180deg, rgba(11, 8, 14, 0.94) 0%, rgba(7, 6, 10, 0.97) 100%);
+			padding: 26px 28px;
+			display: flex;
+			flex-direction: column;
+			gap: 18px;
+			clip-path: polygon(
+				0 9px, 3px 9px, 3px 6px, 6px 6px, 6px 3px, 9px 3px, 9px 0,
+				calc(100% - 9px) 0, calc(100% - 9px) 3px, calc(100% - 6px) 3px, calc(100% - 6px) 6px, calc(100% - 3px) 6px, calc(100% - 3px) 9px, 100% 9px,
+				100% calc(100% - 9px), calc(100% - 3px) calc(100% - 9px), calc(100% - 3px) calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) calc(100% - 3px), calc(100% - 9px) calc(100% - 3px), calc(100% - 9px) 100%,
+				9px 100%, 9px calc(100% - 3px), 6px calc(100% - 3px), 6px calc(100% - 6px), 3px calc(100% - 6px), 3px calc(100% - 9px), 0 calc(100% - 9px)
+			);
+		}
+		.set-pane { display: flex; flex-direction: column; gap: 18px; height: 100%; }
+		.set-pane[hidden] { display: none !important; }
+		.set-pane-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding-bottom: 12px;
+			border-bottom: 2px solid rgba(255, 36, 66, 0.35);
+		}
+		.set-pane-title {
+			display: inline-flex;
+			align-items: center;
+			filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.45));
+		}
+		.set-pane-sub {
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 17px;
+			color: #cbd5e1;
+			line-height: 1.4;
+		}
+		.set-row-card {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 18px 20px;
+			background: rgba(255, 255, 255, 0.04);
+			border: 2px solid rgba(255, 255, 255, 0.12);
+		}
+		.set-row-label {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+		}
+		.set-row-name {
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 20px;
+			font-weight: 700;
+			color: #ffffff;
+			letter-spacing: 0.02em;
+		}
+		.set-row-hint {
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 15px;
+			color: #94a3b8;
+		}
+		.set-controls-grid {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 16px;
+		}
+		.set-ctrl-card {
+			background: rgba(255, 255, 255, 0.04);
+			border: 2px solid rgba(255, 36, 66, 0.32);
+			padding: 14px 16px;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+		.set-ctrl-card.p2 {
+			border-color: rgba(59, 130, 246, 0.42);
+		}
+		.set-ctrl-heading {
+			display: inline-flex;
+			align-items: center;
+			padding-bottom: 8px;
+			border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+		}
+		.set-key-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 16px;
+			color: #e2e8f0;
+		}
+		.set-keycap {
+			display: inline-block;
+			padding: 2px 9px;
+			background: #141019;
+			border: 2px solid #facc15;
+			color: #ffee00;
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 14px;
+			font-weight: 700;
+			letter-spacing: 0.04em;
+			box-shadow: 0 2px 0 #000;
+		}
+		.set-hint-footer {
+			margin-top: auto;
+			padding-top: 12px;
+			border-top: 1px solid rgba(255, 255, 255, 0.1);
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 15px;
+			color: #94a3b8;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+		}
+
+		/* Fight Now Active Mode Badge (Classic Boxing / Training Lab) */
+		.fn-mode-banner {
+			display: inline-flex;
+			align-items: center;
+			padding: 4px 12px;
+			background: #0a0306;
+			border: 2px solid #facc15;
+			box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
+		}
+		.fn-mode-banner[hidden] { display: none !important; }
+
+		/* =========================================================================
+		   EXTRA MODES HUB, GRAND PRIX & TALE OF THE TAPE (Unified 16-Bit Broadcast)
+		   ========================================================================= */
+		#screen-modes {
+			position: fixed;
+			inset: 0;
+			z-index: 600;
+			background:
+				linear-gradient(90deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.58) 100%),
+				url("./assets/backgrounds/main_menu_bg.jpg") center/cover no-repeat;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			overflow: hidden;
+		}
+		#screen-grand-prix, #screen-pride-gp, #screen-tale-of-tape {
+			position: fixed;
+			inset: 0;
+			z-index: 600;
+			background: url("./assets/backgrounds/fight_now_bg.jpg") center/cover no-repeat;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			overflow: hidden;
+		}
+		#screen-pride-gp { z-index: 650; }
+		#screen-modes[hidden], #screen-grand-prix[hidden], #screen-pride-gp[hidden], #screen-tale-of-tape[hidden] {
+			display: none !important;
+		}
+
+		.modes-rules-list {
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+		}
+		.modes-rule-item {
+			display: flex;
+			align-items: flex-start;
+			gap: 12px;
+			padding: 12px 16px;
+			background: rgba(255, 255, 255, 0.04);
+			border: 2px solid rgba(255, 255, 255, 0.10);
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 17px;
+			color: #e2e8f0;
+			line-height: 1.35;
+		}
+		.modes-rule-dot {
+			width: 8px;
+			height: 8px;
+			margin-top: 7px;
+			flex-shrink: 0;
+			background: #ffee00;
+			box-shadow: 0 0 8px rgba(255, 238, 0, 0.75);
+		}
+		.modes-play-row {
+			margin-top: auto;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding-top: 14px;
+			border-top: 1px solid rgba(255, 255, 255, 0.12);
+		}
+
+		/* GRAND PRIX SCREEN */
+		.gp-stage {
+			position: relative;
+			width: 1280px;
+			height: 720px;
+			flex-shrink: 0;
+			transform-origin: center center;
+			background: url("./assets/backgrounds/fight_now_bg.jpg") center/cover no-repeat;
+			image-rendering: pixelated;
+			overflow: hidden;
+		}
+		.gp-phase {
+			position: absolute;
+			inset: 0;
+			z-index: 20;
+		}
+		.gp-phase[hidden] { display: none !important; }
+		.gp-select-grid-panel {
+			position: absolute;
+			top: 118px;
+			right: 34px;
+			width: 660px;
+			bottom: 34px;
+			z-index: 25;
+			display: flex;
+			flex-direction: column;
+			gap: 16px;
+		}
+		.gp-fighter-preview {
+			position: absolute;
+			left: 34px;
+			bottom: -140px;
+			width: 560px;
+			height: 740px;
+			z-index: 12;
+			display: flex;
+			align-items: flex-end;
+			justify-content: center;
+			pointer-events: none;
+			filter: drop-shadow(0 0 26px rgba(220, 18, 38, 0.36)) drop-shadow(0 14px 28px rgba(0, 0, 0, 0.92));
+		}
+		.gp-select-nameplate {
+			position: absolute;
+			left: 34px;
+			bottom: 34px;
+			z-index: 26;
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+		}
+		.gp-grid-scroll {
+			display: grid;
+			grid-template-columns: repeat(5, 1fr);
+			grid-auto-rows: 92px;
+			gap: 8px;
+			flex: 1;
+			overflow-y: auto;
+			padding: 4px;
+			scrollbar-width: none;
+		}
+		.gp-grid-scroll::-webkit-scrollbar { display: none; }
+		.gp-grid-scroll .fn-portrait-tile { height: 92px; }
+		.gp-grid-scroll .fn-portrait-tile.selected {
+			border: 3px solid #ff1a35;
+			box-shadow: 0 0 14px rgba(255, 26, 53, 0.95), inset 0 0 0 1px #ff8fa0;
+			z-index: 5;
+		}
+
+		/* Grand Prix 8-Fighter Bracket */
+		.gp-bracket-wrap {
+			position: absolute;
+			top: 116px;
+			left: 34px;
+			right: 34px;
+			bottom: 104px;
+			z-index: 25;
+			filter: drop-shadow(0 0 18px rgba(225, 14, 45, 0.32)) drop-shadow(0 12px 28px rgba(0, 0, 0, 0.9));
+		}
+		.gp-bracket-cols {
+			display: grid;
+			grid-template-columns: 1fr 1fr 1fr;
+			gap: 24px;
+			height: 100%;
+			align-items: center;
+		}
+		.gp-round-col {
+			display: flex;
+			flex-direction: column;
+			height: 100%;
+			gap: 10px;
+		}
+		.gp-round-matches {
+			flex: 1;
+			display: flex;
+			flex-direction: column;
+			justify-content: space-around;
+			gap: 8px;
+		}
+		.pride-wheel-layout {
+			position: absolute;
+			top: 118px;
+			left: 44px;
+			right: 44px;
+			bottom: 34px;
+			z-index: 25;
+			display: grid;
+			grid-template-columns: 520px 1fr;
+			gap: 32px;
+			align-items: center;
+		}
+		.pride-wheel-col {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.pride-fighter-mini {
+			display: flex;
+			align-items: center;
+			gap: 14px;
+			padding: 12px 16px;
+			background: rgba(255, 255, 255, 0.04);
+			border: 2px solid rgba(255, 255, 255, 0.14);
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+		}
+		.pride-fighter-mini img {
+			width: 56px;
+			height: 56px;
+			object-fit: cover;
+			border: 2px solid #facc15;
+			image-rendering: pixelated;
+			flex-shrink: 0;
+		}
+		.gp-round-heading {
+			text-align: center;
+			padding-bottom: 4px;
+			border-bottom: 2px solid rgba(250, 204, 21, 0.4);
+			display: flex;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.gp-match-card {
+			background: rgba(255, 255, 255, 0.04);
+			border: 2px solid rgba(255, 255, 255, 0.14);
+			padding: 5px 8px;
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+		}
+		.gp-match-card.active-match {
+			border-color: #facc15;
+			background: rgba(250, 204, 21, 0.08);
+			box-shadow: 0 0 16px rgba(250, 204, 21, 0.38);
+		}
+		.gp-slot {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 3px 6px;
+			background: rgba(0, 0, 0, 0.45);
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 14px;
+			font-weight: 700;
+			color: #e2e8f0;
+		}
+		.gp-slot.is-player { color: #ffee00; }
+		.gp-slot.eliminated { opacity: 0.38; text-decoration: line-through; }
+		.gp-slot img {
+			width: 28px;
+			height: 28px;
+			object-fit: cover;
+			border: 1px solid #94a3b8;
+			image-rendering: pixelated;
+			flex-shrink: 0;
+		}
+		.gp-champ-layout {
+			position: absolute;
+			inset: 0;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 18px;
+			z-index: 25;
+		}
+		.gp-trophy-img {
+			height: 280px;
+			width: auto;
+			image-rendering: pixelated;
+			filter: drop-shadow(0 0 28px rgba(250, 204, 21, 0.72));
+		}
+
+		/* TALE OF THE TAPE SCREEN */
+		.tot-stage {
+			position: relative;
+			width: 1280px;
+			height: 720px;
+			flex-shrink: 0;
+			transform-origin: center center;
+			background: #04050a center/cover no-repeat;
+			image-rendering: pixelated;
+			overflow: hidden;
+		}
+		.tot-vignette {
+			position: absolute;
+			inset: 0;
+			z-index: 4;
+			pointer-events: none;
+			background:
+				radial-gradient(ellipse 52% 72% at 20% 42%, rgba(220, 18, 38, 0.34) 0%, transparent 66%),
+				radial-gradient(ellipse 52% 72% at 80% 42%, rgba(28, 86, 235, 0.34) 0%, transparent 66%),
+				linear-gradient(180deg, rgba(0, 0, 0, 0.68) 0%, rgba(0, 0, 0, 0.34) 40%, rgba(0, 0, 0, 0.88) 100%);
+		}
+		.tot-card-wrap {
+			position: absolute;
+			left: 50%;
+			top: 50%;
+			transform: translate(-50%, -52%);
+			width: 470px;
+			z-index: 28;
+			filter: drop-shadow(0 0 24px rgba(225, 14, 45, 0.42)) drop-shadow(0 16px 32px rgba(0, 0, 0, 0.95));
+		}
+		.tot-card-inner {
+			padding: 20px 22px 18px 22px;
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+		}
+		.tot-card-header {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 6px;
+			padding-bottom: 10px;
+			border-bottom: 2px solid rgba(250, 204, 21, 0.45);
+		}
+		.tot-venue-sub {
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 15px;
+			font-weight: 700;
+			letter-spacing: 0.14em;
+			text-transform: uppercase;
+			color: #ffee00;
+		}
+		.tot-names-bar {
+			display: grid;
+			grid-template-columns: 1fr auto 1fr;
+			align-items: center;
+			gap: 8px;
+			padding: 4px 0;
+		}
+		.tot-fighter-label {
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 20px;
+			font-weight: 700;
+			color: #ffffff;
+			text-transform: uppercase;
+			text-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+		}
+		.tot-fighter-label.p1 { text-align: left; }
+		.tot-fighter-label.p2 { text-align: right; }
+		.tot-stat-row {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+		}
+		.tot-stat-vals {
+			display: grid;
+			grid-template-columns: 74px 1fr 74px;
+			align-items: center;
+			font-family: "Calibri", "Segoe UI", "Roboto", system-ui, sans-serif;
+			font-size: 16px;
+			font-weight: 700;
+			color: #ffffff;
+		}
+		.tot-stat-vals .p1-val { text-align: left; color: #ff5c72; }
+		.tot-stat-vals .stat-lbl { text-align: center; font-size: 13px; letter-spacing: 0.12em; color: #cbd5e1; text-transform: uppercase; }
+		.tot-stat-vals .p2-val { text-align: right; color: #60a5fa; }
+		.tot-bar-track {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 4px;
+			height: 8px;
+		}
+		.tot-bar-half {
+			background: rgba(255, 255, 255, 0.10);
+			overflow: hidden;
+			display: flex;
+		}
+		.tot-bar-half.p1 { justify-content: flex-end; }
+		.tot-bar-half.p2 { justify-content: flex-start; }
+		.tot-bar-fill.p1 { background: linear-gradient(90deg, #ff1635, #ff6b81); height: 100%; }
+		.tot-bar-fill.p2 { background: linear-gradient(90deg, #60a5fa, #2563eb); height: 100%; }
+		.tot-footer-hint {
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: 24px;
+			z-index: 35;
+			display: flex;
+			justify-content: center;
+		}
+	</style>
+</head>
+<body>
+	<div id="stage-wrap">
+		<div id="fight-ambient-bg" aria-hidden="true"></div>
+		<div id="noncontent">
+			<div id="mobile-kick-container" aria-label="Mobile Kick Controls">
+				<div class="mk-row">
+					<button id="btn-mobile-hi-kick" class="mk-btn hi" type="button" aria-label="HI KICK"><img src="./assets/UI/mobile_btn_hikick.png" alt="HI KICK"></button>
+					<button id="btn-mobile-lo-kick" class="mk-btn lo" type="button" aria-label="LO KICK"><img src="./assets/UI/mobile_btn_lokick.png" alt="LO KICK"></button>
+				</div>
+			</div>
+		</div>
+	</div>
+	<div id="mobile-rotate-overlay" role="dialog" aria-label="Rotate Device">
+		<div class="mr-icon">&#128241;</div>
+		<div class="mr-title">ROTATE TO LANDSCAPE</div>
+		<div class="mr-sub">Big Shot MMA plays best horizontally for full-screen fights and touch controls.</div>
+		<button id="btn-mr-dismiss" class="mr-dismiss" type="button">CONTINUE ANYWAY</button>
+	</div>
+
+	<!-- OFFICIAL TITLE SPLASH INTRO (Unlocks Audio + Soundtrack Immediately!) -->
+	<section id="screen-title-splash">
+		<div id="ts-stage" class="ts-stage">
+			<div class="mm-bg-motion" aria-hidden="true"></div>
+			<div class="ts-vignette" aria-hidden="true"></div>
+			<div class="ts-center">
+				<div class="ts-logo-wrap">
+					<img class="mm-logo-top px-img" src="./assets/UI/sprite-120-0.png" alt="BIG SHOT">
+					<img class="mm-logo-bot px-img" src="./assets/UI/sprite-128-0.png" alt="MMA">
+				</div>
+				<div class="ts-rule" aria-hidden="true"></div>
+				<div class="ts-sub">OFFICIAL MMA ARCADE EDITION</div>
+				<div class="ts-prompt-bar">
+					<span id="ts-prompt-pill" class="ts-prompt-pill"></span>
+				</div>
+			</div>
+			<div class="ts-footer-ver">BIG SHOT MMA • ALL VENUES &amp; CAREER EDITION</div>
+		</div>
+	</section>
+
+	<!-- MAIN MENU (Official Big Shot MMA Magma Bar Design) -->
+	<section id="screen-main-menu" hidden>
+		<div id="mm-stage" class="mm-stage">
+			<div class="mm-bg-motion" aria-hidden="true"></div>
+			<div class="mm-left-fade" aria-hidden="true"></div>
+			<div class="mm-logo-wrap">
+				<img class="mm-logo-top px-img" src="./assets/UI/sprite-120-0.png" alt="BIG SHOT">
+				<img class="mm-logo-bot px-img" src="./assets/UI/sprite-128-0.png" alt="MMA">
+			</div>
+
+			<nav class="mm-nav-list" aria-label="Main Menu">
+				<button id="btn-nav-fight-now" class="mm-item selected" type="button" data-mm-idx="0" data-mm-title="FIGHT NOW">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Instantly hop into fights with the choice of any venue with any two fighters.</span>
+					</span>
+				</button>
+
+				<button id="btn-nav-online" class="mm-item" type="button" data-mm-idx="1" data-mm-title="ONLINE">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Battle players live in Public Rooms or Private Password Matches.</span>
+					</span>
+				</button>
+
+				<button id="btn-nav-story" class="mm-item" type="button" data-mm-idx="2" data-mm-title="STORY MODE">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Rise through the ranks and build your legacy from contender to champion.</span>
+					</span>
+				</button>
+
+				<button id="btn-nav-modes" class="mm-item" type="button" data-mm-idx="3" data-mm-title="EXTRA MODES">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Test your skills in special rule sets, tournaments, and custom challenges.</span>
+					</span>
+				</button>
+
+				<button id="btn-nav-settings" class="mm-item" type="button" data-mm-idx="4" data-mm-title="SETTINGS">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Adjust audio volume, view fighter controls, and customize game options.</span>
+					</span>
+				</button>
+			</nav>
+			<aside id="mm-profile-card" class="mm-profile-card" aria-label="Fighter Profile"></aside>
+		</div>
+	</section>
+
+	<!-- FIGHT NOW (Official Face-Off + Star Ratings + 8x2 Scrollable Grids Design) -->
+	<section id="screen-fight-now" hidden>
+		<div id="fn-stage" class="fn-stage">
+			<!-- Top Controls -->
+			<div class="fn-topbar">
+				<div class="fn-top-left">
+					<button id="btn-mode-1p" class="fn-pill-btn active" type="button" aria-label="1P VS CPU"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="1P VS CPU"></span></span></button>
+					<button id="btn-mode-2p" class="fn-pill-btn" type="button" aria-label="2P LOCAL"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="2P LOCAL"></span></span></button>
+					<span id="diff-sep" class="fn-top-sep"></span>
+					<div id="diff-section" style="display:flex;gap:6px;align-items:center;">
+						<button id="btn-diff-1" class="fn-pill-btn" type="button" aria-label="EASY"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="EASY"></span></span></button>
+						<button id="btn-diff-2" class="fn-pill-btn active" type="button" aria-label="PRO"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="PRO"></span></span></button>
+						<button id="btn-diff-3" class="fn-pill-btn" type="button" aria-label="CHAMP"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="CHAMP"></span></span></button>
+					</div>
+					<span class="fn-top-sep"></span>
+					<button id="btn-random" class="fn-pill-btn" type="button" aria-label="RANDOM"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="RANDOM"></span></span></button>
+					<button id="btn-fn-caf" class="fn-pill-btn" type="button" aria-label="CAF"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="CAF"></span></span></button>
+					<button id="btn-fn-rename-caf" class="fn-pill-btn" type="button" aria-label="RENAME" hidden><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="RENAME"></span></span></button>
+				</div>
+				<div class="fn-top-right">
+					<span id="fn-mode-banner" class="fn-mode-banner" hidden></span>
+					<button id="btn-fn-back" class="fn-pill-btn fn-back-btn" type="button" aria-label="BACK"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="BACK"></span></span></button>
+				</div>
+			</div>
+
+			<!-- Hero Crisp Pixel-Art Fighters Facing Off -->
+			<div class="fn-faceoff-layer">
+				<div class="fn-fighter-wrap p1">
+					<img id="p1-faceoff-img" class="fn-fighter-sprite px-img" src="" alt="Player 1">
+				</div>
+				<div class="fn-fighter-wrap p2">
+					<img id="p2-faceoff-img" class="fn-fighter-sprite px-img" src="" alt="Player 2">
+				</div>
+			</div>
+
+			<!-- Solid Black-to-Transparent Fade Layer (Over Fighters, Below Portraits/VS/Button) -->
+			<div class="fn-bottom-fade" aria-hidden="true"></div>
+
+			<!-- Names + 5-Star Ratings + Center Gold Venue Selector -->
+			<div class="fn-mid-band">
+				<div class="fn-nameplate p1">
+					<div class="fn-name-top-row">
+						<span id="p1-first-name" class="fn-first-name"></span>
+						<span id="p1-stars" class="fn-stars" aria-label="Player 1 Star Rating"></span>
+					</div>
+					<div id="p1-last-name" class="fn-last-name"></div>
+				</div>
+
+				<div class="fn-venue-picker">
+					<button id="btn-venue-prev" class="fn-venue-arrow" type="button" aria-label="Previous Venue">&#9664;</button>
+					<div id="fn-venue-card" class="fn-venue-frame-wrap" title="Click to cycle venue">
+						<div class="fn-venue-frame">
+							<div class="fn-venue-card">
+								<img id="venue-preview" class="px-img" src="" alt="Venue">
+								<div class="fn-venue-bar">
+									<span id="venue-count" class="fn-venue-count"></span>
+									<span id="venue-name" class="fn-venue-title"></span>
+								</div>
+							</div>
+						</div>
+					</div>
+					<button id="btn-venue-next" class="fn-venue-arrow" type="button" aria-label="Next Venue">&#9654;</button>
+				</div>
+
+				<div class="fn-nameplate p2">
+					<div class="fn-name-top-row">
+						<span id="p2-stars" class="fn-stars" aria-label="Player 2 Star Rating"></span>
+						<span id="p2-first-name" class="fn-first-name"></span>
+					</div>
+					<div id="p2-last-name" class="fn-last-name"></div>
+				</div>
+			</div>
+
+			<!-- Twin 8-Column x 2-Row Vertically Scrollable Portrait Grids + VS -->
+			<div class="fn-roster-dock">
+				<div id="p1-list" class="fn-grid-scroll p1"></div>
+				<div class="fn-vs-wrap"><img class="fn-vs-img px-img" src="./assets/UI/vs_badge.png" alt="VS"></div>
+				<div id="p2-list" class="fn-grid-scroll p2"></div>
+			</div>
+
+			<!-- Bottom Crimson 16-Bit FIGHT Button -->
+			<div class="fn-bottom-bar">
+				<div class="fn-fight-wrap">
+					<button id="btn-start-fight" class="fn-fight-btn" type="button" aria-label="FIGHT"></button>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- EXTRA MODES HUB (Official Magma Bars + 16-Bit Broadcast Panel) -->
+	<section id="screen-modes" hidden>
+		<div id="modes-stage" class="set-stage">
+			<div class="mm-bg-motion" aria-hidden="true"></div>
+			<div class="set-backdrop-dim" aria-hidden="true"></div>
+
+			<div class="set-topbar">
+				<div class="set-title-group">
+					<span id="modes-header-title" class="set-title-px" aria-label="EXTRA MODES"></span>
+					<div class="set-title-accent"></div>
+				</div>
+				<button id="btn-modes-back" class="fn-pill-btn fn-back-btn" type="button" aria-label="BACK">
+					<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="BACK"></span></span>
+				</button>
+			</div>
+
+			<nav class="set-nav-list" aria-label="Extra Modes">
+				<button id="btn-mode-gp" class="set-item selected" type="button" data-em-idx="0" data-em-title="PRIDE GRAND PRIX">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Spin the PRIDE opponent wheel in a 3-round gauntlet for the PRIDE Trophy.</span>
+					</span>
+				</button>
+
+				<button id="btn-mode-tuf" class="set-item" type="button" data-em-idx="1" data-em-title="THE ULTIMATE FIGHTER">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">8-fighter TUF APEX bracket. Win the house and fight the Final in the UFC Octagon.</span>
+					</span>
+				</button>
+
+				<button id="btn-mode-boxing" class="set-item" type="button" data-em-idx="2" data-em-title="CLASSIC BOXING">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Pure boxing rules — no kicks, classic ring, and boxing gloves laced up.</span>
+					</span>
+				</button>
+
+				<button id="btn-mode-training" class="set-item" type="button" data-em-idx="3" data-em-title="TRAINING LAB">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Endless sparring with no knockouts — practice combos, counters, and timing.</span>
+					</span>
+				</button>
+
+				<button id="btn-mode-kickboxing" class="set-item" type="button" data-em-idx="4" data-em-title="KICKBOXING">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Pure stand-up Kickboxing — punches + high/low kicks with boxing gloves, no grappling.</span>
+					</span>
+				</button>
+			</nav>
+
+			<div class="set-detail-wrap">
+				<div class="set-detail-frame">
+					<div class="set-detail-inner">
+						<!-- PRIDE GRAND PRIX (WHEEL) PANE -->
+						<div id="em-pane-0" class="set-pane">
+							<div class="set-pane-head">
+								<span id="em-pane-title-0" class="set-pane-title"></span>
+							</div>
+							<div class="set-pane-sub">Step into the legendary PRIDE Grand Prix spinning wheel gauntlet inside the Saitama ring.</div>
+							<div class="modes-rules-list">
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Spin the PRIDE opponent wheel each round to draw your next challenger from the roster.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Carry your fatigue and fight condition across rounds — survive all bouts to claim the Trophy.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Authentic PRIDE FC broadcast presentation, ring, and Tale of the Tape.</span></div>
+							</div>
+							<div class="modes-play-row">
+								<span class="set-row-hint">Up / Down: Switch Mode &nbsp;|&nbsp; Enter: Play</span>
+								<div class="fn-fight-wrap">
+									<button id="btn-em-play-0" class="fn-fight-btn" type="button" aria-label="PLAY"></button>
+								</div>
+							</div>
+						</div>
+
+						<!-- THE ULTIMATE FIGHTER (TUF BRACKET) PANE -->
+						<div id="em-pane-1" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="em-pane-title-1" class="set-pane-title"></span>
+							</div>
+							<div class="set-pane-sub">Battle through an 8-fighter single-elimination tournament inside the TUF APEX house.</div>
+							<div class="modes-rules-list">
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Quarterfinals and Semifinals take place inside the UFC APEX — The Ultimate Fighter arena.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Advance to the Championship Final under the bright lights of the official UFC Octagon.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Win 3 straight elimination bouts to become The Ultimate Fighter Champion.</span></div>
+							</div>
+							<div class="modes-play-row">
+								<span class="set-row-hint">Up / Down: Switch Mode &nbsp;|&nbsp; Enter: Play</span>
+								<div class="fn-fight-wrap">
+									<button id="btn-em-play-1" class="fn-fight-btn" type="button" aria-label="PLAY"></button>
+								</div>
+							</div>
+						</div>
+
+						<!-- CLASSIC BOXING PANE -->
+						<div id="em-pane-2" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="em-pane-title-2" class="set-pane-title"></span>
+							</div>
+							<div class="set-pane-sub">Throw it back to the sweet science with pure hands-only championship boxing.</div>
+							<div class="modes-rules-list">
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>All low kicks and high kicks are disabled — win strictly with jabs, crosses, and uppercuts.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Both fighters lace up classic boxing gloves inside the red, white, and blue boxing ring.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Supports both 1P vs CPU and 2P Local matchups with all 20 fighters.</span></div>
+							</div>
+							<div class="modes-play-row">
+								<span class="set-row-hint">Up / Down: Switch Mode &nbsp;|&nbsp; Enter: Play</span>
+								<div class="fn-fight-wrap">
+									<button id="btn-em-play-2" class="fn-fight-btn" type="button" aria-label="PLAY"></button>
+								</div>
+							</div>
+						</div>
+
+						<!-- TRAINING LAB PANE -->
+						<div id="em-pane-3" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="em-pane-title-3" class="set-pane-title"></span>
+							</div>
+							<div class="set-pane-sub">Sharpen your striking, counters, and defense in a pressure-free sparring session.</div>
+							<div class="modes-rules-list">
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Knockdowns and KOs are disabled — both fighters automatically recover health between exchanges.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Pick any two fighters and any venue to test matchups, footwork, and striking ranges.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Return to the menu at any time when you are ready for real competition.</span></div>
+							</div>
+							<div class="modes-play-row">
+								<span class="set-row-hint">Up / Down: Switch Mode &nbsp;|&nbsp; Enter: Play</span>
+								<div class="fn-fight-wrap">
+									<button id="btn-em-play-3" class="fn-fight-btn" type="button" aria-label="PLAY"></button>
+								</div>
+							</div>
+						</div>
+
+						<!-- KICKBOXING MODE PANE -->
+						<div id="em-pane-4" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="em-pane-title-4" class="set-pane-title"></span>
+							</div>
+							<div class="set-pane-sub">Pure stand-up Kickboxing rules — lace up boxing gloves and trade hands and kicks with zero grappling.</div>
+							<div class="modes-rules-list">
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Full stand-up striking — throw jabs, crosses, uppercuts, low kicks, and head kicks.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>All takedowns, ground &amp; pound, and submissions are disabled — keep the fight on the feet!</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Both fighters lace up classic boxing gloves across any arena in 1P vs CPU or 2P Local.</span></div>
+							</div>
+							<div class="modes-play-row">
+								<span class="set-row-hint">Up / Down: Switch Mode &nbsp;|&nbsp; Enter: Play</span>
+								<div class="fn-fight-wrap">
+									<button id="btn-em-play-4" class="fn-fight-btn" type="button" aria-label="PLAY"></button>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- GRAND PRIX MODE (Fighter Select -> 8-Fighter Bracket -> Champion Trophy) -->
+	<section id="screen-grand-prix" hidden>
+		<div id="gp-stage" class="gp-stage">
+			<div class="set-backdrop-dim" aria-hidden="true"></div>
+
+			<div class="set-topbar">
+				<div class="set-title-group">
+					<span id="gp-header-title" class="set-title-px" aria-label="PRIDE GRAND PRIX"></span>
+					<div class="set-title-accent"></div>
+				</div>
+				<button id="btn-gp-back" class="fn-pill-btn fn-back-btn" type="button" aria-label="BACK">
+					<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="BACK"></span></span>
+				</button>
+			</div>
+
+			<!-- GP PHASE 1: FIGHTER SELECT -->
+			<div id="gp-phase-select" class="gp-phase">
+				<div class="gp-fighter-preview">
+					<img id="gp-faceoff-img" class="fn-fighter-sprite px-img" src="" alt="Your Fighter">
+				</div>
+				<div class="fn-bottom-fade" aria-hidden="true"></div>
+				<div class="gp-select-nameplate">
+					<div class="fn-name-top-row">
+						<span id="gp-first-name" class="fn-first-name"></span>
+						<span id="gp-stars" class="fn-stars"></span>
+					</div>
+					<div id="gp-last-name" class="fn-last-name"></div>
+				</div>
+				<div class="gp-select-grid-panel">
+					<div style="display:flex;align-items:center;justify-content:space-between;">
+						<span class="set-pane-sub">Choose your fighter for the 8-man Ultimate Fighter bracket</span>
+						<div style="display:flex;gap:6px;">
+							<button id="btn-gp-diff-1" class="fn-pill-btn" type="button" aria-label="EASY"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="EASY"></span></span></button>
+							<button id="btn-gp-diff-2" class="fn-pill-btn active" type="button" aria-label="PRO"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="PRO"></span></span></button>
+							<button id="btn-gp-diff-3" class="fn-pill-btn" type="button" aria-label="CHAMP"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="CHAMP"></span></span></button>
+						</div>
+					</div>
+					<div id="gp-roster-grid" class="gp-grid-scroll"></div>
+					<div style="display:flex;justify-content:flex-end;">
+						<div class="fn-fight-wrap">
+							<button id="btn-gp-enter" class="fn-fight-btn" type="button" aria-label="START"></button>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- GP PHASE 2: LIVE 8-FIGHTER BRACKET -->
+			<div id="gp-phase-bracket" class="gp-phase" hidden>
+				<div class="gp-bracket-wrap">
+					<div class="set-detail-frame">
+						<div class="set-detail-inner">
+							<div id="gp-bracket-cols" class="gp-bracket-cols"></div>
+						</div>
+					</div>
+				</div>
+				<div class="fn-bottom-bar">
+					<div class="fn-fight-wrap">
+						<button id="btn-gp-next-fight" class="fn-fight-btn" type="button" aria-label="NEXT FIGHT"></button>
+					</div>
+				</div>
+			</div>
+
+			<!-- GP PHASE 3: CHAMPION TROPHY -->
+			<div id="gp-phase-champion" class="gp-phase" hidden>
+				<div class="gp-champ-layout">
+					<img class="gp-trophy-img" src="./assets/UI/gp_trophy.png" alt="PRIDE Grand Prix Trophy">
+					<span id="gp-champ-title" class="set-title-px" aria-label="CHAMPION"></span>
+					<div id="gp-champ-sub" class="set-pane-sub" style="font-size:22px;color:#ffee00;font-weight:700;"></div>
+					<div style="display:flex;gap:16px;margin-top:8px;">
+						<div class="fn-fight-wrap">
+							<button id="btn-gp-new" class="fn-fight-btn" type="button" aria-label="NEW"></button>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- TALE OF THE TAPE (Pre-Fight Broadcast Card) -->
+	<section id="screen-tale-of-tape" hidden>
+		<div id="tot-stage" class="tot-stage">
+			<div class="tot-vignette" aria-hidden="true"></div>
+			<div class="fn-faceoff-layer">
+				<div class="fn-fighter-wrap p1">
+					<img id="tot-p1-img" class="fn-fighter-sprite px-img" src="" alt="Player 1">
+				</div>
+				<div class="fn-fighter-wrap p2">
+					<img id="tot-p2-img" class="fn-fighter-sprite px-img" src="" alt="Player 2">
+				</div>
+			</div>
+			<div class="fn-bottom-fade" aria-hidden="true"></div>
+
+			<div class="tot-card-wrap">
+				<div class="set-detail-frame">
+					<div class="set-detail-inner tot-card-inner">
+						<div class="tot-card-header">
+							<span id="tot-header-title" class="set-pane-title" aria-label="TALE OF THE TAPE"></span>
+							<span id="tot-venue-sub" class="tot-venue-sub">UFC OCTAGON</span>
+						</div>
+						<div class="tot-names-bar">
+							<span id="tot-p1-name" class="tot-fighter-label p1"></span>
+							<img class="px-img" src="./assets/UI/vs_badge.png" alt="VS" style="width:52px;height:52px;object-fit:contain;">
+							<span id="tot-p2-name" class="tot-fighter-label p2"></span>
+						</div>
+						<div id="tot-stats-rows" style="display:flex;flex-direction:column;gap:10px;"></div>
+					</div>
+				</div>
+			</div>
+
+			<div class="tot-footer-hint">
+				<div class="fn-fight-wrap">
+					<button id="btn-tot-continue" class="fn-fight-btn" type="button" aria-label="CONTINUE"></button>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- SETTINGS (Official Magma Bar + 16-Bit Broadcast Panel Design) -->
+	<section id="screen-settings" hidden>
+		<div id="set-stage" class="set-stage">
+			<div class="mm-bg-motion" aria-hidden="true"></div>
+			<div class="set-backdrop-dim" aria-hidden="true"></div>
+
+			<div class="set-topbar">
+				<div class="set-title-group">
+					<span id="set-header-title" class="set-title-px" aria-label="SETTINGS"></span>
+					<div class="set-title-accent"></div>
+				</div>
+				<button id="btn-settings-back" class="fn-pill-btn fn-back-btn" type="button" aria-label="BACK">
+					<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="BACK"></span></span>
+				</button>
+			</div>
+
+			<nav class="set-nav-list" aria-label="Settings Categories">
+				<button id="btn-set-audio" class="set-item selected" type="button" data-set-idx="0" data-set-title="AUDIO">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Toggle in-game sound effects, crowd ambience, and fight audio.</span>
+					</span>
+				</button>
+
+				<button id="btn-set-controls" class="set-item" type="button" data-set-idx="1" data-set-title="CONTROLS">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">View 1P vs CPU and 2P Local striking, blocking, and knockdown keys.</span>
+					</span>
+				</button>
+
+				<button id="btn-set-display" class="set-item" type="button" data-set-idx="2" data-set-title="DISPLAY">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Switch between windowed view and full-screen presentation.</span>
+					</span>
+				</button>
+			</nav>
+
+			<div class="set-detail-wrap">
+				<div class="set-detail-frame">
+					<div class="set-detail-inner">
+						<!-- AUDIO PANE -->
+						<div id="set-pane-0" class="set-pane">
+							<div class="set-pane-head">
+								<span id="set-pane-title-0" class="set-pane-title" data-px-title="AUDIO"></span>
+							</div>
+							<div class="set-pane-sub">Control master sound output for punches, kicks, crowd reactions, and arena effects.</div>
+							<div class="set-row-card">
+								<div class="set-row-label">
+									<span class="set-row-name">Master Audio</span>
+									<span class="set-row-hint">Press Enter, Left/Right, or click to toggle sound</span>
+								</div>
+								<button id="btn-toggle-mute" class="fn-pill-btn active" type="button" aria-label="AUDIO ON">
+									<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="ON"></span></span>
+								</button>
+							</div>
+							<div class="set-row-card">
+								<div class="set-row-label">
+									<span class="set-row-name">Menu Music</span>
+									<span class="set-row-hint">Play soundtrack &amp; show corner music player in menus (edit config/soundtrack.js)</span>
+								</div>
+								<button id="btn-toggle-music" class="fn-pill-btn active" type="button" aria-label="MENU MUSIC ON">
+									<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="ON"></span></span>
+								</button>
+							</div>
+							<div class="set-hint-footer">
+								<span>Up / Down: Switch Category</span>
+								<span>Enter / Left / Right: Toggle</span>
+							</div>
+						</div>
+
+						<!-- CONTROLS PANE -->
+						<div id="set-pane-1" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="set-pane-title-1" class="set-pane-title" data-px-title="CONTROLS"></span>
+							</div>
+							<div class="set-controls-grid">
+								<div class="set-ctrl-card">
+									<div id="set-ctrl-head-1p" class="set-ctrl-heading"></div>
+									<div class="set-key-row"><span>Move</span><span class="set-keycap">&larr; / &rarr;</span></div>
+									<div class="set-key-row"><span>Jab</span><span class="set-keycap">X</span></div>
+									<div class="set-key-row"><span>Cross</span><span class="set-keycap">C</span></div>
+									<div class="set-key-row"><span>Uppercut</span><span class="set-keycap">V</span></div>
+									<div class="set-key-row"><span>Block</span><span class="set-keycap">Z</span></div>
+									<div class="set-key-row"><span>Low Kick</span><span class="set-keycap">A</span></div>
+									<div class="set-key-row"><span>High Kick</span><span class="set-keycap">S</span></div>
+									<div class="set-key-row"><span>Get Up (KD)</span><span class="set-keycap">Space</span></div>
+								</div>
+								<div class="set-ctrl-card p2">
+									<div id="set-ctrl-head-2p" class="set-ctrl-heading"></div>
+									<div class="set-key-row"><span>P1 Move</span><span class="set-keycap">A / D</span></div>
+									<div class="set-key-row"><span>P1 Punches</span><span class="set-keycap">F / G / H</span></div>
+									<div class="set-key-row"><span>P1 Block / Kicks</span><span class="set-keycap">Q / W / E</span></div>
+									<div class="set-key-row"><span>P1 Get Up</span><span class="set-keycap">Space</span></div>
+									<div class="set-key-row"><span>P2 Move</span><span class="set-keycap">&larr; / &rarr;</span></div>
+									<div class="set-key-row"><span>P2 Punches</span><span class="set-keycap">J / U / O</span></div>
+									<div class="set-key-row"><span>P2 Block / Kicks</span><span class="set-keycap">L / K / I</span></div>
+									<div class="set-key-row"><span>P2 Get Up</span><span class="set-keycap">Enter</span></div>
+								</div>
+							</div>
+							<div class="set-row-card" style="margin-top:4px;">
+								<div class="set-row-label">
+									<span class="set-row-name">Controller (Xbox / PlayStation / USB)</span>
+									<span class="set-row-hint">X/□ Jab &bull; Y/△ Cross &bull; B/○ Uppercut &bull; LB/LT Block &bull; RB/RT Kicks &bull; D-Up/L3 Takedown &amp; Sub &bull; A/× Get-Up/Sprawl/Deny</span>
+								</div>
+							</div>
+							<div class="set-row-card" style="margin-top:4px;">
+								<div class="set-row-label">
+									<span class="set-row-name">Touch Kick Buttons</span>
+									<span class="set-row-hint">Show on-screen HI KICK / LO KICK buttons for phone &amp; tablet play</span>
+								</div>
+								<button id="btn-toggle-touch" class="fn-pill-btn active" type="button" aria-label="TOUCH AUTO">
+									<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="AUTO"></span></span>
+								</button>
+							</div>
+							<div class="set-hint-footer">
+								<span>Up / Down: Switch Category</span>
+								<span>Esc: Back to Main Menu</span>
+							</div>
+						</div>
+
+						<!-- DISPLAY PANE -->
+						<div id="set-pane-2" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="set-pane-title-2" class="set-pane-title" data-px-title="DISPLAY"></span>
+							</div>
+							<div class="set-pane-sub">Toggle fullscreen mode for full-screen arena presentation.</div>
+							<div class="set-row-card">
+								<div class="set-row-label">
+									<span class="set-row-name">Fullscreen Mode</span>
+									<span class="set-row-hint">Press Enter, Left/Right, or click to toggle fullscreen</span>
+								</div>
+								<button id="btn-toggle-fullscreen" class="fn-pill-btn" type="button" aria-label="FULLSCREEN">
+									<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="OFF"></span></span>
+								</button>
+							</div>
+							<div class="set-hint-footer">
+								<span>Up / Down: Switch Category</span>
+								<span>Enter / Left / Right: Toggle</span>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- POST-FIGHT SUMMARY (Stripped-Down Functional Shell) -->
+	<section id="screen-post-fight" class="dev-screen" hidden>
+		<div class="dev-box" style="max-width:560px;">
+			<h2 id="post-title">Match Complete</h2>
+			<div id="post-method" class="muted"></div>
+			<pre id="post-stats"></pre>
+			<pre id="post-judges" hidden></pre>
+			<div class="dev-row">
+				<button id="btn-post-rematch" type="button">Rematch</button>
+				<button id="btn-post-continue" type="button">Main Menu</button>
+			</div>
+		</div>
+	</section>
+
+	<!-- PRIDE GRAND PRIX (Official 16-Bit Spinning Wheel Mode) -->
+	<section id="screen-pride-gp" hidden>
+		<div id="pride-stage" class="gp-stage">
+			<div class="set-backdrop-dim" aria-hidden="true"></div>
+
+			<div class="set-topbar">
+				<div class="set-title-group">
+					<span id="pride-header-title" class="set-title-px" aria-label="PRIDE GRAND PRIX"></span>
+					<div class="set-title-accent"></div>
+				</div>
+				<button id="btn-pride-back" class="fn-pill-btn fn-back-btn" type="button" aria-label="BACK">
+					<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="BACK"></span></span>
+				</button>
+			</div>
+
+			<!-- PHASE 1: FIGHTER SELECT -->
+			<div id="pride-phase-select" class="gp-phase">
+				<div class="gp-fighter-preview">
+					<img id="pride-faceoff-img" class="fn-fighter-sprite px-img" src="" alt="Your Fighter">
+				</div>
+				<div class="fn-bottom-fade" aria-hidden="true"></div>
+				<div class="gp-select-nameplate">
+					<div class="fn-name-top-row">
+						<span id="pride-first-name" class="fn-first-name"></span>
+						<span id="pride-stars" class="fn-stars"></span>
+					</div>
+					<div id="pride-last-name" class="fn-last-name"></div>
+				</div>
+				<div class="gp-select-grid-panel">
+					<div style="display:flex;align-items:center;justify-content:space-between;">
+						<span class="set-pane-sub">Choose your fighter for the PRIDE Grand Prix wheel</span>
+						<div style="display:flex;gap:6px;">
+							<button id="btn-pride-diff-1" class="fn-pill-btn" type="button" aria-label="EASY"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="EASY"></span></span></button>
+							<button id="btn-pride-diff-2" class="fn-pill-btn active" type="button" aria-label="PRO"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="PRO"></span></span></button>
+							<button id="btn-pride-diff-3" class="fn-pill-btn" type="button" aria-label="CHAMP"><span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="CHAMP"></span></span></button>
+						</div>
+					</div>
+					<div id="pride-roster-grid" class="gp-grid-scroll"></div>
+					<div style="display:flex;justify-content:flex-end;">
+						<div class="fn-fight-wrap">
+							<button id="btn-pride-enter" class="fn-fight-btn" type="button" aria-label="ENTER WHEEL"></button>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- PHASE 2: SPINNING OPPONENT WHEEL -->
+			<div id="pride-phase-wheel" class="gp-phase" hidden>
+				<div class="pride-wheel-layout">
+					<div class="pride-wheel-col">
+						<canvas id="pride-wheel-canvas" width="480" height="480"></canvas>
+					</div>
+					<div class="set-detail-frame" style="height:480px;">
+						<div class="set-detail-inner">
+							<div class="set-pane-head">
+								<span id="pride-round-label" class="set-pane-sub" style="font-size:20px;font-weight:700;color:#ffee00;letter-spacing:0.06em;">ROUND 1 OF 3</span>
+							</div>
+							<div style="display:flex;flex-direction:column;gap:10px;">
+								<span class="set-row-hint">YOUR FIGHTER</span>
+								<div id="pride-player-card" class="pride-fighter-mini"></div>
+							</div>
+							<div style="display:flex;flex-direction:column;gap:10px;">
+								<span class="set-row-hint">DRAWN OPPONENT (PRIDE FC RING)</span>
+								<div id="pride-opp-card" class="pride-fighter-mini"></div>
+							</div>
+							<div class="modes-play-row">
+								<span class="set-row-hint">Enter / Space: Spin or Fight</span>
+								<div class="fn-fight-wrap">
+									<button id="btn-pride-action" class="fn-fight-btn" type="button" aria-label="SPIN WHEEL"></button>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- PHASE 3: CHAMPION / ELIMINATED -->
+			<div id="pride-phase-end" class="gp-phase" hidden>
+				<div class="gp-champ-layout">
+					<img id="pride-trophy-img" class="gp-trophy-img" src="./assets/UI/gp_trophy.png" alt="PRIDE Grand Prix Trophy">
+					<span id="pride-champ-title" class="set-title-px" aria-label="PRIDE CHAMPION"></span>
+					<div id="pride-end-sub" class="set-pane-sub" style="font-size:22px;color:#ffee00;font-weight:700;"></div>
+					<div class="fn-fight-wrap" style="margin-top:8px;">
+						<button id="btn-pride-new" class="fn-fight-btn" type="button" aria-label="NEW RUN"></button>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- ONLINE MULTIPLAYER HUB (Official Magma Bars + 16-Bit Broadcast Panel) -->
+	<section id="screen-online-hub" hidden>
+		<div id="ol-hub-stage" class="set-stage">
+			<div class="mm-bg-motion" aria-hidden="true"></div>
+			<div class="set-backdrop-dim" aria-hidden="true"></div>
+
+			<div class="set-topbar">
+				<div class="set-title-group">
+					<span id="ol-hub-title" class="set-title-px" aria-label="ONLINE ARENA"></span>
+					<div class="set-title-accent"></div>
+				</div>
+				<div class="ol-topbar-right">
+					<span id="ol-server-dot" class="ol-status-dot">CONNECTING...</span>
+					<div id="ol-hub-rank-pill" class="ol-rank-pill">
+						<span id="ol-hub-rank-tier" class="ol-rank-tier">ROOKIE</span>
+						<span id="ol-hub-rank-rec">0-0</span>
+						<span id="ol-hub-rank-streak" class="ol-rank-streak"></span>
+					</div>
+					<div class="ol-tag-pill">
+						<span class="ol-tag-lbl">TAG</span>
+						<span id="ol-player-tag" class="ol-tag-display">IRON VIPER</span>
+						<button id="btn-ol-reroll-tag" class="ol-reroll-btn" type="button" title="Roll a new random fighter tag">REROLL</button>
+					</div>
+					<button id="btn-ol-hub-back" class="fn-pill-btn fn-back-btn" type="button" aria-label="BACK">
+						<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="BACK"></span></span>
+					</button>
+				</div>
+			</div>
+
+			<nav class="set-nav-list" aria-label="Online Modes">
+				<button id="btn-ol-nav-0" class="set-item selected" type="button" data-ol-idx="0" data-ol-title="PUBLIC ROOMS">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Browse open public lobbies or hit Quick Match to fight right away.</span>
+					</span>
+				</button>
+
+				<button id="btn-ol-nav-1" class="set-item" type="button" data-ol-idx="1" data-ol-title="CREATE PUBLIC">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Host an open public fight room so anyone online can challenge you.</span>
+					</span>
+				</button>
+
+				<button id="btn-ol-nav-2" class="set-item" type="button" data-ol-idx="2" data-ol-title="PRIVATE ROOM">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Create or join a password-protected room to fight friends directly.</span>
+					</span>
+				</button>
+
+				<button id="btn-ol-nav-3" class="set-item" type="button" data-ol-idx="3" data-ol-title="QUICK MATCH">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">Instantly jump into the first open lobby or host one automatically.</span>
+					</span>
+				</button>
+			</nav>
+
+			<div class="set-detail-wrap">
+				<div class="set-detail-frame">
+					<div class="set-detail-inner">
+						<!-- PANE 0: PUBLIC ROOMS BROWSER -->
+						<div id="ol-pane-0" class="set-pane">
+							<div class="set-pane-head" style="display:flex;align-items:center;justify-content:space-between;">
+								<span id="ol-pane-title-0" class="set-pane-title"></span>
+								<button id="btn-ol-refresh" class="fn-pill-btn" type="button" aria-label="REFRESH">
+									<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="REFRESH"></span></span>
+								</button>
+							</div>
+							<div class="set-pane-sub">Live open public rooms — click JOIN to enter live Fighter Select.</div>
+							<div id="ol-room-list" class="ol-room-list">
+								<div class="ol-empty">Loading public rooms...</div>
+							</div>
+						</div>
+
+						<!-- PANE 1: CREATE PUBLIC ROOM -->
+						<div id="ol-pane-1" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="ol-pane-title-1" class="set-pane-title"></span>
+							</div>
+							<div class="set-pane-sub">Open a public lobby on the server browser. Anyone online can challenge you!</div>
+							<div class="modes-rules-list">
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Your lobby automatically displays your Fighter Tag and generates a 5-character Room Code.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Both fighters must confirm READY after any fighter or venue change before the bout begins.</span></div>
+							</div>
+							<div class="modes-play-row" style="margin-top:auto;">
+								<span class="set-row-hint">Your room appears live in Public Rooms</span>
+								<div class="fn-fight-wrap">
+									<button id="btn-ol-create-public" class="fn-fight-btn" type="button" aria-label="CREATE"></button>
+								</div>
+							</div>
+						</div>
+
+						<!-- PANE 2: PRIVATE PASSWORD ROOM -->
+						<div id="ol-pane-2" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="ol-pane-title-2" class="set-pane-title"></span>
+							</div>
+							<div class="set-pane-sub">Host a password-protected lobby or enter your friend's Room Code &amp; Password.</div>
+							<div class="ol-priv-split">
+								<div class="ol-priv-box">
+									<div class="ol-priv-heading">CREATE PRIVATE ROOM</div>
+									<div class="set-pane-sub" style="margin:0;font-size:13px;">Choose a password, then share your Room Code &amp; Password with a friend.</div>
+									<div class="ol-field">
+										<label for="ol-priv-create-pw">ROOM PASSWORD</label>
+										<input id="ol-priv-create-pw" class="ol-input" type="password" maxlength="24" placeholder="Choose password">
+									</div>
+									<button id="btn-ol-create-private" class="ol-join-btn" type="button">CREATE PRIVATE ROOM</button>
+								</div>
+
+								<div class="ol-priv-box">
+									<div class="ol-priv-heading" style="color:#6ee7b7;border-color:#16a34a;">JOIN PRIVATE ROOM</div>
+									<div class="ol-field">
+										<label for="ol-priv-join-code">ROOM CODE</label>
+										<input id="ol-priv-join-code" class="ol-input" type="text" maxlength="10" placeholder="e.g. X7K9P">
+									</div>
+									<div class="ol-field">
+										<label for="ol-priv-join-pw">PASSWORD</label>
+										<input id="ol-priv-join-pw" class="ol-input" type="password" maxlength="24" placeholder="Enter password">
+									</div>
+									<button id="btn-ol-join-private" class="ol-join-btn" style="background:linear-gradient(180deg,#16a34a,#15803d);border-color:#4ade80;" type="button">JOIN PRIVATE ROOM</button>
+								</div>
+							</div>
+						</div>
+
+						<!-- PANE 3: QUICK MATCH -->
+						<div id="ol-pane-3" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="ol-pane-title-3" class="set-pane-title"></span>
+							</div>
+							<div class="set-pane-sub">Instant matchmaking — automatically joins an open public room or creates one for you.</div>
+							<div class="modes-rules-list">
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Direct peer-to-peer WebRTC connection for low-latency head-to-head fights.</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Both players use comfortable standard 1P controls (Arrows, X, Z, Kicks, Space).</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span>Stay in the same room after the fight for instant rematches and fighter swaps.</span></div>
+							</div>
+							<div class="modes-play-row">
+								<span class="set-row-hint">Fastest way to jump into a live fight</span>
+								<div class="fn-fight-wrap">
+									<button id="btn-ol-quick-match" class="fn-fight-btn" type="button" aria-label="FIGHT"></button>
+								</div>
+							</div>
+						</div>
+
+						<div id="ol-file-server-wrap" class="ol-field" style="margin-top:8px;" hidden>
+							<label for="ol-server-url-input">VERCEL SERVER URL (NEEDED WHEN OPENING INDEX.HTML DIRECTLY)</label>
+							<div style="display:flex;gap:8px;">
+								<input id="ol-server-url-input" class="ol-input" style="flex:1;" type="text" placeholder="https://big-shot-mma.vercel.app">
+								<button id="btn-ol-save-server" class="ol-join-btn" type="button">CONNECT</button>
+							</div>
+						</div>
+
+						<div id="ol-hub-error" class="ol-feedback-bar" hidden></div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- ONLINE MATCH ROOM (Exact Fight Now Face-Off + Star Ratings + 8x2 Grids Design) -->
+	<section id="screen-online-room" hidden>
+		<div id="ol-room-stage" class="fn-stage">
+			<!-- Top Controls -->
+			<div class="fn-topbar">
+				<div class="fn-top-left" style="gap:10px;">
+					<button id="ol-room-code-chip" class="ol-code-chip" type="button">CODE: -----</button>
+					<button id="btn-ol-rules" class="ol-rules-chip" type="button" title="Toggle MMA or Boxing Rules">RULES: MMA</button>
+					<span id="ol-room-ping" class="ol-status-dot offline">WAITING P2P</span>
+					<span id="ol-series-pill" class="ol-series-pill" hidden>SERIES <span id="ol-series-p1" class="s-p1">0</span> - <span id="ol-series-p2" class="s-p2">0</span></span>
+				</div>
+				<div class="fn-top-right">
+					<button id="btn-ol-room-leave" class="fn-pill-btn fn-back-btn" type="button" aria-label="LEAVE">
+						<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="LEAVE"></span></span>
+					</button>
+				</div>
+			</div>
+
+			<!-- Compact Top-Center Quick Chat Strip -->
+			<div class="ol-chat-strip">
+				<div id="ol-chat-latest" class="ol-chat-latest">WAITING FOR OPPONENT...</div>
+				<div class="ol-emote-row">
+					<button class="ol-emote-btn" type="button" data-ol-emote="READY!">READY!</button>
+					<button class="ol-emote-btn" type="button" data-ol-emote="GL HF!">GL HF!</button>
+					<button class="ol-emote-btn" type="button" data-ol-emote="GG!">GG!</button>
+					<button class="ol-emote-btn" type="button" data-ol-emote="REMATCH?">REMATCH?</button>
+				</div>
+			</div>
+
+			<!-- Hero Crisp Pixel-Art Fighters Facing Off (Identical to Fight Now!) -->
+			<div class="fn-faceoff-layer">
+				<div class="fn-fighter-wrap p1">
+					<img id="ol-p1-face" class="fn-fighter-sprite px-img" src="" alt="Player 1">
+				</div>
+				<div class="fn-fighter-wrap p2">
+					<img id="ol-p2-face" class="fn-fighter-sprite px-img" src="" alt="Player 2" hidden>
+				</div>
+			</div>
+
+			<!-- Waiting for Opponent Box (Strictly hidden once Guest joins!) -->
+			<div id="ol-p2-waiting" class="ol-waiting-opp">
+				<span style="font-size:19px;font-weight:900;color:#ffee00;letter-spacing:0.08em;">WAITING FOR CHALLENGER</span>
+				<span id="ol-room-name-lbl" style="font-size:14px;font-weight:800;color:#ffffff;"></span>
+				<span style="font-size:13px;color:rgba(255,255,255,0.75);line-height:1.35;">Share your Room Code (and Password if Private) or wait for someone to join from Public Rooms!</span>
+			</div>
+
+			<!-- Solid Black-to-Transparent Fade Layer (Identical to Fight Now!) -->
+			<div class="fn-bottom-fade" aria-hidden="true"></div>
+
+			<!-- Names + 5-Star Ratings + Center Gold Venue Selector (Identical to Fight Now!) -->
+			<div class="fn-mid-band">
+				<div class="fn-nameplate p1">
+					<div class="ol-player-tag-row">
+						<span id="ol-p1-player">HOST</span>
+						<span id="ol-p1-ready-badge" class="ol-badge full">PICKING</span>
+					</div>
+					<div class="fn-name-top-row">
+						<span id="ol-p1-first-name" class="fn-first-name"></span>
+						<span id="ol-p1-stars" class="fn-stars" aria-label="Player 1 Star Rating"></span>
+					</div>
+					<div id="ol-p1-last-name" class="fn-last-name"></div>
+				</div>
+
+				<div class="fn-venue-picker">
+					<button id="btn-ol-venue-prev" class="fn-venue-arrow" type="button" aria-label="Previous Venue">&#9664;</button>
+					<div class="fn-venue-frame-wrap">
+						<div class="fn-venue-frame">
+							<div class="fn-venue-card">
+								<img id="ol-venue-img" class="px-img" src="" alt="Venue">
+								<div class="fn-venue-bar">
+									<span id="ol-venue-count" class="fn-venue-count"></span>
+									<span id="ol-venue-name" class="fn-venue-title"></span>
+								</div>
+							</div>
+						</div>
+					</div>
+					<button id="btn-ol-venue-next" class="fn-venue-arrow" type="button" aria-label="Next Venue">&#9654;</button>
+				</div>
+
+				<div class="fn-nameplate p2">
+					<div class="ol-player-tag-row">
+						<span id="ol-p2-ready-badge" class="ol-badge full">OPEN</span>
+						<span id="ol-p2-player">WAITING...</span>
+					</div>
+					<div class="fn-name-top-row">
+						<span id="ol-p2-stars" class="fn-stars" aria-label="Player 2 Star Rating"></span>
+						<span id="ol-p2-first-name" class="fn-first-name"></span>
+					</div>
+					<div id="ol-p2-last-name" class="fn-last-name"></div>
+				</div>
+			</div>
+
+			<!-- Twin 8-Column x 2-Row Vertically Scrollable Portrait Grids + VS (Identical to Fight Now!) -->
+			<div class="fn-roster-dock">
+				<div id="ol-p1-roster" class="fn-grid-scroll p1"></div>
+				<div class="fn-vs-wrap"><img class="fn-vs-img px-img" src="./assets/UI/vs_badge.png" alt="VS"></div>
+				<div id="ol-p2-roster" class="fn-grid-scroll p2"></div>
+			</div>
+
+			<!-- Bottom Crimson 16-Bit READY / FIGHT Button (Identical to Fight Now!) -->
+			<div class="fn-bottom-bar">
+				<div id="ol-ready-wrap" class="fn-fight-wrap">
+					<button id="btn-ol-ready" class="fn-fight-btn" type="button" aria-label="READY" disabled></button>
+				</div>
+			</div>
+
+			<!-- Synced 3-2-1 Arcade Fight Launch Countdown -->
+			<div id="ol-countdown-overlay" hidden>
+				<div class="ol-cd-sub">MATCHUP LOCKED — HANDS ON CONTROLS!</div>
+				<div id="ol-cd-num" class="ol-cd-num"></div>
+			</div>
+		</div>
+	</section>
+
+	<!-- GUEST LIVE STREAM VIEW (Blue Corner / P2) -->
+	<div id="online-guest-stage" hidden>
+		<video id="online-guest-video" autoplay playsinline></video>
+		<img id="online-guest-frame" alt="Live Fight Feed" hidden>
+		<div class="ol-guest-controls-hint">BLUE CORNER CONTROLS: ←/→ Punch &nbsp;•&nbsp; X Uppercut &nbsp;•&nbsp; Z Block &nbsp;•&nbsp; ↑/↓ Kicks &nbsp;•&nbsp; SPACE Get Up</div>
+	</div>
+
+	<!-- IN-FIGHT ONLINE STATUS & LEAVE PILL -->
+	<div id="online-fight-pill" hidden>
+		<span id="ol-fight-ping-txt">ONLINE</span>
+		<button id="btn-ol-leave-fight" class="ol-leave-mini" type="button">LEAVE</button>
+	</div>
+
+	<!-- Ported Story/Career Mode, CAF Studio, Venue-Specific Tale of the Tape & Post-Fight Stats Mounts -->
+	<div id="story-career-modal"></div>
+	<div id="caf-studio-modal"></div>
+	<div id="mma-scene-curtain"></div>
+	<div id="mma-tale-overlay"></div>
+
+	<div id="bsmma-screen-wipe" class="bsmma-screen-wipe" aria-hidden="true"></div>
+
+	<script>
+		lime.embed("BoxingPoki_customPreloader", "noncontent", 600, 337);
+	</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+/*
+ * Keyframe Animator — evaluates data-driven animation clips (engine/data/animations.js)
+ * into a pose channel dictionary for any fighter state (standing or grappling).
+ *
+ * Supports automatic attack time-warping (maps clip markers.activeStart/activeEnd onto
+ * move.startup/active/recovery) so frame-data tuning NEVER desyncs animations.
+ */
+(function (root) {
+  "use strict";
+  var NS = root.BSMMA_ENGINE;
+  var EASE = NS.util.ease;
+
+  function evalTrack(keys, t, defaultVal) {
+    if (!keys || !keys.length) return defaultVal;
+    if (t <= keys[0][0]) return keys[0][1];
+    var last = keys[keys.length - 1];
+    if (t >= last[0]) return last[1];
+    for (var i = 0; i < keys.length - 1; i++) {
+      var k0 = keys[i], k1 = keys[i + 1];
+      if (t >= k0[0] && t <= k1[0]) {
+        var span = k1[0] - k0[0];
+        var frac = span > 0 ? (t - k0[0]) / span : 1;
+        var fn = EASE[k0[2] || "inOut"] || EASE.inOut;
+        return k0[1] + (k1[1] - k0[1]) * fn(frac);
+      }
+    }
+    return last[1];
+  }
+
+  function sampleClip(clipId, frame, moveDef) {
+    var clip = NS.animations.clips[clipId] || NS.animations.clips.idle;
+    var t = frame;
+    if (clip.loop) {
+      t = ((frame % clip.frames) + clip.frames) % clip.frames;
+    } else if (moveDef && clip.markers) {
+      // Time-warp clip so markers.activeStart/End align 1:1 with move startup/active/recovery
+      var mS = moveDef.startup, mA = moveDef.active, mR = moveDef.recovery;
+      var cS = clip.markers.activeStart, cE = clip.markers.activeEnd, cF = clip.frames;
+      if (frame <= mS) t = mS > 0 ? (frame / mS) * cS : cS;
+      else if (frame <= mS + mA) t = cS + (mA > 0 ? ((frame - mS) / mA) * (cE - cS) : 0);
+      else t = cE + (mR > 0 ? Math.min(1, (frame - mS - mA) / mR) * (cF - cE) : (cF - cE));
+    } else {
+      t = Math.max(0, Math.min(clip.frames, frame));
+    }
+
+    var pose = {};
+    var tracks = clip.tracks || {};
+    var keys = Object.keys(tracks);
+    for (var i = 0; i < keys.length; i++) {
+      var ch = keys[i];
+      var defVal = (ch === "lead_leg.len" || ch === "rear_leg.len") ? 1 : 0;
+      pose[ch] = evalTrack(tracks[ch], t, defVal);
+    }
+    return pose;
+  }
+
+  function poseForFighter(s, idx) {
+    var f = s.f[idx];
+    var g = s.grp;
+
+    // Active grappling poses
+    if (g && g.phase !== "idle") {
+      var amTop = (g.attacker === idx);
+      if (g.phase === "sprawl") return sampleClip(amTop ? "grp_shoot" : "grp_sprawl", g.frame);
+      if (g.phase === "slam") return sampleClip(amTop ? "grp_gnp_top" : "grp_gnp_bottom", g.frame);
+      if (g.phase === "gnp") {
+        if (amTop) {
+          if (g.strikeFrame > 0) {
+            var clipName = g.strikeKind === 2 ? "grp_gnp_punch_r" : "grp_gnp_punch_l";
+            var tot = g.strikeKind === 2 ? 16 : 14;
+            return sampleClip(clipName, tot - g.strikeFrame);
+          }
+          return sampleClip("grp_gnp_top", g.frame);
+        }
+        return sampleClip("grp_gnp_bottom", g.frame);
+      }
+      if (g.phase === "sub_deny") return sampleClip(amTop ? "grp_gnp_punch_r" : "grp_gnp_bottom", Math.min(8, g.frame));
+      if (g.phase === "sub") return sampleClip(amTop ? "grp_sub_top" : "grp_sub_bottom", g.frame);
+      if (g.phase === "recover") return sampleClip("idle", s.frame);
+    }
+
+    // Standing / knockdown poses
+    if (f.state === "attack" && f.move) {
+      var m = NS.moves.defs[f.move];
+      return sampleClip(m ? m.anim : "idle", f.moveFrame, m);
+    }
+    if (f.state === "down" || f.state === "ko") return sampleClip("knockdown", f.stateFrame);
+    if (f.state === "getup") return sampleClip("getup", f.stateFrame);
+    if (f.state === "hitstun") return sampleClip(f.lastHitHeight === "low" ? "hit_low" : "hit_high", f.stateFrame);
+    if (f.blocking || f.state === "blockstun") return sampleClip("block", Math.min(10, f.stateFrame + 5));
+    if (f.rocked > 0) return sampleClip("rocked", s.frame);
+    if (f.state === "walk") return sampleClip("walk", f.stateFrame);
+    return sampleClip("idle", s.frame + idx * 14);
+  }
+
+  NS.animator = { sampleClip: sampleClip, poseForFighter: poseForFighter };
+  if (typeof module !== "undefined" && module.exports) module.exports = NS;
+})(typeof window !== "undefined" ? window : globalThis);

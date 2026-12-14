@@ -1,0 +1,85 @@
+/*
+ * Move definitions — pure DATA. Adding a strike = add one object here + one clip in animations.js.
+ *
+ * TIMING is in sim frames (60/sec). The animation clip is time-warped by the renderer so its
+ * `activeStart/activeEnd` markers line up with this move's startup/active window — you can retune
+ * frame data without ever touching the animation, and a new clip can't "look sloppy" out of sync.
+ *
+ *  id          unique id (also used by input bindings & netcode — keep stable)
+ *  anim        animation clip id (animations.js)
+ *  input       logical button that triggers it (see INPUT_MAP in sim.js)
+ *  startup/active/recovery  frame counts
+ *  hitHeight   'high' | 'mid' | 'low'   (block/evade rules key off this)
+ *  reach       [x0, x1] world-px forward of the attacker's center that the active hitbox covers
+ *  damage      HP removed on clean hit            guardDamage  guard meter removed when blocked
+ *  stun        added to target's rocked-meter     power        true = can floor a rocked fighter
+ *  hitstun/blockstun  frames the defender is locked        pushback  world px/frame impulse on defender
+ *  lunge       forward drift in world px applied evenly across startup+active
+ *  cooldown    frames before the SAME fighter may throw another move with `cooldownGroup`
+ *  cancels     [{ into: moveId, from: frame, to: frame }]  windows where this move may be cancelled
+ *  tags        free-form ('punch','kick','elbow'...) for future AI / stats / modder filtering
+ */
+(function (root) {
+  "use strict";
+  var NS = root.BSMMA_ENGINE;
+
+  var MOVES = {
+    jab: {
+      id: "jab", anim: "jab", input: "jab", kind: "strike", tags: ["punch", "lead"],
+      startup: 4, active: 2, recovery: 10,
+      hitHeight: "high", reach: [8, 60], damage: 2, guardDamage: 14, stun: 3, power: false,
+      hitstun: 14, blockstun: 9, pushback: 2.2, lunge: 4, hitstop: 3,
+      cancels: [{ into: "cross", from: 5, to: 14 }, { into: "uppercut", from: 5, to: 14 }]
+    },
+    cross: {
+      id: "cross", anim: "cross", input: "cross", kind: "strike", tags: ["punch", "rear"],
+      startup: 6, active: 3, recovery: 13,
+      hitHeight: "high", reach: [8, 66], damage: 4, guardDamage: 20, stun: 10, power: true,
+      hitstun: 18, blockstun: 12, pushback: 3.4, lunge: 7, hitstop: 5,
+      cancels: [{ into: "uppercut", from: 8, to: 18 }]
+    },
+    uppercut: {
+      id: "uppercut", anim: "uppercut", input: "uppercut", kind: "strike", tags: ["punch", "rear"],
+      startup: 8, active: 3, recovery: 17,
+      hitHeight: "high", reach: [6, 50], damage: 4, guardDamage: 28, stun: 14, power: true,
+      hitstun: 20, blockstun: 14, pushback: 3.0, lunge: 5, hitstop: 6, cancels: []
+    },
+    low_kick: {
+      id: "low_kick", anim: "low_kick", input: "low", kind: "kick", tags: ["kick", "low"],
+      startup: 8, active: 3, recovery: 17,
+      hitHeight: "low", reach: [10, 72], damage: 2, guardDamage: 16, stun: 0, power: false,
+      hitstun: 16, blockstun: 10, pushback: 2.6, lunge: 3, hitstop: 4,
+      cooldown: 42, cooldownGroup: "kick", cancels: []
+    },
+    high_kick: {
+      id: "high_kick", anim: "high_kick", input: "high", kind: "kick", tags: ["kick", "high"],
+      startup: 11, active: 3, recovery: 22,
+      hitHeight: "high", reach: [10, 76], damage: 4, guardDamage: 26, stun: 12, power: true,
+      hitstun: 22, blockstun: 14, pushback: 3.6, lunge: 3, hitstop: 7,
+      cooldown: 42, cooldownGroup: "kick", cancels: []
+    }
+  };
+
+  // Physical buttons -> logical buttons are resolved in sim.js; this lists which logical button starts which move.
+  var INPUT_TO_MOVE = {};
+  Object.keys(MOVES).forEach(function (id) { INPUT_TO_MOVE[MOVES[id].input] = id; });
+
+  function validate() {
+    var errs = [];
+    var anims = NS.animations ? NS.animations.clips : null;
+    Object.keys(MOVES).forEach(function (id) {
+      var m = MOVES[id];
+      if (m.id !== id) errs.push(id + ": id mismatch");
+      ["startup", "active", "recovery", "damage"].forEach(function (k) {
+        if (typeof m[k] !== "number" || m[k] < 0) errs.push(id + ": bad " + k);
+      });
+      if (!Array.isArray(m.reach) || m.reach.length !== 2) errs.push(id + ": bad reach");
+      if (anims && !anims[m.anim]) errs.push(id + ": missing animation '" + m.anim + "'");
+      (m.cancels || []).forEach(function (c) { if (!MOVES[c.into]) errs.push(id + ": cancel into unknown '" + c.into + "'"); });
+    });
+    return errs;
+  }
+
+  NS.moves = { defs: MOVES, inputToMove: INPUT_TO_MOVE, validate: validate };
+  if (typeof module !== "undefined" && module.exports) module.exports = NS;
+})(typeof window !== "undefined" ? window : globalThis);

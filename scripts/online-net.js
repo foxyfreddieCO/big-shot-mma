@@ -424,6 +424,18 @@
       }
       return;
     }
+    if (msg.t === "v2_in" && state.role === "host") {
+      if (window.BSMMA_ENGINE_V2 && typeof window.BSMMA_ENGINE_V2.onNetInput === "function") {
+        window.BSMMA_ENGINE_V2.onNetInput(msg.mask | 0);
+      }
+      return;
+    }
+    if (msg.t === "v2_state" && state.role === "guest") {
+      if (window.BSMMA_ENGINE_V2 && typeof window.BSMMA_ENGINE_V2.onNetState === "function") {
+        window.BSMMA_ENGINE_V2.onNetState(msg.snap);
+      }
+      return;
+    }
     if (msg.t === "grp_in" && state.role === "host") {
       if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.onOnlineGuestInput === "function") {
         window.BSMMA_GRAPPLING.onOnlineGuestInput(msg);
