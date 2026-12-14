@@ -833,11 +833,21 @@
     var amITop = (gState.attacker === mySide());
     var pill = document.createElement("div");
     pill.className = "grp-top-pill";
+    var gpOn = !!(window.BSMMA_GAMEPAD && typeof window.BSMMA_GAMEPAD.isActive === "function" && window.BSMMA_GAMEPAD.isActive());
     var isDenyPhase = (gState.phase === "sub_deny");
     var titleTxt = isDenyPhase ? ("SUB ATTEMPT: " + (gState.subName || "SUBMISSION")) : "GROUND &amp; POUND";
-    var subTxt = isDenyPhase
-      ? (amITop ? "LOCKING IN SUBMISSION..." : "PRESS SPACE OR ↓ NOW TO DENY!")
-      : (amITop ? "← / →: GROUND PUNCHES  •  G: SUB" : "HOLD ↓ / Z: BLOCK  •  SPACE: ESCAPE");
+    var subTxt;
+    if (isDenyPhase) {
+      subTxt = amITop
+        ? "LOCKING IN SUBMISSION..."
+        : (gpOn ? ("PRESS " + window.BSMMA_GAMEPAD.btnLabel("confirm") + " NOW TO DENY!") : "PRESS SPACE OR ↓ NOW TO DENY!");
+    } else if (gpOn) {
+      subTxt = amITop
+        ? (window.BSMMA_GAMEPAD.btnLabel("punches") + ": GROUND PUNCHES  •  " + window.BSMMA_GAMEPAD.btnLabel("sub") + ": SUB")
+        : ("HOLD " + window.BSMMA_GAMEPAD.btnLabel("block") + ": BLOCK  •  " + window.BSMMA_GAMEPAD.btnLabel("confirm") + ": ESCAPE");
+    } else {
+      subTxt = amITop ? "← / →: GROUND PUNCHES  •  G: SUB" : "HOLD ↓ / Z: BLOCK  •  SPACE: ESCAPE";
+    }
     pill.innerHTML =
       '<div class="grp-top-pill-head">' +
         '<span class="grp-top-title">' + titleTxt + '</span>' +
@@ -2071,14 +2081,15 @@
     if (!isGrapplingTestActive() || isEnginePaused()) return null;
     var amITop = (gState.attacker === mySide());
     var isMob = !!(navigator.maxTouchPoints > 0 && window.innerWidth <= 960);
+    var gpOn = !!(window.BSMMA_GAMEPAD && typeof window.BSMMA_GAMEPAD.isActive === "function" && window.BSMMA_GAMEPAD.isActive());
     if (gState.phase === "sprawl") {
       var topIsP1 = (gState.attacker === 1);
       return {
         pct: (amITop ? gState.sprawlMeter : (100 - gState.sprawlMeter)) / 100,
         isP2: isOnlineGuest() ? true : !topIsP1,
         prompt: amITop
-          ? (isMob ? "TAP TO DRIVE TAKEDOWN!" : "MASH G TO DRIVE!")
-          : (isMob ? "TAP TO SPRAWL!" : "MASH SPACE TO SPRAWL!")
+          ? (gpOn ? ("MASH " + window.BSMMA_GAMEPAD.btnLabel("drive") + " TO DRIVE!") : (isMob ? "TAP TO DRIVE TAKEDOWN!" : "MASH G TO DRIVE!"))
+          : (gpOn ? ("MASH " + window.BSMMA_GAMEPAD.btnLabel("confirm") + " TO SPRAWL!") : (isMob ? "TAP TO SPRAWL!" : "MASH SPACE TO SPRAWL!"))
       };
     }
     if (gState.phase === "gnp") {
@@ -2087,7 +2098,7 @@
         isP2: (gState.attacker === 1),
         prompt: amITop
           ? "OPPONENT ESCAPING..."
-          : (isMob ? "TAP TO ESCAPE!" : "MASH SPACE TO ESCAPE!")
+          : (gpOn ? ("MASH " + window.BSMMA_GAMEPAD.btnLabel("confirm") + " TO ESCAPE!") : (isMob ? "TAP TO ESCAPE!" : "MASH SPACE TO ESCAPE!"))
       };
     }
     if (gState.phase === "sub_deny") {
@@ -2097,7 +2108,7 @@
         isP2: (gState.attacker === 1),
         prompt: amITop
           ? "LOCKING SUBMISSION..."
-          : (isMob ? "SUB ATTEMPT! TAP DENY!" : "SUB ATTEMPT! PRESS SPACE TO DENY!")
+          : (gpOn ? ("SUB ATTEMPT! PRESS " + window.BSMMA_GAMEPAD.btnLabel("confirm") + " TO DENY!") : (isMob ? "SUB ATTEMPT! TAP DENY!" : "SUB ATTEMPT! PRESS SPACE TO DENY!"))
       };
     }
     return null;

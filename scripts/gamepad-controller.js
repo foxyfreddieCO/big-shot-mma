@@ -83,6 +83,27 @@
   var prevModeKey = "";
   var toastEl = null;
   var toastTimer = null;
+  var usingGamepad = false;
+  var isPlayStationPad = false;
+
+  function detectPlayStation(gp) {
+    if (!gp || !gp.id) return false;
+    return /sony|playstation|dualsense|dualshock|wireless controller|054c/i.test(String(gp.id));
+  }
+
+  function setUsingGamepad(active, gp) {
+    usingGamepad = !!active;
+    window.__BSMMA_USING_GAMEPAD__ = usingGamepad;
+    if (active && gp) isPlayStationPad = detectPlayStation(gp);
+  }
+
+  // Real physical keyboard or touch input switches prompts back from controller -> keyboard/touch
+  window.addEventListener("keydown", function (e) {
+    if (e && e.isTrusted) setUsingGamepad(false);
+  }, true);
+  window.addEventListener("pointerdown", function (e) {
+    if (e && e.isTrusted && e.pointerType === "touch") setUsingGamepad(false);
+  }, true);
 
   function showPadToast(msg, isDisconnect) {
     try {
@@ -272,6 +293,11 @@
       var bL3    = btnPressed(gp, 10); // L3 click
       var bDUp   = btnPressed(gp, 12); // D-Pad Up (Takedown/Submit in fight)
 
+      if (bA || bB || bX || bY || bLB || bRB || bLT || bRT || bStart || bL3 || dUp || dDown || dLeft || dRight) {
+        if (!usingGamepad) setUsingGamepad(true, gp);
+        else isPlayStationPad = detectPlayStation(gp);
+      }
+
       if (inMenu) {
         repeatMenuDir(st, 38, dUp, now);
         repeatMenuDir(st, 40, dDown, now);
@@ -372,12 +398,14 @@
   window.addEventListener("gamepadconnected", function (e) {
     var pads = getActiveGamepads();
     var num = Math.max(1, pads.length);
+    setUsingGamepad(true, e.gamepad || pads[0]);
     var label = (e.gamepad && e.gamepad.id) ? String(e.gamepad.id).slice(0, 26) : "GAMEPAD";
     showPadToast("CONTROLLER CONNECTED (P" + num + ") • " + label, false);
   });
 
   window.addEventListener("gamepaddisconnected", function (e) {
     releaseAllPads();
+    if (!getActiveGamepads().length) setUsingGamepad(false);
     showPadToast("CONTROLLER DISCONNECTED", true);
   });
 
@@ -387,6 +415,19 @@
 
   window.BSMMA_GAMEPAD = {
     getConnectedCount: function () { return getActiveGamepads().length; },
+    isActive: function () { return !!usingGamepad && getActiveGamepads().length > 0; },
+    isPlayStation: function () { return !!isPlayStationPad; },
+    btnLabel: function (kind) {
+      var ps = !!isPlayStationPad;
+      if (kind === "confirm") return ps ? "X" : "A";
+      if (kind === "drive")   return ps ? "O / D-UP" : "B / D-UP";
+      if (kind === "sub")     return ps ? "O / L3" : "B / L3";
+      if (kind === "block")   return ps ? "L1 / L2" : "LB / LT";
+      if (kind === "punches") return ps ? "SQ / TRI" : "X / Y";
+      if (kind === "hk")      return ps ? "R1" : "RB";
+      if (kind === "lk")      return ps ? "R2" : "RT";
+      return ps ? "X" : "A";
+    },
     rumble: function (padIdx, strong, weak, durationMs) {
       try {
         var pads = getActiveGamepads();

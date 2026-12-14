@@ -1340,16 +1340,19 @@
   // Redesigned 16-bit UFC 5 Knockdown Get-Up Capsule Bar (matches Health & Stamina Bars 1:1!)
   function drawUfcGetUpBar(g, BitmapData, sw, sh, barVal, isP2, isMobile) {
     var pct = Math.max(0, Math.min(1, Number(barVal || 0) / 200));
+    var gpOn = !!(window.BSMMA_GAMEPAD && typeof window.BSMMA_GAMEPAD.isActive === "function" && window.BSMMA_GAMEPAD.isActive());
+    var gpBtn = gpOn ? window.BSMMA_GAMEPAD.btnLabel("confirm") : null;
+    var gpCount = gpOn ? window.BSMMA_GAMEPAD.getConnectedCount() : 0;
     var promptStr;
     if (window.__ONLINE_FIGHT_ACTIVE__) {
       var isMyFighterDown = (window.__ONLINE_ROLE__ === "host") ? !isP2 : isP2;
       promptStr = isMyFighterDown
-        ? (isMobile ? "TAP SCREEN TO GET UP!" : "MASH SPACE TO GET UP!")
+        ? (gpOn ? ("MASH " + gpBtn + " TO GET UP!") : (isMobile ? "TAP SCREEN TO GET UP!" : "MASH SPACE TO GET UP!"))
         : "OPPONENT GETTING UP...";
     } else {
       promptStr = isP2
-        ? "P2 MASH ENTER TO GET UP!"
-        : (isMobile ? "TAP SCREEN TO GET UP!" : "MASH SPACE TO GET UP!");
+        ? (gpOn && gpCount >= 2 ? ("P2 MASH " + gpBtn + " TO GET UP!") : "P2 MASH ENTER TO GET UP!")
+        : (gpOn ? ("MASH " + gpBtn + " TO GET UP!") : (isMobile ? "TAP SCREEN TO GET UP!" : "MASH SPACE TO GET UP!"));
     }
     drawUfcCapsuleBar(g, BitmapData, sw, sh, pct, isP2, promptStr);
   }
@@ -6651,9 +6654,10 @@
             var title = (step === 4) ? "NOW THROW A LOW KICK!" :
                         (step === 5) ? "NOW THROW A HIGH KICK!" :
                                        "TUTORIAL COMPLETE!";
-            var sub = (step === 4) ? (isMobile ? "TAP [ LO KICK ] BUTTON" : "PRESS [ A ] OR [ DOWN ARROW ]") :
-                      (step === 5) ? (isMobile ? "TAP [ HI KICK ] BUTTON" : "PRESS [ S ] OR [ UP ARROW ]") :
-                                     (isMobile ? "TAP SCREEN TO CONTINUE" : "PRESS [ SPACE ] TO CONTINUE");
+            var gpTut = !!(window.BSMMA_GAMEPAD && typeof window.BSMMA_GAMEPAD.isActive === "function" && window.BSMMA_GAMEPAD.isActive());
+            var sub = (step === 4) ? (gpTut ? ("PRESS [ " + window.BSMMA_GAMEPAD.btnLabel("lk") + " ]") : (isMobile ? "TAP [ LO KICK ] BUTTON" : "PRESS [ A ] OR [ DOWN ARROW ]")) :
+                      (step === 5) ? (gpTut ? ("PRESS [ " + window.BSMMA_GAMEPAD.btnLabel("hk") + " ]") : (isMobile ? "TAP [ HI KICK ] BUTTON" : "PRESS [ S ] OR [ UP ARROW ]")) :
+                                     (gpTut ? ("PRESS [ " + window.BSMMA_GAMEPAD.btnLabel("confirm") + " ] TO CONTINUE") : (isMobile ? "TAP SCREEN TO CONTINUE" : "PRESS [ SPACE ] TO CONTINUE"));
 
             var font = null;
             try {
