@@ -144,6 +144,8 @@
       stkRem: Math.max(0, gState.topStrikeAnimUntil - now),
       subN: gState.subName,
       sdRem: Math.max(0, gState.subDenyEndsAt - now),
+      sdDur: gState.subDenyDurMs,
+      subSp: gState.subZoneSpan,
       subT: Math.round(gState.subTapMeter * 10) / 10,
       subE: Math.round(gState.subEscapeMeter * 10) / 10,
       subZ: Math.round(gState.subZoneDeg * 10) / 10,
@@ -476,6 +478,7 @@
     var now = Date.now();
     gState.phase = "sub_deny";
     gState.phaseStartMs = now;
+    gState.subDenyDurMs = isOnline() ? 1050 : 850;
     gState.subDenyEndsAt = now + gState.subDenyDurMs;
     gState.subDenyGraceUntil = now + 120;
     gState.subDenyAiAt = 0;
@@ -573,7 +576,7 @@
     if (calloutText) spawnSpark(gState.midPct, 0.42, "#38bdf8", calloutText);
     clearTopPill();
     clearMobileMorphButtons();
-    broadcastHostState(calloutText ? { k: calloutText, sfx: "select" } : null);
+    broadcastHostState(calloutText ? { k: calloutText, sfx: (calloutText === "DENIED!" || calloutText === "SPRAWL!") ? "block" : "select" } : null);
   }
 
   function finishRecoveryToIdle() {
@@ -1878,7 +1881,9 @@
       gState.topStrikeStartMs = now - Math.max(0, 230 - msg.stkRem);
     }
     if (msg.subN) gState.subName = msg.subN;
+    if (typeof msg.sdDur === "number" && msg.sdDur > 0) gState.subDenyDurMs = msg.sdDur;
     if (typeof msg.sdRem === "number") gState.subDenyEndsAt = now + msg.sdRem;
+    if (typeof msg.subSp === "number" && msg.subSp > 20) gState.subZoneSpan = msg.subSp;
     if (typeof msg.subT === "number") gState.subTapMeter = msg.subT;
     if (typeof msg.subE === "number") gState.subEscapeMeter = msg.subE;
     if (typeof msg.subZ === "number") gState.subZoneDeg = msg.subZ;
@@ -1893,13 +1898,20 @@
 
     if (prevPhase !== gState.phase) {
       gState.phaseStartMs = now;
+      if (gState.phase !== "sub") {
+        gState.keys.p1Left = false;
+        gState.keys.p1Right = false;
+        gState.touchDir = 0;
+        gState.lastGuestWheelSent = 0;
+      }
+      if (gState.phase !== "gnp") {
+        gState.lastGuestBlockSent = false;
+      }
       if (gState.phase === "idle") {
         if (b) b.setFightersVisible(true);
         clearTopPill();
         if (gState.canvasEl) gState.canvasEl.style.display = "none";
         if (h) { h.canPunch = true; h.canPunch2 = true; }
-        gState.lastGuestBlockSent = false;
-        gState.lastGuestWheelSent = 0;
       } else {
         if (b) b.setFightersVisible(false);
         if (gState.phase === "gnp" || gState.phase === "sub_deny") mountTopPill();

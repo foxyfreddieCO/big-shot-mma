@@ -13,7 +13,7 @@
   // CRITICAL: Register Online Mode keyboard capture SYNCHRONOUSLY AT SCRIPT LOAD (BEFORE lime.embed()!).
   // Because this fires BEFORE OpenFL/Lime's own window keydown/keyup listeners, stopImmediatePropagation()
   // guarantees Lime NEVER sees Guest's raw arrow/X/Z keys and NEVER accidentally moves Player 1 on Guest's screen!
-  var ONLINE_CAPTURE_KEYS = { 37: 1, 38: 1, 39: 1, 40: 1, 32: 1, 13: 1, 65: 1, 68: 1, 69: 1, 71: 1, 81: 1, 83: 1, 87: 1, 88: 1, 90: 1, 74: 1, 75: 1, 76: 1, 73: 1, 79: 1, 85: 1 };
+  var ONLINE_CAPTURE_KEYS = { 37: 1, 38: 1, 39: 1, 40: 1, 32: 1, 13: 1, 65: 1, 67: 1, 68: 1, 69: 1, 71: 1, 81: 1, 83: 1, 87: 1, 88: 1, 90: 1, 74: 1, 75: 1, 76: 1, 73: 1, 79: 1, 85: 1 };
   window.addEventListener("keydown", function (e) {
     if (!window.__ONLINE_FIGHT_ACTIVE__ || window.__ONLINE_HUB_OPEN__) return;
     var tag = (document.activeElement && document.activeElement.tagName) || "";
