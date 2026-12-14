@@ -165,5 +165,20 @@ section("solid collision & alternating left/right uppercuts");
   ok(s2.f[0].move === "uppercut_l", "after rear cross, uppercut throws left uppercut (got " + s2.f[0].move + ")");
 })();
 
+section("stance switching & custom animation overrides");
+(function () {
+  var s = mkFight({ profiles: [{ stance: "orthodox", heightScale: 1.12 }, { stance: "southpaw", heightScale: 0.90 }] });
+  ok(s.f[0].stance === "orthodox" && s.f[1].stance === "southpaw", "initial fighter stances & heights load cleanly");
+  ok(Math.abs(s.f[0].heightScale - 1.12) < 0.001 && Math.abs(s.f[1].heightScale - 0.90) < 0.001, "unique fighter heights stored in sim");
+  run(s, 1, press(BTN.STANCE, 0));
+  ok(s.f[0].stance === "southpaw", "BTN.STANCE switches orthodox -> southpaw");
+  run(s, 16); run(s, 1, press(BTN.STANCE, 0));
+  ok(s.f[0].stance === "orthodox", "BTN.STANCE switches southpaw -> orthodox");
+  NS.animations.applyOverrides({ jab: { id: "jab", frames: 12, loop: false, markers: { activeStart: 3, activeEnd: 5 }, tracks: { "root.x": [[0, 0], [3, 9], [12, 0]] } } });
+  ok(NS.animations.clips.jab.frames === 12, "custom animation override applies to engine");
+  NS.animations.resetToDefaults();
+  ok(NS.animations.clips.jab.frames === 16, "resetToDefaults restores default clip");
+})();
+
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

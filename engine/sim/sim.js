@@ -14,7 +14,7 @@
   var NS = root.BSMMA_ENGINE;
   var U = NS.util;
 
-  var BTN = { LEFT: 1, RIGHT: 2, JAB: 4, CROSS: 8, UPPER: 16, LOW: 32, HIGH: 64, BLOCK: 128, GETUP: 256, TAKEDOWN: 512 };
+  var BTN = { LEFT: 1, RIGHT: 2, JAB: 4, CROSS: 8, UPPER: 16, LOW: 32, HIGH: 64, BLOCK: 128, GETUP: 256, TAKEDOWN: 512, STANCE: 1024 };
   // logical attack button -> bit (moves.js `input` field values)
   var ATTACK_BTN = { jab: BTN.JAB, cross: BTN.CROSS, uppercut: BTN.UPPER, low: BTN.LOW, high: BTN.HIGH };
   // If several attack buttons arrive on the same frame, earlier entries win.
@@ -49,7 +49,7 @@
       combo: 0, comboTimer: 0,
       lastHitHeight: "high", walkDir: 0,
       lastPunchHand: "lead",
-      retreatFrames: 0, noDriftFrames: 0,
+      retreatFrames: 0, noDriftFrames: 0, stanceCd: 0,
       stance: profile.stance || "orthodox",
       heightScale: profile.heightScale || 1.0,
       ai: { think: 0, plan: "approach", planFrames: 0, tapTimer: 0, tdTimer: 0, subFlip: 0, subDir: 1, denyAt: -1 },
@@ -182,6 +182,13 @@
     if (f.rocked > 0) speedMul *= 0.65;
     if (f.retreatFrames > 0) f.retreatFrames--;
     if (f.noDriftFrames > 0) f.noDriftFrames--;
+    if (f.stanceCd > 0) f.stanceCd--;
+
+    if ((pressed & BTN.STANCE) && f.stanceCd <= 0) {
+      f.stance = (f.stance === "southpaw") ? "orthodox" : "southpaw";
+      f.stanceCd = 14;
+      emit(s, "stance", { who: f.idx, stance: f.stance });
+    }
 
     f.blocking = !!(input & BTN.BLOCK) && f.guardBroken === 0;
 

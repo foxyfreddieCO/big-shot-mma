@@ -184,11 +184,20 @@
           worldY = groundY - NS.rig.shared.groundOffset * sc + (isWin ? (pose["root.y"] || 0) : 16);
         } else if (g.phase === "follow_mount") {
           var fp = Math.min(1, g.frame / 26);
-          worldX = amTop ? (f.x + (g.midX - 18 * gDir - f.x) * fp) : g.midX;
+          worldX = amTop ? (f.x + (g.midX - 6 * gDir - f.x) * fp) : (g.midX + 6 * gDir);
           var jumpArc = amTop ? (-Math.sin(fp * Math.PI) * 34) : 0;
           worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0) + jumpArc;
+        } else if (g.phase === "gnp" || g.phase === "slam") {
+          // Accurate Full Mount: top fighter sits directly over bottom fighter's chest/hips!
+          worldX = g.midX + (amTop ? -6 : 6) * gDir;
+          worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0);
+        } else if (g.phase === "sub" || g.phase === "sub_deny") {
+          // Accurate Submission Lock: attacker tightly wrapped on opponent's neck/arm!
+          worldX = g.midX + (amTop ? -10 : 8) * gDir;
+          worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0);
         } else {
-          worldX = g.midX + (amTop ? -18 : 18) * gDir;
+          // Double-leg shoot vs sprawl: tight hip-to-shoulder contact
+          worldX = g.midX + (amTop ? -15 : 17) * gDir;
           worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0);
         }
       }
@@ -239,8 +248,9 @@
       var gBack = useGloves ? getImg(isRight ? "assets/effects/boxing_glove_p1_back.png" : "assets/effects/boxing_glove_p2_back.png") : null;
 
       function drawArmSlot(slotName) {
-        var L = layout[slotName];
-        var set = stance[slotName]; // "front" | "back"
+        var set = stance[slotName]; // "front" | "back" (swapped in southpaw!)
+        var geomSlot = (set === "back") ? "lead_arm" : "rear_arm";
+        var L = layout[geomSlot];
         var upKey = set + "_upper_arm", foKey = set + "_forearm";
         var uo = getOff(upKey), fo = getOff(foKey);
         var dUp = (pose[slotName + ".up"] || 0) * dir;
@@ -254,8 +264,9 @@
       }
 
       function drawLegSlot(slotName) {
-        var L = layout[slotName];
-        var set = stance[slotName];
+        var set = stance[slotName]; // "front" | "back" (swapped in southpaw!)
+        var geomSlot = (set === "back") ? "lead_leg" : "rear_leg";
+        var L = layout[geomSlot];
         var shinKey = set + "_shin";
         var lo = getOff(shinKey);
         var rot = (pose[slotName + ".rot"] || 0) * dir;
@@ -265,7 +276,10 @@
       }
 
       var dmgFrac = 1 - (f.hp / Math.max(1, f.maxHp));
-      var order = NS.rig.drawOrder;
+      // Keep back-side limbs behind torso and front-side limbs in front in BOTH orthodox & southpaw!
+      var order = (f.stance === "southpaw")
+        ? ["lead_leg", "rear_leg", "rear_arm", "torso", "head", "lead_arm"]
+        : NS.rig.drawOrder;
       for (var oi = 0; oi < order.length; oi++) {
         var part = order[oi];
         if (part === "rear_leg" || part === "lead_leg") drawLegSlot(part);
@@ -687,8 +701,8 @@
       }
 
       // OG 16-Bit Rounded-Pill UFC Broadcast Health Bars
-      var p1N = (meta && meta.p1Name) || "PLAYER 1";
-      var p2N = (meta && meta.p2Name) || "PLAYER 2";
+      var p1N = ((meta && meta.p1Name) || "PLAYER 1") + (s.f[0].stance === "southpaw" ? " (SP)" : "");
+      var p2N = (s.f[1].stance === "southpaw" ? "(SP) " : "") + ((meta && meta.p2Name) || "PLAYER 2");
       drawOgHealthBar(c, L.p1Health.x * SC, L.p1Health.y * SC, L.p1Health.w * SC, L.p1Health.h * SC, s.f[0].hp / s.f[0].maxHp, fx.trailHp[0] / s.f[0].maxHp, false, p1N);
       drawOgHealthBar(c, L.p2Health.x * SC, L.p2Health.y * SC, L.p2Health.w * SC, L.p2Health.h * SC, s.f[1].hp / s.f[1].maxHp, fx.trailHp[1] / s.f[1].maxHp, true,  p2N);
 

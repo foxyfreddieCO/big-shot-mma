@@ -206,106 +206,113 @@
       }
     },
 
-    // ---- grappling clips (editable in future Animation Editor!) ----
+    // ---- grappling clips (accurate MMA positioning & editable in Animation Editor!) ----
     grp_shoot: {
       id: "grp_shoot", frames: 20, loop: true,
       tracks: {
-        "root.y": [[0, 10], [10, 13], [20, 10]],
-        "torso": [[0, 32], [10, 36], [20, 32]],
-        "head": [[0, -16], [20, -16]],
-        "lead_arm.up": [[0, -28], [10, -22], [20, -28]],
-        "lead_arm.fo": [[0, 22], [20, 22]],
-        "rear_arm.up": [[0, -22], [10, -28], [20, -22]],
-        "rear_arm.fo": [[0, 20], [20, 20]],
-        "lead_leg.rot": [[0, -20], [20, -20]],
-        "rear_leg.rot": [[0, 36], [20, 36]]
+        "root.y": [[0, 18], [10, 21], [20, 18]],
+        "torso": [[0, 42], [10, 46], [20, 42]],
+        "head": [[0, -24], [10, -20], [20, -24]],
+        "lead_arm.up": [[0, -48], [10, -42], [20, -48]],
+        "lead_arm.fo": [[0, 56], [10, 62], [20, 56]],
+        "rear_arm.up": [[0, -40], [10, -46], [20, -40]],
+        "rear_arm.fo": [[0, 48], [10, 54], [20, 48]],
+        "lead_leg.rot": [[0, -56], [20, -56]],
+        "rear_leg.rot": [[0, 22], [20, 22]]
       }
     },
     grp_sprawl: {
       id: "grp_sprawl", frames: 20, loop: true,
       tracks: {
-        "root.y": [[0, -4], [10, -1], [20, -4]],
-        "torso": [[0, -20], [10, -16], [20, -20]],
-        "head": [[0, 14], [20, 14]],
-        "lead_arm.up": [[0, 28], [20, 28]],
-        "lead_arm.fo": [[0, 18], [20, 18]],
-        "rear_arm.up": [[0, 24], [20, 24]],
-        "rear_arm.fo": [[0, 14], [20, 14]],
-        "lead_leg.rot": [[0, 34], [20, 34]],
-        "rear_leg.rot": [[0, 46], [20, 46]]
+        "root.y": [[0, 10], [10, 13], [20, 10]],
+        "torso": [[0, 26], [10, 30], [20, 26]],
+        "head": [[0, -14], [20, -14]],
+        "lead_arm.up": [[0, -14], [10, -8], [20, -14]],
+        "lead_arm.fo": [[0, 44], [10, 50], [20, 44]],
+        "rear_arm.up": [[0, -8], [10, -14], [20, -8]],
+        "rear_arm.fo": [[0, 38], [10, 44], [20, 38]],
+        "lead_leg.rot": [[0, 26], [20, 26]],
+        "rear_leg.rot": [[0, 44], [20, 44]]
       }
     },
     grp_gnp_top: {
-      id: "grp_gnp_top", frames: 30, loop: true,
+      id: "grp_gnp_top", frames: 28, loop: true,
       tracks: {
-        "root.y": [[0, 14], [15, 16], [30, 14]],
-        "torso": [[0, 24], [15, 27], [30, 24]],
-        "head": [[0, 10], [30, 10]],
-        "lead_leg.rot": [[0, -40], [30, -40]],
-        "rear_leg.rot": [[0, -24], [30, -24]]
+        "root.y": [[0, 18], [14, 20], [28, 18]],
+        "torso": [[0, 26], [14, 30], [28, 26]],
+        "head": [[0, 14], [14, 16], [28, 14]],
+        "lead_arm.up": [[0, -16], [14, -10], [28, -16]],
+        "lead_arm.fo": [[0, 22], [28, 22]],
+        "rear_arm.up": [[0, -12], [14, -18], [28, -12]],
+        "rear_arm.fo": [[0, 18], [28, 18]],
+        "lead_leg.rot": [[0, -56], [28, -56]],
+        "rear_leg.rot": [[0, 32], [28, 32]]
       }
     },
     grp_gnp_punch_l: {
       id: "grp_gnp_punch_l", frames: 14, loop: false, markers: { activeStart: 4, activeEnd: 8 },
       tracks: {
-        "root.y": [[0, 14], [3, 8, "out"], [7, 22, "out"], [14, 14]],
-        "torso": [[0, 24], [3, 12, "out"], [7, 44, "out"], [14, 24]],
-        "lead_arm.up": [[0, 0], [3, -60, "out"], [7, 62, "out"], [14, 0]],
-        "lead_arm.fo": [[0, 0], [3, -42, "out"], [7, 40, "out"], [14, 0]],
-        "lead_leg.rot": [[0, -40], [14, -40]],
-        "rear_leg.rot": [[0, -24], [14, -24]]
+        "root.y": [[0, 18], [3, 12, "out"], [7, 24, "snap"], [14, 18]],
+        "torso": [[0, 26], [3, 12, "out"], [7, 46, "snap"], [14, 26]],
+        "head": [[0, 14], [7, 22], [14, 14]],
+        "lead_arm.up": [[0, -16], [3, -88, "out"], [7, 36, "snap"], [14, -16]],
+        "lead_arm.fo": [[0, 22], [3, -24, "out"], [7, 68, "snap"], [14, 22]],
+        "lead_leg.rot": [[0, -56], [14, -56]],
+        "rear_leg.rot": [[0, 32], [14, 32]]
       }
     },
     grp_gnp_punch_r: {
       id: "grp_gnp_punch_r", frames: 16, loop: false, markers: { activeStart: 4, activeEnd: 9 },
       tracks: {
-        "root.y": [[0, 14], [3, 8, "out"], [8, 24, "out"], [16, 14]],
-        "torso": [[0, 24], [3, 10, "out"], [8, 46, "out"], [16, 24]],
-        "rear_arm.up": [[0, 0], [3, -64, "out"], [8, 64, "out"], [16, 0]],
-        "rear_arm.fo": [[0, 0], [3, -44, "out"], [8, 42, "out"], [16, 0]],
-        "lead_leg.rot": [[0, -40], [16, -40]],
-        "rear_leg.rot": [[0, -24], [16, -24]]
+        "root.y": [[0, 18], [3, 10, "out"], [8, 26, "snap"], [16, 18]],
+        "torso": [[0, 26], [3, 10, "out"], [8, 48, "snap"], [16, 26]],
+        "head": [[0, 14], [8, 24], [16, 14]],
+        "rear_arm.up": [[0, -12], [3, -92, "out"], [8, 40, "snap"], [16, -12]],
+        "rear_arm.fo": [[0, 18], [3, -28, "out"], [8, 72, "snap"], [16, 18]],
+        "lead_leg.rot": [[0, -56], [16, -56]],
+        "rear_leg.rot": [[0, 32], [16, 32]]
       }
     },
     grp_gnp_bottom: {
       id: "grp_gnp_bottom", frames: 30, loop: true,
       tracks: {
-        "root.rot": [[0, -88], [30, -88]],
-        "root.y": [[0, 24], [30, 24]],
-        "head": [[0, -14], [15, -18], [30, -14]],
-        "lead_arm.up": [[0, -34], [15, -42], [30, -34]],
-        "lead_arm.fo": [[0, -28], [30, -28]],
-        "rear_arm.up": [[0, -28], [15, -36], [30, -28]],
-        "rear_arm.fo": [[0, -24], [30, -24]],
-        "lead_leg.rot": [[0, -18], [30, -18]],
-        "rear_leg.rot": [[0, -8], [30, -8]]
+        "root.rot": [[0, -90], [30, -90]],
+        "root.y": [[0, 30], [30, 30]],
+        "head": [[0, -14], [15, -20], [30, -14]],
+        "lead_arm.up": [[0, -32], [15, -42], [30, -32]],
+        "lead_arm.fo": [[0, -34], [30, -34]],
+        "rear_arm.up": [[0, -26], [15, -36], [30, -26]],
+        "rear_arm.fo": [[0, -30], [30, -30]],
+        "lead_leg.rot": [[0, -28], [30, -28]],
+        "rear_leg.rot": [[0, -12], [30, -12]]
       }
     },
     grp_sub_top: {
       id: "grp_sub_top", frames: 24, loop: true,
       tracks: {
-        "root.y": [[0, 20], [12, 22], [24, 20]],
-        "torso": [[0, -44], [12, -56], [24, -44]],
-        "head": [[0, 18], [12, 24], [24, 18]],
-        "lead_arm.up": [[0, 42], [12, 56], [24, 42]],
-        "lead_arm.fo": [[0, -62], [12, -74], [24, -62]],
-        "rear_arm.up": [[0, 36], [12, 48], [24, 36]],
-        "rear_arm.fo": [[0, -56], [12, -66], [24, -56]],
-        "lead_leg.rot": [[0, -74], [12, -82], [24, -74]],
-        "rear_leg.rot": [[0, -62], [12, -54], [24, -62]]
+        "root.y": [[0, 22], [12, 25], [24, 22]],
+        "torso": [[0, 34], [12, 44], [24, 34]],
+        "head": [[0, 12], [12, 18], [24, 12]],
+        "lead_arm.up": [[0, -34], [12, -22], [24, -34]],
+        "lead_arm.fo": [[0, 68], [12, 82], [24, 68]],
+        "rear_arm.up": [[0, -26], [12, -16], [24, -26]],
+        "rear_arm.fo": [[0, 62], [12, 76], [24, 62]],
+        "lead_leg.rot": [[0, -68], [12, -76], [24, -68]],
+        "rear_leg.rot": [[0, 28], [12, 36], [24, 28]]
       }
     },
     grp_sub_bottom: {
       id: "grp_sub_bottom", frames: 24, loop: true,
       tracks: {
-        "root.rot": [[0, -76], [12, -84], [24, -76]],
-        "root.y": [[0, 22], [24, 22]],
-        "head": [[0, -18], [12, -28], [24, -18]],
-        "lead_arm.up": [[0, -56], [12, -70], [24, -56]],
-        "lead_arm.fo": [[0, -34], [24, -34]],
-        "rear_arm.up": [[0, 16], [12, 28], [24, 16]],
-        "lead_leg.rot": [[0, -24], [12, -8], [24, -24]],
-        "rear_leg.rot": [[0, -12], [12, -26], [24, -12]]
+        "root.rot": [[0, -84], [12, -92], [24, -84]],
+        "root.y": [[0, 28], [24, 28]],
+        "head": [[0, -22], [12, -34], [24, -22]],
+        "lead_arm.up": [[0, -58], [12, -74], [24, -58]],
+        "lead_arm.fo": [[0, -32], [24, -32]],
+        "rear_arm.up": [[0, -48], [12, -62], [24, -48]],
+        "rear_arm.fo": [[0, -28], [24, -28]],
+        "lead_leg.rot": [[0, -32], [12, -14], [24, -32]],
+        "rear_leg.rot": [[0, -14], [12, -32], [24, -14]]
       }
     },
     victory_celebrate: {
@@ -348,6 +355,33 @@
     return errs;
   }
 
-  NS.animations = { clips: CLIPS, validate: validate };
+  var DEFAULT_CLIPS = NS.util.clone(CLIPS);
+
+  function applyOverrides(map) {
+    if (!map || typeof map !== "object") return;
+    Object.keys(map).forEach(function (id) {
+      var c = map[id];
+      if (c && typeof c === "object" && c.tracks) {
+        c.id = id;
+        CLIPS[id] = NS.util.clone(c);
+      }
+    });
+  }
+
+  function resetToDefaults() {
+    Object.keys(CLIPS).forEach(function (k) { delete CLIPS[k]; });
+    Object.keys(DEFAULT_CLIPS).forEach(function (k) { CLIPS[k] = NS.util.clone(DEFAULT_CLIPS[k]); });
+  }
+
+  NS.animations = {
+    clips: CLIPS,
+    defaults: DEFAULT_CLIPS,
+    applyOverrides: applyOverrides,
+    resetToDefaults: resetToDefaults,
+    validate: validate
+  };
+  if (typeof window !== "undefined" && window.BSMMA_ANIMATION_OVERRIDES) {
+    applyOverrides(window.BSMMA_ANIMATION_OVERRIDES);
+  }
   if (typeof module !== "undefined" && module.exports) module.exports = NS;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -276,6 +276,7 @@
     if (keysDown[90]) m |= BTN.BLOCK;      // Z = Block & Retreat
     if (keysDown[32] || keysDown[13]) m |= BTN.GETUP; // Space / Enter = Get-Up / Sprawl / Escape / Deny
     if (keysDown[71]) m |= BTN.TAKEDOWN;   // G = Takedown / Drive / Submit
+    if (keysDown[81] || keysDown[67]) m |= BTN.STANCE; // Q / C = Switch Stance (Orthodox <-> Southpaw)
     return m;
   }
 
@@ -289,10 +290,12 @@
     if (keysDown[83]) p1 |= BTN.LOW;
     if (keysDown[32]) p1 |= BTN.GETUP;
     if (keysDown[71]) p1 |= BTN.TAKEDOWN;
+    if (keysDown[67]) p1 |= BTN.STANCE;
 
     if (keysDown[74]) p2 |= BTN.JAB;
     if (keysDown[85]) p2 |= BTN.CROSS;
     if (keysDown[79]) p2 |= BTN.UPPER;
+    if (keysDown[77]) p2 |= BTN.STANCE;
     if (keysDown[76]) p2 |= BTN.BLOCK;
     if (keysDown[73]) p2 |= BTN.HIGH;
     if (keysDown[75]) p2 |= BTN.LOW;
