@@ -98,9 +98,11 @@
     { id: "power", name: "HEAVY BAG POWER",   stat: "power", color: "#ff2442", desc: "Increases punch damage & stun force (+1 POWER).",       max: 10 },
     { id: "kick",  name: "THAI PADS KICK",    stat: "kick",  color: "#38bdf8", desc: "Boosts kick power & faster kick cooldown (+1 KICK).",   max: 10 },
     { id: "chin",  name: "IRON CHIN SPARRING",stat: "chin",  color: "#ffee00", desc: "Stronger knockdown resistance & recovery (+1 CHIN).",   max: 10 },
-    { id: "guard", name: "HIGH GUARD DRILLS", stat: "guard", color: "#a855f7", desc: "Less chip damage & tougher block meter (+1 GUARD).",    max: 10 },
-    { id: "heart", name: "CHAMPION CARDIO",   stat: "heart", color: "#22c55e", desc: "Faster health recovery & +5 Max HP (+1 HEART).",        max: 10 },
-    { id: "hype",  name: "MEDIA PROMO TOUR",  stat: "hype",  color: "#f97316", desc: "Grow your fanbase (+12 HYPE) & boost fight purses.",    max: 100 }
+    { id: "guard",     name: "HIGH GUARD DRILLS",  stat: "guard",     color: "#a855f7", desc: "Less chip damage & tougher block meter (+1 GUARD).",                 max: 10 },
+    { id: "heart",     name: "CHAMPION CARDIO",    stat: "heart",     color: "#22c55e", desc: "Faster health recovery & +5 Max HP (+1 HEART).",                     max: 10 },
+    { id: "wrestling", name: "WRESTLING GRIND",    stat: "wrestling", color: "#ef4444", desc: "Stronger takedowns, sprawl defense & ground control (+1 WRESTLING).", max: 10 },
+    { id: "jiujitsu",  name: "BJJ MAT SESSIONS",   stat: "jiujitsu",  color: "#14b8a6", desc: "Deadlier submissions, wider choke zone & faster escapes (+1 BJJ).",  max: 10 },
+    { id: "hype",      name: "MEDIA PROMO TOUR",   stat: "hype",      color: "#f97316", desc: "Grow your fanbase (+12 HYPE) & boost fight purses.",                 max: 100 }
   ];
 
   var FIGHT_WEEK_TWISTS = [
@@ -338,7 +340,9 @@
         kick: 2 + (b.kick || 0),
         chin: 2 + (b.chin || 0),
         guard: 2 + (b.guard || 0),
-        heart: 2 + (b.heart || 0)
+        heart: 2 + (b.heart || 0),
+        wrestling: 2 + (b.wrestling || 0),
+        jiujitsu: 2 + (b.jiujitsu || 0)
       },
       twist: FIGHT_WEEK_TWISTS[0],
       trophies: [],
@@ -1011,6 +1015,8 @@
         '<span>CHIN <strong style="color:#ffee00;">' + st.chin + '/10</strong></span>' +
         '<span>GUARD <strong style="color:#a78bfa;">' + st.guard + '/10</strong></span>' +
         '<span>HEART <strong style="color:#fb923c;">' + st.heart + '/10</strong></span>' +
+        '<span>WRESTLING <strong style="color:#f87171;">' + (st.wrestling || 2) + '/10</strong></span>' +
+        '<span>BJJ <strong style="color:#2dd4bf;">' + (st.jiujitsu || 2) + '/10</strong></span>' +
       '</div>' +
       '<div class="sm-card-grid">' + cards + '</div>'
     );
@@ -1378,6 +1384,8 @@
         guard: st.guard,
         guardReduce: Math.min(0.28, (st.guard - 1) * 0.03),
         heart: st.heart,
+        wrestling: st.wrestling || 2,
+        jiujitsu: st.jiujitsu || 2,
         clutchBonus: Math.max(0, (st.heart - 2) * 0.05),
         record: state.wins + "-" + state.losses,
         rank: state.isChampion ? "C" : (state.rank ? ("#" + state.rank) : "NR"),

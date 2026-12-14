@@ -208,6 +208,27 @@
     return regF[0] || null;
   }
 
+  function getFighterGrappleStats(side) {
+    var b = getBridge();
+    var id = b ? (side === 1 ? b.getP1Char() : b.getP2Char()) : side;
+    var f = findFighterByEngineId(id, side === 1);
+    var st = (f && f.stats) || {};
+    var td = Math.max(1, Math.min(10, Number(st.takedown != null ? st.takedown : 5)));
+    var tdd = Math.max(1, Math.min(10, Number(st.takedownDef != null ? st.takedownDef : 5)));
+    var sub = Math.max(1, Math.min(10, Number(st.submission != null ? st.submission : 5)));
+    if (side === 1 && window.__STORY_FIGHT_ACTIVE__ && window.__STORY_FIGHT_ACTIVE__.p1Stats) {
+      var ps = window.__STORY_FIGHT_ACTIVE__.p1Stats;
+      if (typeof ps.wrestling === "number") {
+        td = Math.max(1, Math.min(10, ps.wrestling));
+        tdd = Math.max(1, Math.min(10, ps.wrestling));
+      }
+      if (typeof ps.jiujitsu === "number") {
+        sub = Math.max(1, Math.min(10, ps.jiujitsu));
+      }
+    }
+    return { takedown: td, takedownDef: tdd, submission: sub };
+  }
+
   function ensureFighterRigsLoaded() {
     var b = getBridge();
     var R = window.BSMMA_RENDERER;
@@ -383,14 +404,17 @@
     gState.keys.p2BlockHold = false;
     gState.keys.p2WheelDir = 0;
 
+    var atkGs = getFighterGrappleStats(shooter);
+    var defGs = getFighterGrappleStats(shooter === 1 ? 2 : 1);
+    var tdDiff = Math.max(-6, Math.min(6, atkGs.takedown - defGs.takedownDef));
     var defHp = shooter === 1 ? Number(h.P2HP || 0) : Number(h.P1HP || 0);
     var defMax = shooter === 1 ? Math.max(75, Number(h.P2MaxHP || 80)) : Math.max(75, Number(h.P1MaxHP || 75));
     var defRocked = shooter === 1 ? !!h.P2Stuned : !!h.P1Stun;
-    var startBias = 48;
+    var startBias = 48 + tdDiff * 2.4;
     if (dist < 145) startBias += 8;
     if (defRocked) startBias += 18;
     if (defHp / defMax < 0.35) startBias += 10;
-    gState.sprawlMeter = Math.max(32, Math.min(82, startBias));
+    gState.sprawlMeter = Math.max(26, Math.min(86, startBias));
     gState.sprawlEndsAt = now + 1500;
     gState.aiNextActionAt = now + 220;
 
@@ -444,9 +468,10 @@
     gState.subName = SUB_NAMES[Math.floor(Math.random() * SUB_NAMES.length)];
     gState.subTapMeter = 12;
     gState.subEscapeMeter = 0;
+    var atkSubSt = getFighterGrappleStats(gState.attacker);
     gState.subZoneDeg = 270;
     gState.subMarkerDeg = normDeg(270 + (Math.random() < 0.5 ? -40 : 40));
-    gState.subZoneSpan = 68;
+    gState.subZoneSpan = Math.max(54, Math.min(78, Math.round(64 + (atkSubSt.submission - 5) * 2.2)));
     gState.subAiDir = Math.random() < 0.5 ? 1 : -1;
     gState.subAiFlipAt = now + 440;
     gState.touchDir = 0;
@@ -558,7 +583,8 @@
     if (!h) return;
     var defSide = gState.attacker === 1 ? 2 : 1;
     var blocked = !!gState.bottomBlocking;
-    var baseDmg = isRight ? 7.4 : 5.8;
+    var atkGnpSt = getFighterGrappleStats(gState.attacker);
+    var baseDmg = (isRight ? 7.4 : 5.8) * (0.90 + (atkGnpSt.takedown - 1) * 0.026);
     var dmg = blocked ? (baseDmg * 0.25) : (baseDmg + Math.random() * 1.8);
 
     if (defSide === 2) h.P2HP = Math.max(0, Number(h.P2HP || 0) - dmg);
@@ -591,7 +617,10 @@
 
   function doBottomScrambleTap() {
     if (gState.phase !== "gnp" || gState.bottomBlocking) return;
-    gState.escapeMeter = Math.min(100, gState.escapeMeter + 10.5);
+    var atkS = getFighterGrappleStats(gState.attacker);
+    var defS = getFighterGrappleStats(gState.attacker === 1 ? 2 : 1);
+    var escGain = Math.max(7.5, Math.min(13.5, 10.5 + (defS.takedownDef - atkS.takedown) * 0.45));
+    gState.escapeMeter = Math.min(100, gState.escapeMeter + escGain);
     playSfx("select");
     if (gState.escapeMeter >= 100) {
       releaseToStanding("SCRAMBLE!", 0);
@@ -600,13 +629,17 @@
 
   function doSprawlDrive() {
     if (gState.phase !== "sprawl") return;
-    gState.sprawlMeter = Math.min(100, gState.sprawlMeter + 11);
+    var atkS = getFighterGrappleStats(gState.attacker);
+    var driveGain = Math.max(8.5, Math.min(14, 11 + (atkS.takedown - 5) * 0.55));
+    gState.sprawlMeter = Math.min(100, gState.sprawlMeter + driveGain);
     if (gState.sprawlMeter >= 100) enterMatSlamToGnP();
   }
 
   function doSprawlStuff() {
     if (gState.phase !== "sprawl") return;
-    gState.sprawlMeter = Math.max(0, gState.sprawlMeter - 14);
+    var defS = getFighterGrappleStats(gState.attacker === 1 ? 2 : 1);
+    var sprawlGain = Math.max(11.5, Math.min(17.5, 14 + (defS.takedownDef - 5) * 0.6));
+    gState.sprawlMeter = Math.max(0, gState.sprawlMeter - sprawlGain);
     playSfx("block");
     if (gState.sprawlMeter <= 0) {
       releaseToStanding("SPRAWL!", gState.attacker);
@@ -1418,11 +1451,15 @@
       var locked = angleDiffDeg(gState.subMarkerDeg, gState.subZoneDeg) <= (gState.subZoneSpan * 0.5 + curMHalf - 2);
       var defHpSub = Number(topIsP1Sub ? (h.P2HP || 40) : (h.P1HP || 40));
       var lowHpBonus = defHpSub < 25 ? 1.38 : (defHpSub < 45 ? 1.15 : 0.96);
+      var atkSubS = getFighterGrappleStats(gState.attacker);
+      var defSubS = getFighterGrappleStats(gState.attacker === 1 ? 2 : 1);
+      var subOffMult = Math.max(0.78, Math.min(1.25, 1 + (atkSubS.submission - defSubS.submission) * 0.045));
+      var subDefMult = Math.max(0.80, Math.min(1.22, 1 + (defSubS.submission - atkSubS.submission) * 0.04));
 
       if (locked) {
-        gState.subTapMeter = Math.min(100, gState.subTapMeter + dt * 18.5 * lowHpBonus);
+        gState.subTapMeter = Math.min(100, gState.subTapMeter + dt * 18.5 * lowHpBonus * subOffMult);
       } else {
-        gState.subEscapeMeter = Math.min(100, gState.subEscapeMeter + dt * 19.5);
+        gState.subEscapeMeter = Math.min(100, gState.subEscapeMeter + dt * 19.5 * subDefMult);
       }
 
       if (gState.vignetteEl) {
@@ -1796,14 +1833,17 @@
       return;
     }
 
-    // Occasional CPU takedown attempts in 1P offline mode (natural realistic cadence!)
+    // Occasional CPU takedown attempts in 1P offline mode (scaled by opponent's real takedown stat!)
     var b = getBridge();
     var dist = b ? b.getDistance() : 140;
     if (!h["2player"] && !isOnline()) {
+      var p2Gs = getFighterGrappleStats(2);
+      // High wrestlers (Islam 10, Jones 9) shoot every ~10-15s; pure strikers (Tyson 3, Pereira 4) rarely shoot (~24-34s)
+      var aiFreqMs = Math.max(9500, 28000 - p2Gs.takedown * 1900);
       if (!gState.aiNextShootAt) {
-        gState.aiNextShootAt = now + 14000 + Math.random() * 8000;
+        gState.aiNextShootAt = now + aiFreqMs * (0.75 + Math.random() * 0.5);
       } else if (now >= gState.aiNextShootAt && now >= gState.p2CooldownUntil && dist <= 185) {
-        gState.aiNextShootAt = now + 16000 + Math.random() * 9000;
+        gState.aiNextShootAt = now + aiFreqMs * (0.85 + Math.random() * 0.55);
         attemptTakedown(2);
       }
     }

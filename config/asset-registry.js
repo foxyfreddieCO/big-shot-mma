@@ -20,7 +20,10 @@ window.BSMMA_REGISTRY = {
         "speed": 5,
         "kickChance": 45,
         "aggressive": false,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 5,
+        "takedownDef": 5,
+        "submission": 5
       },
       "palette": {
         "skinHex": "",
@@ -88,7 +91,10 @@ window.BSMMA_REGISTRY = {
         "speed": 7,
         "kickChance": 60,
         "aggressive": true,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 5,
+        "takedownDef": 8,
+        "submission": 6
       },
       "palette": {
         "skinHex": "#f4a972",
@@ -158,7 +164,10 @@ window.BSMMA_REGISTRY = {
         "speed": 5,
         "kickChance": 45,
         "aggressive": false,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 5,
+        "takedownDef": 6,
+        "submission": 4
       },
       "palette": {
         "skinHex": "",
@@ -226,7 +235,10 @@ window.BSMMA_REGISTRY = {
         "speed": 8,
         "kickChance": 50,
         "aggressive": false,
-        "archetype": "pressure_brawler"
+        "archetype": "pressure_brawler",
+        "takedown": 5,
+        "takedownDef": 8,
+        "submission": 5
       },
       "palette": {
         "skinHex": "",
@@ -295,7 +307,10 @@ window.BSMMA_REGISTRY = {
         "speed": 7,
         "kickChance": 60,
         "aggressive": true,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 4,
+        "takedownDef": 4,
+        "submission": 4
       },
       "palette": {
         "skinHex": "#6c3a25",
@@ -365,7 +380,10 @@ window.BSMMA_REGISTRY = {
         "speed": 5,
         "kickChance": 45,
         "aggressive": false,
-        "archetype": "kickboxer"
+        "archetype": "kickboxer",
+        "takedown": 4,
+        "takedownDef": 7,
+        "submission": 4
       },
       "palette": {
         "skinHex": "#f4a972",
@@ -435,7 +453,10 @@ window.BSMMA_REGISTRY = {
         "speed": 5,
         "kickChance": 45,
         "aggressive": false,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 5,
+        "takedownDef": 6,
+        "submission": 5
       },
       "palette": {
         "skinHex": "",
@@ -503,7 +524,10 @@ window.BSMMA_REGISTRY = {
         "speed": 7,
         "kickChance": 20,
         "aggressive": true,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 8,
+        "takedownDef": 9,
+        "submission": 8
       },
       "palette": {
         "skinHex": "#e4905e",
@@ -573,7 +597,10 @@ window.BSMMA_REGISTRY = {
         "speed": 5,
         "kickChance": 45,
         "aggressive": false,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 6,
+        "takedownDef": 6,
+        "submission": 6
       },
       "palette": {
         "skinHex": "",
@@ -630,7 +657,10 @@ window.BSMMA_REGISTRY = {
         "speed": 5,
         "kickChance": 45,
         "aggressive": false,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 6,
+        "takedownDef": 6,
+        "submission": 4
       },
       "palette": {
         "skinHex": "",
@@ -687,7 +717,10 @@ window.BSMMA_REGISTRY = {
         "speed": 7,
         "kickChance": 65,
         "aggressive": false,
-        "archetype": "counter_striker"
+        "archetype": "counter_striker",
+        "takedown": 4,
+        "takedownDef": 7,
+        "submission": 4
       },
       "palette": {
         "skinHex": "#e2905e",
@@ -746,7 +779,10 @@ window.BSMMA_REGISTRY = {
         "speed": 7,
         "kickChance": 45,
         "aggressive": true,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 3,
+        "takedownDef": 5,
+        "submission": 2
       },
       "palette": {
         "skinHex": "#6c3a25",
@@ -805,7 +841,10 @@ window.BSMMA_REGISTRY = {
         "speed": 5,
         "kickChance": 45,
         "aggressive": false,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 7,
+        "takedownDef": 7,
+        "submission": 6
       },
       "palette": {
         "skinHex": "",
@@ -862,7 +901,10 @@ window.BSMMA_REGISTRY = {
         "speed": 7,
         "kickChance": 60,
         "aggressive": true,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 8,
+        "takedownDef": 9,
+        "submission": 7
       },
       "palette": {
         "skinHex": "#ef935f",
@@ -932,7 +974,10 @@ window.BSMMA_REGISTRY = {
         "speed": 5,
         "kickChance": 45,
         "aggressive": false,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 7,
+        "takedownDef": 7,
+        "submission": 7
       },
       "palette": {
         "skinHex": "",
@@ -989,7 +1034,10 @@ window.BSMMA_REGISTRY = {
         "speed": 7,
         "kickChance": 65,
         "aggressive": false,
-        "archetype": "kickboxer"
+        "archetype": "kickboxer",
+        "takedown": 10,
+        "takedownDef": 9,
+        "submission": 10
       },
       "palette": {
         "skinHex": "#d6a389",
@@ -1059,7 +1107,10 @@ window.BSMMA_REGISTRY = {
         "speed": 5,
         "kickChance": 45,
         "aggressive": false,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 7,
+        "takedownDef": 6,
+        "submission": 8
       },
       "palette": {
         "skinHex": "",
@@ -1115,7 +1166,7 @@ window.BSMMA_REGISTRY = {
       "index": 18,
       "slug": "sean_o_malley",
       "folder": "assets/fighters/18_sean_o_malley",
-      "name": "SEAN O\u2019 MALLEY",
+      "name": "SEAN O’ MALLEY",
       "defaultName": "JERMAIN CARLO",
       "p1EngineId": 19,
       "p2EngineId": 29,
@@ -1127,7 +1178,10 @@ window.BSMMA_REGISTRY = {
         "speed": 8,
         "kickChance": 75,
         "aggressive": false,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 4,
+        "takedownDef": 6,
+        "submission": 6
       },
       "palette": {
         "skinHex": "#98564d",
@@ -1197,7 +1251,10 @@ window.BSMMA_REGISTRY = {
         "speed": 6,
         "kickChance": 35,
         "aggressive": true,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 6,
+        "takedownDef": 7,
+        "submission": 8
       },
       "palette": {
         "skinHex": "#c98a57",
@@ -1267,7 +1324,10 @@ window.BSMMA_REGISTRY = {
         "speed": 7,
         "kickChance": 65,
         "aggressive": false,
-        "archetype": ""
+        "archetype": "",
+        "takedown": 9,
+        "takedownDef": 10,
+        "submission": 9
       },
       "palette": {
         "skinHex": "",
