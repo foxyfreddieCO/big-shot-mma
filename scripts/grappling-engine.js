@@ -73,10 +73,13 @@
     calloutImgs: {},
     // Impact sparks drawn on live canvas
     sparks: [],
-    // Input holds
-    keys: { p1Left: false, p1Right: false, p2Left: false, p2Right: false, blockHold: false },
+    // Input holds (separate P1 & P2 block/wheel for 2P Local & Online Host!)
+    keys: { p1Left: false, p1Right: false, p2Left: false, p2Right: false, blockHold: false, p2BlockHold: false, p2WheelDir: 0 },
     touchDir: 0,
     lastTickMs: 0,
+    lastOnlineBroadcastMs: 0,
+    lastGuestWheelSent: 0,
+    lastGuestBlockSent: false,
     // Refs
     Engine: null,
     Script: null,
@@ -90,8 +93,60 @@
     listenersBound: false
   };
 
+  function isOnline() {
+    return !!window.__ONLINE_FIGHT_ACTIVE__;
+  }
+
+  function isOnlineHost() {
+    return !!(window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host");
+  }
+
+  function isOnlineGuest() {
+    return !!(window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest");
+  }
+
+  function mySide() {
+    return isOnlineGuest() ? 2 : 1;
+  }
+
   function isGrapplingTestActive() {
-    return !!(window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.grapplingTest && !window.__ONLINE_FIGHT_ACTIVE__);
+    var em = window.__EXTRA_MODE_FIGHT__;
+    if (em && (em.boxingMode || em.kickboxingMode || em.noGrappling)) return false;
+    return true;
+  }
+
+  function sendGuestInput(act, extra) {
+    if (!isOnlineGuest() || !window.BSMMA_ONLINE || typeof window.BSMMA_ONLINE.sendData !== "function") return;
+    var msg = Object.assign({ t: "grp_in", act: act }, extra || {});
+    window.BSMMA_ONLINE.sendData(msg);
+  }
+
+  function broadcastHostState(evObj) {
+    if (!isOnlineHost() || !window.BSMMA_ONLINE || typeof window.BSMMA_ONLINE.sendData !== "function") return;
+    var now = Date.now();
+    gState.lastOnlineBroadcastMs = now;
+    var h = getGameAttrs();
+    var msg = {
+      t: "grp_state",
+      ph: gState.phase,
+      atk: gState.attacker,
+      mid: Math.round(gState.midPct * 1000) / 1000,
+      sp: Math.round(gState.sprawlMeter * 10) / 10,
+      esc: Math.round(gState.escapeMeter * 10) / 10,
+      blk: gState.bottomBlocking ? 1 : 0,
+      hurt: Math.max(0, gState.bottomHurtUntil - now),
+      stk: gState.topStrikeKind,
+      stkRem: Math.max(0, gState.topStrikeAnimUntil - now),
+      subN: gState.subName,
+      subT: Math.round(gState.subTapMeter * 10) / 10,
+      subE: Math.round(gState.subEscapeMeter * 10) / 10,
+      subZ: Math.round(gState.subZoneDeg * 10) / 10,
+      subM: Math.round(gState.subMarkerDeg * 10) / 10,
+      p1Hp: h ? Math.max(0, Math.round(Number(h.P1HP || 0) * 10) / 10) : 75,
+      p2Hp: h ? Math.max(0, Math.round(Number(h.P2HP || 0) * 10) / 10) : 75
+    };
+    if (evObj) msg.ev = evObj;
+    window.BSMMA_ONLINE.sendData(msg);
   }
 
   function isEnginePaused() {
@@ -222,6 +277,22 @@
 
   function onScreenPointerDown(ev) {
     if (!isGrapplingTestActive() || isEnginePaused()) return;
+    if (isOnlineGuest()) {
+      if (gState.phase === "sprawl") {
+        sendGuestInput(gState.attacker === 2 ? "drive" : "sprawl");
+      } else if (gState.phase === "gnp" && gState.attacker === 1) {
+        sendGuestInput("escape");
+      } else if (gState.phase === "sub") {
+        var vwG = window.innerWidth || 1280;
+        var dG = (ev.clientX < vwG * 0.5) ? -1 : 1;
+        gState.touchDir = dG;
+        if (gState.lastGuestWheelSent !== dG) {
+          gState.lastGuestWheelSent = dG;
+          sendGuestInput("wheel", { dir: dG });
+        }
+      }
+      return;
+    }
     if (gState.phase === "sprawl") {
       if (gState.attacker === 1) doSprawlDrive();
       else doSprawlStuff();
@@ -235,6 +306,10 @@
 
   function onScreenPointerUp() {
     gState.touchDir = 0;
+    if (isOnlineGuest() && gState.lastGuestWheelSent !== 0) {
+      gState.lastGuestWheelSent = 0;
+      sendGuestInput("wheel", { dir: 0 });
+    }
   }
 
   function clearTopPill() {
@@ -277,6 +352,10 @@
 
   function attemptTakedown(shooter) {
     if (!isGrapplingTestActive() || isEnginePaused()) return false;
+    if (isOnlineGuest()) {
+      sendGuestInput("shoot");
+      return true;
+    }
     if (gState.phase !== "idle") return false;
     var h = getGameAttrs();
     if (!h || h.RoundOver || h.fightOver || h.P1out || h.p2out) return false;
@@ -293,7 +372,7 @@
 
     ensureFighterRigsLoaded();
 
-    gState.twoPlayer = !!(h["2player"]);
+    gState.twoPlayer = !!(h["2player"]) || isOnline();
     gState.difficulty = Math.max(1, Math.min(3, Number(h.DifficultyLevel || 2)));
     gState.attacker = shooter;
     gState.phase = "sprawl";
@@ -301,6 +380,8 @@
     gState.lastTickMs = now;
     gState.midPct = b ? b.getFighterMidPct() : 0.5;
     gState.sparks = [];
+    gState.keys.p2BlockHold = false;
+    gState.keys.p2WheelDir = 0;
 
     var defHp = shooter === 1 ? Number(h.P2HP || 0) : Number(h.P1HP || 0);
     var defMax = shooter === 1 ? Math.max(75, Number(h.P2MaxHP || 80)) : Math.max(75, Number(h.P1MaxHP || 75));
@@ -321,6 +402,7 @@
     spawnSpark(gState.midPct, 0.36, "#ff9900", "TAKEDOWN!", "TAKEDOWN!");
     clearTopPill();
     clearMobileMorphButtons();
+    broadcastHostState({ k: "TAKEDOWN!", sfx: "select" });
     return true;
   }
 
@@ -334,7 +416,8 @@
     clearMobileMorphButtons();
     playSfx("slam");
     if (b) b.shake(0.009, 0.32);
-    spawnSpark(gState.midPct, 0.52, "#ffee00", "TAKEDOWN!");
+    spawnSpark(gState.midPct, 0.52, "#ffee00", "TAKEDOWN!", "TAKEDOWN!");
+    broadcastHostState({ k: "TAKEDOWN!", sfx: "slam" });
   }
 
   function enterGroundAndPound() {
@@ -350,6 +433,7 @@
     gState.topStrikeAnimUntil = 0;
     gState.aiNextActionAt = now + 380;
     mountTopPill();
+    broadcastHostState();
   }
 
   function enterSubmission() {
@@ -366,12 +450,14 @@
     gState.subAiDir = Math.random() < 0.5 ? 1 : -1;
     gState.subAiFlipAt = now + 440;
     gState.touchDir = 0;
+    gState.keys.p2WheelDir = 0;
 
     playSfx("slam");
     if (b) b.shake(0.006, 0.22);
     spawnSpark(gState.midPct, 0.40, "#ff9900", "SUBMISSION!", "SUBMISSION!");
     clearTopPill();
     clearMobileMorphButtons();
+    broadcastHostState({ k: "SUBMISSION!", sfx: "slam" });
   }
 
   function releaseToStanding(calloutText, stuffedShooter) {
@@ -384,19 +470,22 @@
     gState.keys.p2Left = false;
     gState.keys.p2Right = false;
     gState.keys.blockHold = false;
+    gState.keys.p2BlockHold = false;
+    gState.keys.p2WheelDir = 0;
     gState.touchDir = 0;
     gState.bottomBlocking = false;
 
-    if (stuffedShooter === 1) gState.p1CooldownUntil = now + 4800;
-    else if (stuffedShooter === 2) gState.p2CooldownUntil = now + 4800;
+    if (stuffedShooter === 1) gState.p1CooldownUntil = now + 5200;
+    else if (stuffedShooter === 2) gState.p2CooldownUntil = now + 5200;
     else {
-      gState.p1CooldownUntil = now + 4200;
-      gState.p2CooldownUntil = now + 4200;
+      gState.p1CooldownUntil = now + 4800;
+      gState.p2CooldownUntil = now + 4800;
     }
-    gState.aiNextShootAt = now + 8000 + Math.random() * 6000;
+    gState.aiNextShootAt = now + 15000 + Math.random() * 9000;
     if (calloutText) spawnSpark(gState.midPct, 0.42, "#38bdf8", calloutText);
     clearTopPill();
     clearMobileMorphButtons();
+    broadcastHostState(calloutText ? { k: calloutText, sfx: "select" } : null);
   }
 
   function finishRecoveryToIdle() {
@@ -411,12 +500,15 @@
       h.canPunch = true;
       h.canPunch2 = true;
     }
+    broadcastHostState();
   }
 
   function finishByStoppage(loserSide, methodLabel, isSubmission, subName) {
     var b = getBridge();
-    // Stay in finish_hold so the tapped/KO'd fighter stays flat on the mat
-    // while the winner rises in victory — NEVER popping the loser back upright!
+    if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring) {
+      releaseToStanding("SCRAMBLE!", 0);
+      return;
+    }
     gState.phase = "finish_hold";
     gState.phaseStartMs = Date.now();
     gState.finishLoser = loserSide;
@@ -426,11 +518,25 @@
     gState.keys.p2Left = false;
     gState.keys.p2Right = false;
     gState.keys.blockHold = false;
+    gState.keys.p2BlockHold = false;
+    gState.keys.p2WheelDir = 0;
     gState.touchDir = 0;
     clearTopPill();
     clearMobileMorphButtons();
     playSfx("ko");
     spawnSpark(gState.midPct, 0.40, "#ff9900", isSubmission ? "SUBMISSION!" : methodLabel, isSubmission ? "SUBMISSION!" : null);
+    if (isOnlineHost() && window.BSMMA_ONLINE && typeof window.BSMMA_ONLINE.sendData === "function") {
+      var hF = getGameAttrs();
+      window.BSMMA_ONLINE.sendData({
+        t: "grp_finish",
+        loser: loserSide,
+        label: methodLabel,
+        isSub: !!isSubmission,
+        subName: subName || gState.subName,
+        p1Hp: hF ? Number(hF.P1HP || 0) : 0,
+        p2Hp: hF ? Number(hF.P2HP || 0) : 0
+      });
+    }
     if (b && typeof b.finishFight === "function") {
       b.finishFight(loserSide, methodLabel, true, !!isSubmission, subName || gState.subName);
     }
@@ -458,16 +564,23 @@
     if (defSide === 2) h.P2HP = Math.max(0, Number(h.P2HP || 0) - dmg);
     else h.P1HP = Math.max(0, Number(h.P1HP || 0) - dmg);
 
+    if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring) {
+      if (defSide === 2) h.P2HP = Math.max(15, h.P2HP);
+      else h.P1HP = Math.max(15, h.P1HP);
+    }
+
     if (blocked) {
       playSfx("block");
       spawnSpark(gState.midPct, 0.50, "#ff9900", "BLOCKED!", "BLOCKED!");
       gState.escapeMeter = Math.min(100, gState.escapeMeter + 4.5);
+      broadcastHostState({ k: "BLOCKED!", sfx: "block" });
     } else {
       playSfx("hit");
       gState.bottomHurtUntil = now + 185;
       if (b) b.shake(isRight ? 0.007 : 0.0055, 0.16);
       spawnSpark(gState.midPct, 0.54, "#ff9900", "", null);
       gState.escapeMeter = Math.max(0, gState.escapeMeter - 3.4);
+      broadcastHostState({ sfx: "hit" });
     }
 
     var remHp = defSide === 2 ? Number(h.P2HP || 0) : Number(h.P1HP || 0);
@@ -502,6 +615,7 @@
 
   function onKeyDown(ev) {
     if (!isGrapplingTestActive() || isEnginePaused()) return;
+    if (isOnline()) return; // Online keys are routed cleanly through pre-Lime handleOnlineKey!
     var k = ev.key || "";
     var kl = k.toLowerCase();
 
@@ -587,14 +701,13 @@
   function mountTopPill() {
     ensureHud();
     clearTopPill();
-    clearMobileMorphButtons();
-    var topIsP1 = (gState.attacker === 1);
+    var amITop = (gState.attacker === mySide());
     var pill = document.createElement("div");
     pill.className = "grp-top-pill";
     pill.innerHTML =
       '<div class="grp-top-pill-head">' +
         '<span class="grp-top-title">GROUND &amp; POUND</span>' +
-        '<span class="grp-top-sub">' + (topIsP1 ? "← / →: GROUND PUNCHES  •  G: SUB" : "HOLD ↓ / Z: BLOCK  •  SPACE: ESCAPE") + '</span>' +
+        '<span class="grp-top-sub">' + (amITop ? "← / →: GROUND PUNCHES  •  G: SUB" : "HOLD ↓ / Z: BLOCK  •  SPACE: ESCAPE") + '</span>' +
       '</div>';
     gState.hudEl.appendChild(pill);
     gState.topPillEl = pill;
@@ -1231,8 +1344,10 @@
     } else if (gState.phase === "gnp") {
       var topIsP1 = (gState.attacker === 1);
       if (topIsP1) {
-        gState.bottomBlocking = gState.twoPlayer ? gState.keys.blockHold : gState.bottomBlocking;
-        if (!gState.twoPlayer && now >= gState.aiNextActionAt) {
+        gState.bottomBlocking = isOnline()
+          ? !!gState.keys.p2BlockHold
+          : (gState.twoPlayer ? gState.keys.blockHold : gState.bottomBlocking);
+        if (!gState.twoPlayer && !isOnline() && now >= gState.aiNextActionAt) {
           gState.aiNextActionAt = now + (360 + Math.random() * 260) / diffMult;
           if (Math.random() < 0.42) {
             gState.bottomBlocking = true;
@@ -1243,7 +1358,7 @@
         }
       } else {
         gState.bottomBlocking = gState.keys.blockHold;
-        if (!gState.twoPlayer && now >= gState.aiNextActionAt) {
+        if (!gState.twoPlayer && !isOnline() && now >= gState.aiNextActionAt) {
           gState.aiNextActionAt = now + (440 + Math.random() * 260) / diffMult;
           var p1HpNow = Number(h.P1HP || 50);
           if (now - gState.gnpStartedAt > 2600 && (p1HpNow < 32 || Math.random() < 0.24)) {
@@ -1264,7 +1379,9 @@
       var topIsP1Sub = (gState.attacker === 1);
       var p1Dir = (gState.keys.p1Right ? 1 : 0) - (gState.keys.p1Left ? 1 : 0);
       if (p1Dir === 0) p1Dir = gState.touchDir;
-      var p2Dir = (gState.keys.p2Right ? 1 : 0) - (gState.keys.p2Left ? 1 : 0);
+      var p2Dir = isOnline()
+        ? (gState.keys.p2WheelDir || 0)
+        : ((gState.keys.p2Right ? 1 : 0) - (gState.keys.p2Left ? 1 : 0));
 
       // Slight bottom speed edge (catchable!) + wider gold defender area that narrows as they near escape!
       var zoneRotSpeed = 195;   // Attacker deg/sec
@@ -1319,6 +1436,11 @@
         releaseToStanding("SCRAMBLE!", 0);
       }
     }
+
+    // Periodic 22Hz Host -> Guest authoritative state broadcast during active grappling
+    if (isOnlineHost() && now - gState.lastOnlineBroadcastMs >= 45) {
+      broadcastHostState();
+    }
   }
 
   function isMobileControlsVisible() {
@@ -1342,13 +1464,14 @@
   }
 
   function syncMobileMorphButtons(inActiveFight, h) {
-    if (!inActiveFight || isEnginePaused() || !isMobileControlsVisible() || (h && h["2player"]) || gState.phase === "finish_hold") {
+    if (!inActiveFight || isEnginePaused() || !isMobileControlsVisible() || (h && h["2player"] && !isOnline()) || gState.phase === "finish_hold") {
       clearMobileMorphButtons();
       return;
     }
     var host = document.getElementById("noncontent");
     if (!host) return;
-    var key = gState.phase + ":" + gState.attacker;
+    var amITop = (gState.attacker === mySide());
+    var key = gState.phase + ":" + (amITop ? "top" : "bot") + ":" + (isOnlineGuest() ? "g" : "h");
     if (gState.mobLastKey === key && gState.mobOverlayEl) return;
     gState.mobLastKey = key;
 
@@ -1392,42 +1515,226 @@
       gState.mobOverlayEl.appendChild(btn);
     }
 
-    var topIsP1 = (gState.attacker === 1);
+    var isGuest = isOnlineGuest();
     if (gState.phase === "idle") {
-      addMobBtn("slot-td", "navy", "TAKEDOWN", function () { attemptTakedown(1); });
+      addMobBtn("slot-td", "navy", "TAKEDOWN", function () {
+        if (isGuest) sendGuestInput("shoot");
+        else attemptTakedown(1);
+      });
     } else if (gState.phase === "sprawl") {
-      if (topIsP1) {
-        addMobBtn("slot-cross", "gold", "DRIVE", doSprawlDrive);
-        addMobBtn("slot-jab", "navy", "DRIVE", doSprawlDrive);
+      if (amITop) {
+        var driveFn = function () { if (isGuest) sendGuestInput("drive"); else doSprawlDrive(); };
+        addMobBtn("slot-cross", "gold", "DRIVE", driveFn);
+        addMobBtn("slot-jab", "navy", "DRIVE", driveFn);
       } else {
-        addMobBtn("slot-block", "navy", "SPRAWL", doSprawlStuff);
-        addMobBtn("slot-uppercut", "gold", "SPRAWL", doSprawlStuff);
+        var sprawlFn = function () { if (isGuest) sendGuestInput("sprawl"); else doSprawlStuff(); };
+        addMobBtn("slot-block", "navy", "SPRAWL", sprawlFn);
+        addMobBtn("slot-uppercut", "gold", "SPRAWL", sprawlFn);
       }
     } else if (gState.phase === "gnp") {
-      if (topIsP1) {
-        addMobBtn("slot-uppercut", "gold", "SUBMIT", enterSubmission);
-        addMobBtn("slot-cross", "gold", "L PUNCH", function () { doTopStrike(1); });
-        addMobBtn("slot-jab", "navy", "R PUNCH", function () { doTopStrike(2); });
+      if (amITop) {
+        addMobBtn("slot-uppercut", "gold", "SUBMIT", function () { if (isGuest) sendGuestInput("sub"); else enterSubmission(); });
+        addMobBtn("slot-cross", "gold", "L PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 1 }); else doTopStrike(1); });
+        addMobBtn("slot-jab", "navy", "R PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 2 }); else doTopStrike(2); });
       } else {
         addMobBtn("slot-block", "navy", "BLOCK",
-          function () { gState.keys.blockHold = true; },
-          function () { gState.keys.blockHold = false; });
-        addMobBtn("slot-cross", "gold", "ESCAPE", doBottomScrambleTap);
-        addMobBtn("slot-jab", "navy", "ESCAPE", doBottomScrambleTap);
+          function () { if (isGuest) sendGuestInput("block", { val: true }); else gState.keys.blockHold = true; },
+          function () { if (isGuest) sendGuestInput("block", { val: false }); else gState.keys.blockHold = false; });
+        var escFn = function () { if (isGuest) sendGuestInput("escape"); else doBottomScrambleTap(); };
+        addMobBtn("slot-cross", "gold", "ESCAPE", escFn);
+        addMobBtn("slot-jab", "navy", "ESCAPE", escFn);
       }
     } else if (gState.phase === "sub") {
-      addMobBtn("slot-block", "navy", "LEFT",
-        function () { gState.touchDir = -1; },
-        function () { if (gState.touchDir === -1) gState.touchDir = 0; });
-      addMobBtn("slot-uppercut", "gold", "LEFT",
-        function () { gState.touchDir = -1; },
-        function () { if (gState.touchDir === -1) gState.touchDir = 0; });
-      addMobBtn("slot-cross", "gold", "RIGHT",
-        function () { gState.touchDir = 1; },
-        function () { if (gState.touchDir === 1) gState.touchDir = 0; });
-      addMobBtn("slot-jab", "navy", "RIGHT",
-        function () { gState.touchDir = 1; },
-        function () { if (gState.touchDir === 1) gState.touchDir = 0; });
+      var setDir = function (d) {
+        gState.touchDir = d;
+        if (isGuest && gState.lastGuestWheelSent !== d) {
+          gState.lastGuestWheelSent = d;
+          sendGuestInput("wheel", { dir: d });
+        }
+      };
+      addMobBtn("slot-block", "navy", "LEFT", function () { setDir(-1); }, function () { if (gState.touchDir === -1) setDir(0); });
+      addMobBtn("slot-uppercut", "gold", "LEFT", function () { setDir(-1); }, function () { if (gState.touchDir === -1) setDir(0); });
+      addMobBtn("slot-cross", "gold", "RIGHT", function () { setDir(1); }, function () { if (gState.touchDir === 1) setDir(0); });
+      addMobBtn("slot-jab", "navy", "RIGHT", function () { setDir(1); }, function () { if (gState.touchDir === 1) setDir(0); });
+    }
+  }
+
+  // ==================== ONLINE MODE INPUT & HOST-AUTHORITATIVE SYNC ====================
+  function handleOnlineKey(code, pressed, isRepeat) {
+    if (!isOnline() || !isGrapplingTestActive() || isEnginePaused()) return false;
+    var isGuest = isOnlineGuest();
+    var amITop = (gState.attacker === mySide());
+
+    // Standing: G (71) shoots takedown!
+    if (gState.phase === "idle") {
+      if (code === 71 && pressed && !isRepeat) {
+        if (isGuest) sendGuestInput("shoot");
+        else attemptTakedown(1);
+        return true;
+      }
+      return false;
+    }
+
+    // Active grappling: consume fight keys so standing strikes NEVER leak!
+    if (gState.phase === "slam" || gState.phase === "recover" || gState.phase === "finish_hold") return true;
+
+    if (gState.phase === "sprawl") {
+      if (pressed && !isRepeat) {
+        if (amITop) {
+          if (code === 71 || code === 32 || code === 13 || code === 37 || code === 39) {
+            if (isGuest) sendGuestInput("drive"); else doSprawlDrive();
+          }
+        } else {
+          if (code === 32 || code === 40) {
+            if (isGuest) sendGuestInput("sprawl"); else doSprawlStuff();
+          }
+        }
+      }
+      return true;
+    }
+
+    if (gState.phase === "gnp") {
+      if (amITop) {
+        if (pressed && !isRepeat) {
+          if (code === 37 || code === 65 || code === 88) {
+            if (isGuest) sendGuestInput("strike", { kind: 1 }); else doTopStrike(1);
+          } else if (code === 39 || code === 68 || code === 67) {
+            if (isGuest) sendGuestInput("strike", { kind: 2 }); else doTopStrike(2);
+          } else if (code === 71 || code === 38 || code === 83) {
+            if (isGuest) sendGuestInput("sub"); else enterSubmission();
+          }
+        }
+      } else {
+        if (code === 40 || code === 90) {
+          if (isGuest) {
+            if (gState.lastGuestBlockSent !== pressed) {
+              gState.lastGuestBlockSent = pressed;
+              sendGuestInput("block", { val: pressed });
+            }
+          } else {
+            gState.keys.blockHold = pressed;
+          }
+        } else if (pressed && !isRepeat && (code === 32 || code === 13 || code === 38)) {
+          if (isGuest) sendGuestInput("escape"); else doBottomScrambleTap();
+        }
+      }
+      return true;
+    }
+
+    if (gState.phase === "sub") {
+      if (code === 37 || code === 65) gState.keys.p1Left = pressed;
+      if (code === 39 || code === 68) gState.keys.p1Right = pressed;
+      if (isGuest) {
+        var dirG = (gState.keys.p1Right ? 1 : 0) - (gState.keys.p1Left ? 1 : 0);
+        if (gState.lastGuestWheelSent !== dirG) {
+          gState.lastGuestWheelSent = dirG;
+          sendGuestInput("wheel", { dir: dirG });
+        }
+      }
+      return true;
+    }
+    return true;
+  }
+
+  function onOnlineGuestInput(msg) {
+    if (!isOnlineHost() || !msg || !isGrapplingTestActive()) return;
+    if (msg.act === "shoot") {
+      attemptTakedown(2);
+    } else if (msg.act === "drive" && gState.phase === "sprawl" && gState.attacker === 2) {
+      doSprawlDrive();
+    } else if (msg.act === "sprawl" && gState.phase === "sprawl" && gState.attacker === 1) {
+      doSprawlStuff();
+    } else if (msg.act === "strike" && gState.phase === "gnp" && gState.attacker === 2) {
+      doTopStrike(msg.kind === 2 ? 2 : 1);
+    } else if (msg.act === "sub" && gState.phase === "gnp" && gState.attacker === 2) {
+      enterSubmission();
+    } else if (msg.act === "block" && gState.phase === "gnp" && gState.attacker === 1) {
+      gState.keys.p2BlockHold = !!msg.val;
+    } else if (msg.act === "escape" && gState.phase === "gnp" && gState.attacker === 1) {
+      doBottomScrambleTap();
+    } else if (msg.act === "wheel" && gState.phase === "sub") {
+      gState.keys.p2WheelDir = Math.max(-1, Math.min(1, Number(msg.dir) || 0));
+    }
+  }
+
+  function onOnlineHostState(msg) {
+    if (!isOnlineGuest() || !msg) return;
+    var now = Date.now();
+    var prevPhase = gState.phase;
+    var b = getBridge();
+    ensureHud();
+    ensureFighterRigsLoaded();
+
+    gState.phase = msg.ph || "idle";
+    gState.attacker = msg.atk === 2 ? 2 : 1;
+    if (typeof msg.mid === "number") gState.midPct = msg.mid;
+    if (typeof msg.sp === "number") gState.sprawlMeter = msg.sp;
+    if (typeof msg.esc === "number") gState.escapeMeter = msg.esc;
+    gState.bottomBlocking = !!msg.blk;
+    if (typeof msg.hurt === "number" && msg.hurt > 0) gState.bottomHurtUntil = now + msg.hurt;
+    if (typeof msg.stk === "number") gState.topStrikeKind = msg.stk;
+    if (typeof msg.stkRem === "number" && msg.stkRem > 0) {
+      gState.topStrikeAnimUntil = now + msg.stkRem;
+      gState.topStrikeStartMs = now - Math.max(0, 230 - msg.stkRem);
+    }
+    if (msg.subN) gState.subName = msg.subN;
+    if (typeof msg.subT === "number") gState.subTapMeter = msg.subT;
+    if (typeof msg.subE === "number") gState.subEscapeMeter = msg.subE;
+    if (typeof msg.subZ === "number") gState.subZoneDeg = msg.subZ;
+    if (typeof msg.subM === "number") gState.subMarkerDeg = msg.subM;
+
+    // Exact Host-authoritative HP sync on every grappling snapshot!
+    var h = getGameAttrs();
+    if (h) {
+      if (typeof msg.p1Hp === "number") h.P1HP = msg.p1Hp;
+      if (typeof msg.p2Hp === "number") h.P2HP = msg.p2Hp;
+    }
+
+    if (prevPhase !== gState.phase) {
+      gState.phaseStartMs = now;
+      if (gState.phase === "idle") {
+        if (b) b.setFightersVisible(true);
+        clearTopPill();
+        if (gState.canvasEl) gState.canvasEl.style.display = "none";
+        if (h) { h.canPunch = true; h.canPunch2 = true; }
+        gState.lastGuestBlockSent = false;
+        gState.lastGuestWheelSent = 0;
+      } else {
+        if (b) b.setFightersVisible(false);
+        if (gState.phase === "gnp") mountTopPill();
+        else clearTopPill();
+      }
+    }
+
+    if (msg.ev) {
+      if (msg.ev.sfx) playSfx(msg.ev.sfx);
+      if (msg.ev.k) spawnSpark(gState.midPct, 0.44, "#ff9900", msg.ev.k, gState.calloutImgs[msg.ev.k] ? msg.ev.k : null);
+      else if (msg.ev.sfx === "hit") {
+        if (b) b.shake(0.006, 0.16);
+        spawnSpark(gState.midPct, 0.54, "#ff9900", "", null);
+      }
+    }
+  }
+
+  function onOnlineHostFinish(msg) {
+    if (!isOnlineGuest() || !msg) return;
+    var b = getBridge();
+    var h = getGameAttrs();
+    if (h) {
+      if (typeof msg.p1Hp === "number") h.P1HP = msg.p1Hp;
+      if (typeof msg.p2Hp === "number") h.P2HP = msg.p2Hp;
+    }
+    gState.phase = "finish_hold";
+    gState.phaseStartMs = Date.now();
+    gState.finishLoser = msg.loser === 1 ? 1 : 2;
+    gState.finishLabel = msg.label || "SUBMISSION!";
+    gState.subName = msg.subName || gState.subName;
+    clearTopPill();
+    clearMobileMorphButtons();
+    playSfx("ko");
+    spawnSpark(gState.midPct, 0.40, "#ff9900", msg.isSub ? "SUBMISSION!" : gState.finishLabel, msg.isSub ? "SUBMISSION!" : null);
+    if (b && typeof b.finishFight === "function") {
+      b.finishFight(gState.finishLoser, gState.finishLabel, true, !!msg.isSub, gState.subName);
     }
   }
 
@@ -1473,19 +1780,30 @@
     gState.lastTickMs = now;
 
     if (gState.phase !== "idle") {
+      // Online Guest renders strictly from Host's authoritative snapshots!
+      if (isOnlineGuest()) {
+        h.canPunch = false;
+        h.canPunch2 = false;
+        if (gState.phase === "sub" && gState.vignetteEl) {
+          var aG = Math.max(0, (gState.subTapMeter - 25) / 110);
+          gState.vignetteEl.style.boxShadow = "inset 0 0 110px rgba(225, 14, 45, " + aG.toFixed(2) + ")";
+        }
+        renderLiveGrappleCanvas(now);
+        return;
+      }
       stepGrappleLogic(now, dt, h);
       renderLiveGrappleCanvas(now);
       return;
     }
 
-    // Occasional CPU takedown attempts in 1P mode (only while unpaused & in active fight!)
+    // Occasional CPU takedown attempts in 1P offline mode (natural realistic cadence!)
     var b = getBridge();
     var dist = b ? b.getDistance() : 140;
-    if (!h["2player"]) {
+    if (!h["2player"] && !isOnline()) {
       if (!gState.aiNextShootAt) {
-        gState.aiNextShootAt = now + 9000 + Math.random() * 6000;
+        gState.aiNextShootAt = now + 14000 + Math.random() * 8000;
       } else if (now >= gState.aiNextShootAt && now >= gState.p2CooldownUntil && dist <= 185) {
-        gState.aiNextShootAt = now + 11000 + Math.random() * 7000;
+        gState.aiNextShootAt = now + 16000 + Math.random() * 9000;
         attemptTakedown(2);
       }
     }
@@ -1497,13 +1815,14 @@
 
   function getHudBarState() {
     if (!isGrapplingTestActive() || isEnginePaused()) return null;
-    var topIsP1 = (gState.attacker === 1);
+    var amITop = (gState.attacker === mySide());
     var isMob = !!(navigator.maxTouchPoints > 0 && window.innerWidth <= 960);
     if (gState.phase === "sprawl") {
+      var topIsP1 = (gState.attacker === 1);
       return {
-        pct: (topIsP1 ? gState.sprawlMeter : (100 - gState.sprawlMeter)) / 100,
-        isP2: !topIsP1,
-        prompt: topIsP1
+        pct: (amITop ? gState.sprawlMeter : (100 - gState.sprawlMeter)) / 100,
+        isP2: isOnlineGuest() ? true : !topIsP1,
+        prompt: amITop
           ? (isMob ? "TAP TO DRIVE TAKEDOWN!" : "MASH G TO DRIVE!")
           : (isMob ? "TAP TO SPRAWL!" : "MASH SPACE TO SPRAWL!")
       };
@@ -1511,8 +1830,8 @@
     if (gState.phase === "gnp") {
       return {
         pct: gState.escapeMeter / 100,
-        isP2: topIsP1,
-        prompt: topIsP1
+        isP2: (gState.attacker === 1),
+        prompt: amITop
           ? "OPPONENT ESCAPING..."
           : (isMob ? "TAP TO ESCAPE!" : "MASH SPACE TO ESCAPE!")
       };
@@ -1537,6 +1856,10 @@
     gState.keys.p2Left = false;
     gState.keys.p2Right = false;
     gState.keys.blockHold = false;
+    gState.keys.p2BlockHold = false;
+    gState.keys.p2WheelDir = 0;
+    gState.lastGuestBlockSent = false;
+    gState.lastGuestWheelSent = 0;
     gState.touchDir = 0;
     clearTopPill();
     clearMobileMorphButtons();
@@ -1553,6 +1876,10 @@
     tick: tick,
     isGrapplingActive: isGrapplingActive,
     getHudBarState: getHudBarState,
+    handleOnlineKey: handleOnlineKey,
+    onOnlineGuestInput: onOnlineGuestInput,
+    onOnlineHostState: onOnlineHostState,
+    onOnlineHostFinish: onOnlineHostFinish,
     attemptTakedown: attemptTakedown,
     cleanup: cleanup
   };

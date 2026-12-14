@@ -13,7 +13,7 @@
   // CRITICAL: Register Online Mode keyboard capture SYNCHRONOUSLY AT SCRIPT LOAD (BEFORE lime.embed()!).
   // Because this fires BEFORE OpenFL/Lime's own window keydown/keyup listeners, stopImmediatePropagation()
   // guarantees Lime NEVER sees Guest's raw arrow/X/Z keys and NEVER accidentally moves Player 1 on Guest's screen!
-  var ONLINE_CAPTURE_KEYS = { 37: 1, 38: 1, 39: 1, 40: 1, 32: 1, 13: 1, 65: 1, 68: 1, 69: 1, 81: 1, 83: 1, 87: 1, 88: 1, 90: 1, 74: 1, 75: 1, 76: 1, 73: 1, 79: 1, 85: 1 };
+  var ONLINE_CAPTURE_KEYS = { 37: 1, 38: 1, 39: 1, 40: 1, 32: 1, 13: 1, 65: 1, 68: 1, 69: 1, 71: 1, 81: 1, 83: 1, 87: 1, 88: 1, 90: 1, 74: 1, 75: 1, 76: 1, 73: 1, 79: 1, 85: 1 };
   window.addEventListener("keydown", function (e) {
     if (!window.__ONLINE_FIGHT_ACTIVE__ || window.__ONLINE_HUB_OPEN__) return;
     var tag = (document.activeElement && document.activeElement.tagName) || "";
@@ -3634,10 +3634,10 @@
       finishFight: function (loserSide, methodLabel, keepHidden, isSubmission, subName) {
         if (!keepHidden) this.setFightersVisible(true);
         var ga = Engine && Engine.engine;
-        if (isSubmission && ga && ga.gameAttributes && ga.gameAttributes.h) {
-          // Instant Referee Wave-Off for Submission — DO NOT set p2out/P1out so Stencyl NEVER spawns a 10-count!
-          state.lastDropKind = "submission";
-          state.lastSubName = String(subName || "SUBMISSION").toUpperCase();
+        if (ga && ga.gameAttributes && ga.gameAttributes.h) {
+          // Instant Referee Wave-Off for Submission & G&P TKO — DO NOT set p2out/P1out so Stencyl NEVER spawns a 10-count!
+          state.lastDropKind = isSubmission ? "submission" : "gnp";
+          state.lastSubName = isSubmission ? String(subName || "SUBMISSION").toUpperCase() : null;
           state.submissionWinner = (loserSide === 2 ? 1 : 2);
           state.lastKoWasKick = false;
           if (state.p1Kick) endP1Kick(Script, Engine);
@@ -3658,18 +3658,15 @@
                 Engine.engine.gameAttributes.h.RoundOver = true;
                 Engine.engine.gameAttributes.h.fightOver = true;
               }
+              if (window.__ONLINE_FIGHT_ACTIVE__ && typeof window.BSMMA_ONLINE_ON_MATCH_END === "function") {
+                window.BSMMA_ONLINE_ON_MATCH_END(loserSide === 2 ? "host" : "guest");
+              }
               if (typeof state.triggerSubmissionPostFight === "function") {
                 state.triggerSubmissionPostFight();
               }
             } catch (e) {}
           }, 1650);
           return;
-        }
-        if (loserSide === 2) {
-          dropFighterP2(Script, Engine, state.p2HeadBeh, "gnp");
-        } else {
-          state.lastDropKind = "gnp";
-          dropFighterP1(Script, Engine, state.p1HeadBeh);
         }
       }
     };
@@ -3832,10 +3829,10 @@
       Engine.prototype.onUpdate = function (a) {
         var grapplingNow = false;
         if (window.BSMMA_GRAPPLING) {
-          if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.grapplingTest && isFightScene(Script)) {
+          if (isFightScene(Script) && Script.getCurrentSceneName() !== "Tutorial") {
             window.BSMMA_GRAPPLING.tick(Engine, Script);
             grapplingNow = !!(window.BSMMA_GRAPPLING.isGrapplingActive && window.BSMMA_GRAPPLING.isGrapplingActive());
-          } else if (document.getElementById("bsmma-grapple-hud")) {
+          } else if (document.getElementById("bsmma-grapple-hud") || document.getElementById("grp-mobile-overlay")) {
             window.BSMMA_GRAPPLING.cleanup();
           }
         }
@@ -5469,11 +5466,11 @@
         var ga = Engine.engine;
         var p1Out = !!ga.getGameAttribute("P1out");
         var p2Out = !!ga.getGameAttribute("p2out");
-        var isSubWin = (state.lastDropKind === "submission" && (state.submissionWinner === 1 || state.submissionWinner === 2));
-        var isKo = isSubWin || !!ga.getGameAttribute("KockoutWin") || p1Out || p2Out;
+        var isWaveOff = ((state.lastDropKind === "submission" || state.lastDropKind === "gnp") && (state.submissionWinner === 1 || state.submissionWinner === 2));
+        var isKo = isWaveOff || !!ga.getGameAttribute("KockoutWin") || p1Out || p2Out;
         var won = false;
         var draw = false;
-        if (isSubWin) {
+        if (isWaveOff) {
           won = (state.submissionWinner === 1);
           draw = false;
         } else if (isKo) {
@@ -5649,7 +5646,9 @@
       }
 
       state.triggerSubmissionPostFight = function () {
-        if (state.activeSE11) maybeDispatchModeComplete(state.activeSE11);
+        if (!state.activeSE11) return;
+        if (maybeDispatchModeComplete(state.activeSE11)) return;
+        handleQuickFightContinue(state.activeSE11, function () {}, []);
       };
 
       function handleQuickFightContinue(se11Beh, origFn, args) {
@@ -5758,7 +5757,7 @@
               var ga = Engine.engine;
               var cid = Number(ga.getGameAttribute(attrKey) || 0);
               var cfg = (cid >= 100) ? findCustomFighterById(cid) : null;
-              var wantBoxingGlove = !!(boxingGloveKey && window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.boxingMode);
+              var wantBoxingGlove = !!(boxingGloveKey && window.__EXTRA_MODE_FIGHT__ && (window.__EXTRA_MODE_FIGHT__.boxingMode || window.__EXTRA_MODE_FIGHT__.kickboxingMode));
               if (!cfg) {
                 if (wantBoxingGlove) {
                   applyBoxingGloveOverlay(BitmapData, selfActor, boxingGloveKey, isP1, null);
@@ -5775,7 +5774,7 @@
                   return Number(Engine.engine.getGameAttribute(attrKey) || 0) === cid;
                 }, function (customFrames) {
                   // Works on Custom Fighters too: overlay the boxing glove right on top of their custom forearm!
-                  if (boxingGloveKey && window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.boxingMode) {
+                  if (boxingGloveKey && window.__EXTRA_MODE_FIGHT__ && (window.__EXTRA_MODE_FIGHT__.boxingMode || window.__EXTRA_MODE_FIGHT__.kickboxingMode)) {
                     applyBoxingGloveOverlay(BitmapData, selfActor, boxingGloveKey, isP1, customFrames);
                   }
                 });
@@ -7097,6 +7096,10 @@
       var isOnlineGuest = !!(window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest");
       if (!isOnlineHost && !isOnlineGuest) return;
 
+      if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.handleOnlineKey === "function") {
+        if (window.BSMMA_GRAPPLING.handleOnlineKey(code, pressed, isRepeat)) return;
+      }
+
       var olAct = null;
       if (code === 39 || code === 68) olAct = "jab";
       else if (code === 37 || code === 69) olAct = "cross";
@@ -7349,8 +7352,8 @@
           }
           var extraBoutTitle = null;
           if (opts.extraMode && opts.extraMode.boxingMode) extraBoutTitle = "CLASSIC BOXING MAIN EVENT";
+          else if (opts.extraMode && opts.extraMode.kickboxingMode) extraBoutTitle = "KICKBOXING MAIN EVENT";
           else if (opts.extraMode && opts.extraMode.sparring) extraBoutTitle = "SPARRING SESSION";
-          else if (opts.extraMode && opts.extraMode.grapplingTest) extraBoutTitle = "GRAPPLING LAB • TEST MODE";
           window.showFightEventPoster({
             p1Char: p1Char,
             p2Char: p2Char,

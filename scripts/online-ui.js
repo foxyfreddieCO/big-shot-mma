@@ -471,9 +471,9 @@
 
     var rulesBtn = el("btn-ol-rules");
     if (rulesBtn && !rulesBtn.disabled || (rulesBtn && !isHost)) {
-      var isBox = (room.rules === "boxing");
-      rulesBtn.textContent = isBox ? "RULES: BOXING" : "RULES: MMA";
-      rulesBtn.classList.toggle("boxing", isBox);
+      var rMode = room.rules || "mma";
+      rulesBtn.textContent = rMode === "boxing" ? "RULES: BOXING" : (rMode === "kickboxing" ? "RULES: KICKBOXING" : "RULES: MMA");
+      rulesBtn.classList.toggle("boxing", rMode !== "mma");
       rulesBtn.disabled = !isHost;
     }
 
@@ -641,8 +641,12 @@
     var f1 = fighters[room.p1Index] || fighters[0];
     var f2 = (room.p2Caf && remoteCafCache.p2Entry) ? remoteCafCache.p2Entry : (fighters[room.p2Index] || fighters[1] || fighters[0]);
     var v = venues[room.venueIndex] || venues[0];
-    var isBoxing = (room.rules === "boxing");
-    var extraMode = isBoxing ? { mode: "classic_boxing", boxingMode: true, oppName: f2.name } : null;
+    var rModeLaunch = room.rules || "mma";
+    var extraMode = rModeLaunch === "boxing"
+      ? { mode: "classic_boxing", boxingMode: true, noGrappling: true, oppName: f2.name }
+      : (rModeLaunch === "kickboxing"
+        ? { mode: "kickboxing", kickboxingMode: true, boxingGloves: true, noGrappling: true, oppName: f2.name }
+        : null);
 
     var matchSeed = Math.floor(Math.random() * 2147483000) + 1;
     var nextSeq = (room.matchSeq || 0) + 1;
@@ -671,7 +675,7 @@
       var pill = el("online-fight-pill");
       if (pill) pill.hidden = false;
       var fpill = el("ol-fight-ping-txt");
-      if (fpill) fpill.textContent = (room.hostName || "P1") + " VS " + (room.guestName || "P2") + (isBoxing ? " • BOXING" : "");
+      if (fpill) fpill.textContent = (room.hostName || "P1") + " VS " + (room.guestName || "P2") + (rModeLaunch === "boxing" ? " • BOXING" : (rModeLaunch === "kickboxing" ? " • KICKBOXING" : ""));
 
       OL.setRngSeed(matchSeed);
       if (window.BSMMA_MENU && typeof window.BSMMA_MENU.startOnlineHostFight === "function") {
@@ -702,13 +706,16 @@
     var vIdx  = (msg && typeof msg.venueIndex === "number") ? msg.venueIndex : (st.room ? st.room.venueIndex : 0);
     var p1CafCfg = (msg && msg.p1Caf) || (st.room && st.room.p1Caf) || null;
     var rules = (msg && msg.rules) || (st.room && st.room.rules) || "mma";
-    var isBoxing = (rules === "boxing");
     if (p1CafCfg) ensureRemoteCafCompiled("p1", p1CafCfg);
 
     var f1 = (p1CafCfg && remoteCafCache.p1Entry) ? remoteCafCache.p1Entry : (fighters[p1Idx] || fighters[0]);
     var f2 = fighters[p2Idx] || fighters[1] || fighters[0];
     var v  = venues[vIdx] || venues[0];
-    var extraMode = isBoxing ? { mode: "classic_boxing", boxingMode: true, oppName: f2.name } : null;
+    var extraMode = rules === "boxing"
+      ? { mode: "classic_boxing", boxingMode: true, noGrappling: true, oppName: f2.name }
+      : (rules === "kickboxing"
+        ? { mode: "kickboxing", kickboxingMode: true, boxingGloves: true, noGrappling: true, oppName: f2.name }
+        : null);
 
     runMatchCountdown(function () {
       window.__ONLINE_HUB_OPEN__ = false;
@@ -722,7 +729,7 @@
       var pill = el("online-fight-pill");
       if (pill) pill.hidden = false;
       var fpill = el("ol-fight-ping-txt");
-      if (fpill && st.room) fpill.textContent = (st.room.hostName || "P1") + " VS " + (st.room.guestName || "P2") + (isBoxing ? " • BOXING" : "");
+      if (fpill && st.room) fpill.textContent = (st.room.hostName || "P1") + " VS " + (st.room.guestName || "P2") + (rules === "boxing" ? " • BOXING" : (rules === "kickboxing" ? " • KICKBOXING" : ""));
 
       // Render the REAL native 60fps fight on Guest's screen (crisp pixels + native audio!)
       if (window.BSMMA_MENU && typeof window.BSMMA_MENU.startOnlineHostFight === "function") {
@@ -1027,9 +1034,10 @@
         if (!st.room || st.role !== "host" || rulesBusy) return;
         rulesBusy = true;
         rulesBtn.disabled = true;
-        var nextRules = (st.room.rules === "boxing") ? "mma" : "boxing";
-        rulesBtn.textContent = nextRules === "boxing" ? "RULES: BOXING" : "RULES: MMA";
-        rulesBtn.classList.toggle("boxing", nextRules === "boxing");
+        var curR = st.room.rules || "mma";
+        var nextRules = curR === "mma" ? "kickboxing" : (curR === "kickboxing" ? "boxing" : "mma");
+        rulesBtn.textContent = nextRules === "boxing" ? "RULES: BOXING" : (nextRules === "kickboxing" ? "RULES: KICKBOXING" : "RULES: MMA");
+        rulesBtn.classList.toggle("boxing", nextRules !== "mma");
         try {
           await OL.updateRoom({ rules: nextRules });
         } finally {

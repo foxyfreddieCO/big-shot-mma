@@ -476,7 +476,7 @@ async function handleAction(body) {
         room.hostReady = false;
         room.guestReady = false;
       }
-      if (patch.rules === "mma" || patch.rules === "boxing") {
+      if (patch.rules === "mma" || patch.rules === "kickboxing" || patch.rules === "boxing") {
         if (room.rules !== patch.rules) {
           room.rules = patch.rules;
           room.hostReady = false;

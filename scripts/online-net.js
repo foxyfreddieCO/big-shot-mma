@@ -416,6 +416,24 @@
       }
       return;
     }
+    if (msg.t === "grp_in" && state.role === "host") {
+      if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.onOnlineGuestInput === "function") {
+        window.BSMMA_GRAPPLING.onOnlineGuestInput(msg);
+      }
+      return;
+    }
+    if (msg.t === "grp_state" && state.role === "guest") {
+      if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.onOnlineHostState === "function") {
+        window.BSMMA_GRAPPLING.onOnlineHostState(msg);
+      }
+      return;
+    }
+    if (msg.t === "grp_finish" && state.role === "guest") {
+      if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.onOnlineHostFinish === "function") {
+        window.BSMMA_GRAPPLING.onOnlineHostFinish(msg);
+      }
+      return;
+    }
     if (msg.t === "fight_stats" && state.role === "guest") {
       if (typeof window.BSMMA_ONLINE_APPLY_STATS === "function") {
         window.BSMMA_ONLINE_APPLY_STATS(msg.stats, msg.judgeCards, msg.lastScoredRound);
