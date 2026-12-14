@@ -603,7 +603,10 @@
     } else {
       playSfx("hit");
       gState.bottomHurtUntil = now + 185;
-      if (b) b.shake(isRight ? 0.007 : 0.0055, 0.16);
+      if (b) {
+        b.shake(isRight ? 0.007 : 0.0055, 0.16);
+        if (typeof b.recordStrike === "function") b.recordStrike(gState.attacker);
+      }
       spawnSpark(gState.midPct, 0.54, "#ff9900", "", null);
       gState.escapeMeter = Math.max(0, gState.escapeMeter - 3.4);
       broadcastHostState({ sfx: "hit" });
@@ -1797,6 +1800,11 @@
         cleanup();
         return;
       }
+      // Keep Stencyl from firing a 10-count or Coach Advice round-break during the 1.65s wave-off hold!
+      h.RoundOver = false;
+      h.P1out = false;
+      h.p2out = false;
+      if (Number(h.Timer || 0) < 3) h.Timer = 5;
       renderLiveGrappleCanvas(Date.now());
       return;
     }

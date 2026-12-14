@@ -3631,18 +3631,29 @@
       shake: function (mag, dur) {
         try { Script.startShakingScreen(mag || 0.007, dur || 0.22); } catch (e) {}
       },
+      recordStrike: function (attackerSide) {
+        if (attackerSide === 1) {
+          if (state.fightStats) state.fightStats.p1Strikes = (state.fightStats.p1Strikes || 0) + 1;
+          if (state.roundStats) state.roundStats.p1Strikes = (state.roundStats.p1Strikes || 0) + 1;
+        } else {
+          if (state.fightStats) state.fightStats.p2Strikes = (state.fightStats.p2Strikes || 0) + 1;
+          if (state.roundStats) state.roundStats.p2Strikes = (state.roundStats.p2Strikes || 0) + 1;
+        }
+      },
       finishFight: function (loserSide, methodLabel, keepHidden, isSubmission, subName) {
         if (!keepHidden) this.setFightersVisible(true);
         var ga = Engine && Engine.engine;
         if (ga && ga.gameAttributes && ga.gameAttributes.h) {
-          // Instant Referee Wave-Off for Submission & G&P TKO — set RoundOver immediately so Stencyl NEVER spawns a 10-count or counting audio!
+          // Instant Referee Wave-Off for Submission & G&P TKO:
+          // Do NOT set RoundOver (which triggers Coach Advice + cycling bell rounds) and do NOT set p2out/P1out (which triggers 10-count)!
           state.lastDropKind = isSubmission ? "submission" : "gnp";
           state.lastSubName = isSubmission ? String(subName || "SUBMISSION").toUpperCase() : null;
           state.submissionWinner = (loserSide === 2 ? 1 : 2);
           state.lastKoWasKick = false;
           if (state.p1Kick) endP1Kick(Script, Engine);
           if (state.p2Kick) endP2Kick(Script, Engine);
-          ga.gameAttributes.h.RoundOver = true;
+          ga.gameAttributes.h.RoundOver = false;
+          ga.gameAttributes.h.Timer = Math.max(5, Number(ga.gameAttributes.h.Timer || 30));
           if (loserSide === 2) {
             ga.gameAttributes.h.P2HP = 0;
             ga.gameAttributes.h.P2Stuned = false;
@@ -3658,8 +3669,15 @@
           setTimeout(function () {
             try {
               if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
+              if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
+                window.BSMMA_ONLINE.sendData({
+                  t: "fight_stats",
+                  stats: state.fightStats || {},
+                  judgeCards: state.judgeCards || [],
+                  lastScoredRound: state.lastScoredRound || 0
+                });
+              }
               if (Engine && Engine.engine && Engine.engine.gameAttributes && Engine.engine.gameAttributes.h) {
-                Engine.engine.gameAttributes.h.RoundOver = true;
                 Engine.engine.gameAttributes.h.fightOver = true;
               }
               if (window.__ONLINE_FIGHT_ACTIVE__ && typeof window.BSMMA_ONLINE_ON_MATCH_END === "function") {
@@ -3667,6 +3685,10 @@
               }
               if (typeof state.triggerSubmissionPostFight === "function") {
                 state.triggerSubmissionPostFight();
+              }
+              // Cleanly exit Stencyl fight scene behind Post-Fight Stats so NO bells, rounds, or coach advice can ever fire!
+              if (typeof window.exitFightToMenuScene === "function") {
+                setTimeout(function () { window.exitFightToMenuScene(); }, 80);
               }
             } catch (e) {}
           }, 1650);
