@@ -249,8 +249,7 @@
 
       function drawArmSlot(slotName) {
         var set = stance[slotName]; // "front" | "back" (swapped in southpaw!)
-        var geomSlot = (set === "back") ? "lead_arm" : "rear_arm";
-        var L = layout[geomSlot];
+        var L = layout[slotName];
         var upKey = set + "_upper_arm", foKey = set + "_forearm";
         var uo = getOff(upKey), fo = getOff(foKey);
         var dUp = (pose[slotName + ".up"] || 0) * dir;
@@ -265,8 +264,7 @@
 
       function drawLegSlot(slotName) {
         var set = stance[slotName]; // "front" | "back" (swapped in southpaw!)
-        var geomSlot = (set === "back") ? "lead_leg" : "rear_leg";
-        var L = layout[geomSlot];
+        var L = layout[slotName];
         var shinKey = set + "_shin";
         var lo = getOff(shinKey);
         var rot = (pose[slotName + ".rot"] || 0) * dir;
