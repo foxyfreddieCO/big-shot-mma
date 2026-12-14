@@ -368,7 +368,8 @@
       "callout:scramble": [113, 50],
       "callout:tko": [98, 50],
       "callout:kicksonly": [143, 50],
-      "callout:denied": [116, 50]
+      "callout:denied": [116, 50],
+      "callout:slip": [86, 50]
     };
     Object.keys(fx).forEach(function (k) {
       var sz = sizes[k] || [116, 50];
@@ -383,6 +384,7 @@
     loadPngBitmap(BitmapData, "callout:kicksonly",  "./assets/effects/callout_kicksonly.png",  143, 50);
     loadPngBitmap(BitmapData, "callout:leghurt",    "./assets/effects/callout_leghurt.png",    121, 50);
     loadPngBitmap(BitmapData, "callout:denied",     "./assets/effects/callout_denied.png",     116, 50);
+    loadPngBitmap(BitmapData, "callout:slip",       "./assets/effects/callout_slip.png",        86, 50);
   }
 
   function applyBitmapToActor(actor, bmp, cacheKey) {
@@ -2454,8 +2456,159 @@
     "TKO!":          "callout:tko",
     "G&P TKO!":      "callout:tko",
     "KICKS ONLY!":   "callout:kicksonly",
-    "DENIED!":       "callout:denied"
+    "DENIED!":       "callout:denied",
+    "SLIP!":         "callout:slip"
   };
+
+  // ==================== HEAD MOVEMENT LAB (SLIP & SWAY COUNTER ENGINE) ====================
+  function isHeadMovementActive() {
+    return !!(window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.headMovementLab);
+  }
+
+  function triggerHeadMovement(isP1, kind, Script, Engine) {
+    if (!isHeadMovementActive() || !Engine || !Engine.engine) return false;
+    if (window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive()) return false;
+    var ga = Engine.engine;
+    if (ga.getGameAttribute("RoundOver") || ga.getGameAttribute("fightOver")) return false;
+    if (isP1 ? ga.getGameAttribute("P1out") : ga.getGameAttribute("p2out")) return false;
+    var now = Date.now();
+    var cdKey = isP1 ? "p1SlipCdUntil" : "p2SlipCdUntil";
+    if (now < (state[cdKey] || 0)) return false;
+
+    var body = isP1 ? state.p1Body : state.p2Body;
+    var head = isP1 ? state.p1HeadBeh : state.p2HeadBeh;
+    if (!body || !actorAlive(body.actor)) return false;
+
+    state[isP1 ? "p1SlipKind" : "p2SlipKind"] = kind;
+    state[isP1 ? "p1SlipUntil" : "p2SlipUntil"] = now + 350;
+    state[cdKey] = now + 540;
+
+    var dir = isP1 ? 1 : -1;
+    if (kind === "pull") {
+      // Sharp UFC pull-back lean away from head strikes!
+      body.actor.setXVelocity(-16 * dir);
+      if (typeof body.actor.setAngularVelocity === "function") body.actor.setAngularVelocity(-8 * dir);
+      if (head && actorAlive(head.actor)) {
+        if (typeof head.actor.setAngularVelocity === "function") head.actor.setAngularVelocity(-18 * dir);
+        spawnShockwave(head.actor.getXCenter(), head.actor.getYCenter(), 0x38bdf8, 28);
+      }
+    } else {
+      // Crisp weave/duck under jabs, crosses, and head kicks!
+      body.actor.setXVelocity(9 * dir);
+      if (typeof body.actor.setAngularVelocity === "function") body.actor.setAngularVelocity(12 * dir);
+      if (head && actorAlive(head.actor)) {
+        if (typeof head.actor.setAngularVelocity === "function") head.actor.setAngularVelocity(20 * dir);
+        spawnShockwave(head.actor.getXCenter(), head.actor.getYCenter() + 10, 0xfacc15, 28);
+      }
+    }
+    try {
+      if (window.BSMMA_SFX && typeof window.BSMMA_SFX.playSelect === "function") window.BSMMA_SFX.playSelect();
+    } catch (e) {}
+    return true;
+  }
+
+  function checkHeadMovementEvade(isDefP1, attackKind, Script, Engine) {
+    if (!isHeadMovementActive()) return null;
+    var now = Date.now();
+    var until = isDefP1 ? (state.p1SlipUntil || 0) : (state.p2SlipUntil || 0);
+    if (now >= until) return null;
+    var kind = isDefP1 ? state.p1SlipKind : state.p2SlipKind;
+
+    // Risk/Reward: Ducking into an Uppercut gets caught for bonus damage!
+    if (kind === "duck" && attackKind === "uppercut") {
+      state[isDefP1 ? "p1SlipUntil" : "p2SlipUntil"] = 0;
+      return "caught_duck";
+    }
+    // Pull-back evades Jab, Cross, Uppercut & Head Kick; Duck evades Jab, Cross & Head Kick
+    if (attackKind === "low_kick") return null;
+
+    state[isDefP1 ? "p1SlipUntil" : "p2SlipUntil"] = 0;
+    state[isDefP1 ? "p1SlipCounterUntil" : "p2SlipCounterUntil"] = now + 1250;
+    state.slipFlashUntil = now + 130;
+
+    var defHead = isDefP1 ? state.p1HeadBeh : state.p2HeadBeh;
+    var defBody = isDefP1 ? state.p1Body : state.p2Body;
+    var atkBody = isDefP1 ? state.p2Body : state.p1Body;
+    var ax = (defHead && actorAlive(defHead.actor)) ? defHead.actor.getXCenter() : (defBody && actorAlive(defBody.actor) ? defBody.actor.getXCenter() : 280);
+    var ay = (defHead && actorAlive(defHead.actor)) ? defHead.actor.getY() - 18 : 110;
+
+    pushCallout("SLIP!", ax - 24, ay);
+    spawnShockwave(ax, ay + 24, 0xfacc15, 42);
+    triggerHitStop(38);
+    // Nudge the whiffing attacker slightly forward off-balance!
+    if (atkBody && actorAlive(atkBody.actor)) {
+      atkBody.actor.setXVelocity(isDefP1 ? -10 : 10);
+    }
+    try { Script.playSoundOnChannel(Script.getSound(108), isDefP1 ? 1 : 2); } catch (e) {}
+    return "evaded";
+  }
+
+  function applySlipCounterBonus(isAtkP1, targetActor, dealtDmg, Engine, Script) {
+    if (!isHeadMovementActive()) return;
+    var now = Date.now();
+    var cKey = isAtkP1 ? "p1SlipCounterUntil" : "p2SlipCounterUntil";
+    if (now >= (state[cKey] || 0)) return;
+    state[cKey] = 0;
+
+    var ga = Engine.engine;
+    var extra = Math.max(2, Math.round(Math.max(2, dealtDmg) * 0.55));
+    var hpAttr = isAtkP1 ? "P2HP" : "P1HP";
+    ga.gameAttributes.h[hpAttr] = Math.max(0, Number(ga.getGameAttribute(hpAttr) || 0) - extra);
+    triggerHitStop(58);
+    Script.startShakingScreen(0.0042, 0.22);
+    if (targetActor && actorAlive(targetActor)) {
+      pushCallout("COUNTER!", targetActor.getXCenter() - 30, targetActor.getY() - 32);
+      spawnShockwave(targetActor.getXCenter(), targetActor.getYCenter(), 0xfacc15, 48);
+    }
+    // Extra stun pressure on a clean pull-counter!
+    var defHead = isAtkP1 ? state.p2HeadBeh : state.p1HeadBeh;
+    if (defHead && actorAlive(defHead.actor)) {
+      defHead._stunCount = Math.min(3.5, (defHead._stunCount || 0) + 1.15);
+    }
+  }
+
+  var hmMobEl = null;
+  function syncHeadMovementMobileButtons(Script, Engine) {
+    var active = isHeadMovementActive() && isFightScene(Script) && !window.__FIGHT_NOW_OPEN__ &&
+      !(Engine && Engine.engine && typeof Engine.engine.isPaused === "function" && Engine.engine.isPaused()) &&
+      !(window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive());
+    var isMob = !window.__HIDE_MOBILE_CONTROLS__ && (("ontouchstart" in window) || (navigator.maxTouchPoints > 0) || !!window.__SHOW_MOBILE_CONTROLS__);
+    if (!active || !isMob) {
+      if (hmMobEl && hmMobEl.parentNode) hmMobEl.parentNode.removeChild(hmMobEl);
+      hmMobEl = null;
+      return;
+    }
+    var host = document.getElementById("noncontent");
+    if (!host || hmMobEl) return;
+    var wrap = document.createElement("div");
+    wrap.id = "hm-mobile-overlay";
+    wrap.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:10034;";
+    function mkBtn(leftPct, colorCls, label, kind) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "grp-mob-btn " + colorCls;
+      b.style.cssText = "left:" + leftPct + "%;bottom:15.8%;width:11.4%;height:11.8%;";
+      if (window.BSMMA_FONT && typeof window.BSMMA_FONT.render === "function") {
+        window.BSMMA_FONT.render(b, label, { color: colorCls === "gold" ? "#fff6b8" : "#bfe0ff", scale: 0.65, outline: false, shadow: true, letterSpacing: 1 });
+      } else {
+        b.textContent = label;
+      }
+      b.addEventListener("pointerdown", function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        b.classList.add("pressed");
+        triggerHeadMovement(true, kind, Script, Engine);
+      });
+      var up = function () { b.classList.remove("pressed"); };
+      b.addEventListener("pointerup", up);
+      b.addEventListener("pointerleave", up);
+      b.addEventListener("pointercancel", up);
+      wrap.appendChild(b);
+    }
+    mkBtn("14.2", "gold", "SLIP", "pull");
+    mkBtn("26.5", "navy", "DUCK", "duck");
+    host.appendChild(wrap);
+    hmMobEl = wrap;
+  }
 
   function pushCallout(text, x, y) {
     if (!state.callouts) state.callouts = [];
@@ -2872,6 +3025,7 @@
         }
         return;
       }
+      if (checkHeadMovementEvade(false, "head_kick", Script, Engine) === "evaded") return;
 
       var headActor = (p2Head && actorAlive(p2Head.actor)) ? p2Head.actor : p2.actor;
       Script.playSoundOnChannel(Script.getSound(107), 2);
@@ -2900,6 +3054,7 @@
       }
 
       ga.gameAttributes.h.P2HP = Math.max(0, (ga.getGameAttribute("P2HP") || 0) - headDmg);
+      applySlipCounterBonus(true, headActor, headDmg, Engine, Script);
       ga.gameAttributes.h.P1Score = (ga.getGameAttribute("P1Score") || 0) + 2;
       ga.gameAttributes.h.P2PunchAccum = (ga.getGameAttribute("P2PunchAccum") || 0) + 10;
       pushCallout("HEAD KICK!", headActor.getXCenter() - 32, headActor.getY() - 24);
@@ -3072,6 +3227,7 @@
         }
         return;
       }
+      if (checkHeadMovementEvade(true, "head_kick", Script, Engine) === "evaded") return;
 
       var headActor = (p1Head && actorAlive(p1Head.actor)) ? p1Head.actor : p1.actor;
       registerP2CleanHit("high_kick");
@@ -4576,8 +4732,14 @@
           var p1Blocking = !isGuardBroken(true) && (!!(state.p1Body && state.p1Body._Block) || (is2P ? state.p1BlockHeld2P : Script.isKeyDown("action1")));
           var emF = window.__EXTRA_MODE_FIGHT__;
           var hpBefore = Number(ga.getGameAttribute("P1HP") || 0);
-          var wasPowerPunch = !!(ga.getGameAttribute("Cross2") || ga.getGameAttribute("UppercutL2") || ga.getGameAttribute("UppercutR2"));
+          var isP2Upper = !!(ga.getGameAttribute("UppercutL2") || ga.getGameAttribute("UppercutR2"));
+          var wasPowerPunch = !!(ga.getGameAttribute("Cross2") || isP2Upper);
           var prevCol = this._collision;
+          // Head Movement Lab: check Slip/Duck evade BEFORE damage applies!
+          var hmResP1 = (!prevCol && !p1Blocking && !ga.getGameAttribute("P1out") && !ga.getGameAttribute("RoundOver"))
+            ? checkHeadMovementEvade(true, isP2Upper ? "uppercut" : (ga.getGameAttribute("Cross2") ? "cross" : "jab"), Script, Engine)
+            : null;
+          if (hmResP1 === "evaded") return;
           // On Online Guest, pad HP by +50 during origP1HeadHit so Stencyl NEVER spawns a fake local
           // Referee (type 175) or schedules a fake fightOver ("NEXT" button) — Host's {t:"drop"} is sole authority!
           var guestPad1 = (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest" && !allowHostDrop && !ga.getGameAttribute("P1out"));
@@ -4598,6 +4760,12 @@
               // Getting tagged cleanly resets P1's combo streak & records P2 strike
               state.p1ComboCount = 0;
               registerP2CleanHit("punch");
+              if (hmResP1 === "caught_duck") {
+                var duckExtra = Math.max(2, Math.round((hpBefore - Number(ga.getGameAttribute("P1HP") || 0)) * 0.35));
+                ga.gameAttributes.h.P1HP = Math.max(0, Number(ga.getGameAttribute("P1HP") || 0) - duckExtra);
+                Script.startShakingScreen(0.004, 0.22);
+              }
+              applySlipCounterBonus(false, this.actor, Math.max(2, hpBefore - Number(ga.getGameAttribute("P1HP") || 0)), Engine, Script);
             }
             if (emF && emF.sparring) {
               if (Number(ga.getGameAttribute("P1HP") || 0) < 15) ga.gameAttributes.h.P1HP = 15;
@@ -4685,6 +4853,21 @@
               drawUfcMiniPill(g, BitmapData, 10, 38, 96, 11, 1, false,
                 0xfca5a5, aFlash ? 0xef4444 : 0xb91c1c, 0x7f1d1d,
                 "ADRENALINE!", 0xfef08a);
+            } else if (isHeadMovementActive()) {
+              var nowHm = Date.now();
+              if (nowHm < (state.p1SlipCounterUntil || 0)) {
+                var cPct = Math.max(0, (state.p1SlipCounterUntil - nowHm) / 1250);
+                var cFl = (Math.floor(nowHm / 110) % 2 === 0);
+                drawUfcMiniPill(g, BitmapData, 10, 38, 96, 11, cPct, false,
+                  0xfef08a, cFl ? 0xfacc15 : 0xf59e0b, 0xb45309,
+                  "COUNTER!", 0xffffff);
+              } else {
+                var cdRem = Math.max(0, (state.p1SlipCdUntil || 0) - nowHm);
+                var sPctH = cdRem <= 0 ? 1 : Math.max(0, 1 - cdRem / 540);
+                drawUfcMiniPill(g, BitmapData, 10, 38, 86, 11, sPctH, false,
+                  0x67e8f9, sPctH >= 1 ? 0x06b6d4 : 0x0284c7, 0x0e7490,
+                  sPctH >= 1 ? "SLIP RDY" : "SLIP...", 0xffffff);
+              }
             }
           } catch (e) {}
         };
@@ -5115,8 +5298,13 @@
           var p2Blocking = !isGuardBroken(false) && (!!(state.p2Body && state.p2Body._Block) || (is2P && state.p2BlockHeld2P));
           var emF = window.__EXTRA_MODE_FIGHT__;
           var hpBefore = Number(ga.getGameAttribute("P2HP") || 0);
-          var wasPowerPunch = !!(ga.getGameAttribute("Cross") || ga.getGameAttribute("UpperCutL") || ga.getGameAttribute("UppercutR"));
+          var isP1UpperHit = !!(ga.getGameAttribute("UpperCutL") || ga.getGameAttribute("UppercutR"));
+          var wasPowerPunch = !!(ga.getGameAttribute("Cross") || isP1UpperHit);
           var prevCol = this._collision;
+          var hmResP2 = (!prevCol && !p2Blocking && !ga.getGameAttribute("p2out") && !ga.getGameAttribute("RoundOver"))
+            ? checkHeadMovementEvade(false, isP1UpperHit ? "uppercut" : (ga.getGameAttribute("Cross") ? "cross" : "jab"), Script, Engine)
+            : null;
+          if (hmResP2 === "evaded") return;
           // On Online Guest, pad HP by +50 during origP2HeadHit so Stencyl NEVER spawns a fake local
           // Referee (type 175) or schedules a fake fightOver ("NEXT" button) — Host's {t:"drop"} is sole authority!
           var guestPad2 = (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest" && !allowHostDrop && !ga.getGameAttribute("p2out"));
@@ -5171,6 +5359,11 @@
                 dealtDmg = Math.max(1, dealtDmg - refund);
               }
               registerP1CleanHit(Engine, this.actor, "punch", dealtDmg);
+              if (hmResP2 === "caught_duck") {
+                var duckExtra2 = Math.max(2, Math.round(dealtDmg * 0.35));
+                ga.gameAttributes.h.P2HP = Math.max(0, Number(ga.getGameAttribute("P2HP") || 0) - duckExtra2);
+              }
+              applySlipCounterBonus(true, this.actor, dealtDmg, Engine, Script);
               if (emF && emF.sparring) {
                 if (Number(ga.getGameAttribute("P2HP") || 0) < 15) ga.gameAttributes.h.P2HP = 15;
                 return res;
@@ -6373,6 +6566,7 @@
               activeChyron = window.__EXTRA_MODE_FIGHT__.chyronText;
               chyronColor = window.__EXTRA_MODE_FIGHT__.oneShot ? 0xff4b64
                           : window.__EXTRA_MODE_FIGHT__.kicksOnly ? 0x38bdf8
+                          : window.__EXTRA_MODE_FIGHT__.headMovementLab ? 0x38bdf8
                           : window.__EXTRA_MODE_FIGHT__.ironman ? 0x94a3b8
                           : window.__EXTRA_MODE_FIGHT__.turbo ? 0xa855f7
                           : 0xffc92b;
@@ -6503,6 +6697,7 @@
           }
 
           // 2. Sleek 16-bit UFC 5 Rounded Kick Stamina Pill & Guard Integrity Bar (y=28)
+          syncHeadMovementMobileButtons(Script, Engine);
           var isBoxingHud = !!(window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.boxingMode);
           if (!p1Out && !p2Out && !fightOver && !roundOverHud && !refUpHud) {
             var nowM = Date.now();
@@ -7318,11 +7513,21 @@
         } else if (code === 75) { // K -> P2 Low Kick
           e.preventDefault(); e.stopImmediatePropagation();
           if (!e.repeat) performP2Kick("low", Script, Engine);
+        } else if (isHeadMovementActive() && !e.repeat) {
+          if (code === 16 && e.location === 1) { e.preventDefault(); triggerHeadMovement(true, "pull", Script, Engine); }
+          else if (code === 67) { e.preventDefault(); triggerHeadMovement(true, "duck", Script, Engine); }
+          else if (code === 191 || (code === 16 && e.location === 2)) { e.preventDefault(); triggerHeadMovement(false, "pull", Script, Engine); }
+          else if (code === 190) { e.preventDefault(); triggerHeadMovement(false, "duck", Script, Engine); }
         }
         return;
       }
 
       // ---- 1-PLAYER MODE CONTROLS (unchanged!) ----
+      if (isHeadMovementActive() && !e.repeat && (code === 16 || code === 69 || code === 67)) {
+        e.preventDefault();
+        triggerHeadMovement(true, code === 67 ? "duck" : "pull", Script, Engine);
+        return;
+      }
       if (code === 65 || code === 40) { // 'A' or Down Arrow -> Low Kick
         e.preventDefault();
         if (!e.repeat) performP1Kick("low", Script, Engine);

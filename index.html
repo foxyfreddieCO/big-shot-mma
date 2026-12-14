@@ -35,7 +35,7 @@
 	</script>
 
 	<!-- Centralized Asset Registry & Overrides (loaded BEFORE engine boot) -->
-	<script src="./config/asset-registry.js?v=4"></script>
+	<script src="./config/asset-registry.js?v=5"></script>
 	<script>
 		// When double-clicking index.html directly (file://), load the offline asset bundle
 		// so Chrome & Safari run with zero CORS or tainted-canvas errors. Over http:// this is skipped.
@@ -51,7 +51,7 @@
 	<script src="./scripts/BoxingPoki_customPreloader.js?v=2"></script>
 	<script src="./scripts/pixel-font.js"></script>
 	<script src="./scripts/fighter-renderer.js?v=4"></script>
-	<script src="./scripts/combat-core.js?v=50"></script>
+	<script src="./scripts/combat-core.js?v=51"></script>
 	<script src="./scripts/grappling-engine.js?v=17"></script>
 	<script src="./scripts/sound-fx.js"></script>
 	<script src="./config/soundtrack.js"></script>
@@ -64,7 +64,7 @@
 	<script src="./scripts/story-mode.js?v=2"></script>
 	<script src="./scripts/online-net.js?v=35"></script>
 	<script src="./scripts/online-ui.js?v=35"></script>
-	<script src="./scripts/menu-controller.js?v=42"></script>
+	<script src="./scripts/menu-controller.js?v=43"></script>
 
 	<style>
 		* { box-sizing: border-box; }
@@ -1699,6 +1699,14 @@
 						<span class="mm-item-desc">Pure stand-up Kickboxing — punches + high/low kicks with boxing gloves, no grappling.</span>
 					</span>
 				</button>
+
+				<button id="btn-mode-headmovement" class="set-item" type="button" data-em-idx="5" data-em-title="HEAD MOVEMENT LAB">
+					<span class="mm-item-bg" aria-hidden="true"></span>
+					<span class="mm-item-content">
+						<span class="mm-title-pill"></span>
+						<span class="mm-item-desc">TEST MODE: Pull-back slips, duck/weave dodges, and devastating UFC-style slip counters.</span>
+					</span>
+				</button>
 			</nav>
 
 			<div class="set-detail-wrap">
@@ -1795,6 +1803,25 @@
 								<span class="set-row-hint">Up / Down: Switch Mode &nbsp;|&nbsp; Enter: Play</span>
 								<div class="fn-fight-wrap">
 									<button id="btn-em-play-4" class="fn-fight-btn" type="button" aria-label="PLAY"></button>
+								</div>
+							</div>
+						</div>
+
+						<!-- HEAD MOVEMENT LAB (TEST MODE) PANE -->
+						<div id="em-pane-5" class="set-pane" hidden>
+							<div class="set-pane-head">
+								<span id="em-pane-title-5" class="set-pane-title"></span>
+							</div>
+							<div class="set-pane-sub">Test EA Sports UFC-style head movement, slips, and pull-counters before porting to the main game!</div>
+							<div class="modes-rules-list">
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span><strong>PULL BACK (Shift / E / Mobile SLIP):</strong> Sway back to evade Jabs, Crosses, Uppercuts &amp; Head Kicks (watch for Low Kicks!).</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span><strong>DUCK / WEAVE (C / Mobile DUCK):</strong> Dip under Jabs, Crosses &amp; Head Kicks — careful, Uppercuts catch a ducking fighter!</span></div>
+								<div class="modes-rule-item"><span class="modes-rule-dot"></span><span><strong>SLIP &amp; COUNTER:</strong> Making an opponent whiff triggers <strong>SLIP!</strong> and arms a 1.25s <strong>1.55× COUNTER!</strong> bonus on your next strike.</span></div>
+							</div>
+							<div class="modes-play-row">
+								<span class="set-row-hint">Up / Down: Switch Mode &nbsp;|&nbsp; Enter: Play</span>
+								<div class="fn-fight-wrap">
+									<button id="btn-em-play-5" class="fn-fight-btn" type="button" aria-label="PLAY"></button>
 								</div>
 							</div>
 						</div>
