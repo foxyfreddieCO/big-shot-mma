@@ -652,6 +652,7 @@
     var nextSeq = (room.matchSeq || 0) + 1;
     lastStartedMatchSeq = nextSeq;
 
+    resetRematchVotes();
     OL.updateRoom({ status: "fighting", hostReady: false, guestReady: false, matchSeed: matchSeed, bumpMatchSeq: true });
     OL.sendData({
       t: "fight_start",
@@ -695,6 +696,7 @@
       if (msg.matchSeq <= lastStartedMatchSeq) return;
       lastStartedMatchSeq = msg.matchSeq;
     }
+    resetRematchVotes();
     st.inOnlineFight = true;
     window.__ONLINE_FIGHT_ACTIVE__ = true;
     window.__ONLINE_ROLE__ = "guest";
@@ -816,7 +818,6 @@
 
   // Record Online Win/Loss + Win Streak + Room Series Scoreboard on Match End!
   window.BSMMA_ONLINE_ON_MATCH_END = function (winnerRole) {
-    resetRematchVotes();
     var OL = window.BSMMA_ONLINE;
     if (!OL || !winnerRole) return;
     var st = OL.getState();
@@ -837,10 +838,17 @@
     var OL = window.BSMMA_ONLINE;
     var st = OL.getState();
     OL.clearRngSeed();
+    resetRematchVotes();
     st.inOnlineFight = false;
     window.__ONLINE_FIGHT_ACTIVE__ = false;
     window.__ONLINE_ROLE__ = null;
 
+    if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.cleanup === "function") {
+      window.BSMMA_GRAPPLING.cleanup();
+    }
+    if (typeof window.BSMMA_CLOSE_POST_FIGHT_FOR_REMATCH === "function") {
+      window.BSMMA_CLOSE_POST_FIGHT_FOR_REMATCH();
+    }
     if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
     if (typeof window.exitFightToMenuScene === "function") window.exitFightToMenuScene();
 

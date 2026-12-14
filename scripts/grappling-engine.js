@@ -306,11 +306,17 @@
 
   function onScreenPointerDown(ev) {
     if (!isGrapplingTestActive() || isEnginePaused()) return;
+    // Ignore taps on mobile buttons or UI controls so buttons never double-fire or trigger Escape on Block!
+    if (ev && ev.target && typeof ev.target.closest === "function" && ev.target.closest(".grp-mob-btn, button, a, input")) {
+      return;
+    }
     if (isOnlineGuest()) {
       if (gState.phase === "sprawl") {
         sendGuestInput(gState.attacker === 2 ? "drive" : "sprawl");
       } else if (gState.phase === "gnp" && gState.attacker === 1) {
         sendGuestInput("escape");
+      } else if (gState.phase === "sub_deny" && gState.attacker === 1) {
+        sendGuestInput("deny");
       } else if (gState.phase === "sub") {
         var vwG = window.innerWidth || 1280;
         var dG = (ev.clientX < vwG * 0.5) ? -1 : 1;
@@ -327,6 +333,8 @@
       else doSprawlStuff();
     } else if (gState.phase === "gnp" && gState.attacker !== 1) {
       doBottomScrambleTap();
+    } else if (gState.phase === "sub_deny" && gState.attacker !== 1) {
+      doDenySubmission();
     } else if (gState.phase === "sub") {
       var vw = window.innerWidth || 1280;
       gState.touchDir = (ev.clientX < vw * 0.5) ? -1 : 1;
@@ -574,6 +582,7 @@
     }
     gState.aiNextShootAt = now + 15000 + Math.random() * 9000;
     if (calloutText) spawnSpark(gState.midPct, 0.42, "#38bdf8", calloutText);
+    if (gState.vignetteEl) gState.vignetteEl.style.boxShadow = "none";
     clearTopPill();
     clearMobileMorphButtons();
     broadcastHostState(calloutText ? { k: calloutText, sfx: (calloutText === "DENIED!" || calloutText === "SPRAWL!") ? "block" : "select" } : null);
@@ -583,6 +592,7 @@
     var b = getBridge();
     gState.phase = "idle";
     if (b) b.setFightersVisible(true);
+    if (gState.vignetteEl) gState.vignetteEl.style.boxShadow = "none";
     clearTopPill();
     clearMobileMorphButtons();
     if (gState.canvasEl) gState.canvasEl.style.display = "none";
@@ -1903,6 +1913,7 @@
         gState.keys.p1Right = false;
         gState.touchDir = 0;
         gState.lastGuestWheelSent = 0;
+        if (gState.vignetteEl) gState.vignetteEl.style.boxShadow = "none";
       }
       if (gState.phase !== "gnp") {
         gState.lastGuestBlockSent = false;
@@ -1968,6 +1979,7 @@
 
     // NEVER tick grappling or let CPU shoot takedowns while the game is PAUSED!
     if (isEnginePaused()) {
+      clearMobileMorphButtons();
       gState.lastTickMs = Date.now();
       return;
     }

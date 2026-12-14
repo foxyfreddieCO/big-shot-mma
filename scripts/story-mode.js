@@ -216,7 +216,7 @@
     for (var i = 0; i < vs.length; i++) {
       if (vs[i].id === venueId) return vs[i];
     }
-    return vs[0] || { id: "ufc", name: "UFC OCTAGON", preview: "assets/venues/ufc/preview.png" };
+    return vs[0] || { id: "ufc", name: "UFC OCTAGON", preview: "assets/venues/venue_ufc.png" };
   }
 
   function renderPx(el, text, opts) {

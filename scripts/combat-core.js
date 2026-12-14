@@ -7492,7 +7492,7 @@
         var vId = String(venue || "ufc").toLowerCase();
         var regVs = (window.BSMMA_REGISTRY && Array.isArray(window.BSMMA_REGISTRY.venues)) ? window.BSMMA_REGISTRY.venues : [];
         var vObj = regVs.find(function (v) { return v.id === vId; });
-        var bgPath = (vObj && (vObj.background || vObj.preview)) ? ("./" + (vObj.background || vObj.preview)) : "./assets/venues/ufc/background.png";
+        var bgPath = (vObj && (vObj.background || vObj.preview)) ? ("./" + (vObj.background || vObj.preview)) : "./assets/venues/venue_ufc.png";
         ambEl.style.backgroundImage = 'url("' + bgPath + '")';
       }
     } catch (e) {}
