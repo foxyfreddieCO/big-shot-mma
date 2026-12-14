@@ -371,14 +371,43 @@
   }
 
   // ==================== AUDIO REACTIONS TO SIM EVENTS ====================
+  var lastCrowdRoarMs = 0;
   function playEventAudio(s) {
     if (!s || !s.events || !s.events.length) return;
+    var sfx = window.BSMMA_SFX;
     for (var i = 0; i < s.events.length; i++) {
       var ev = s.events[i];
-      if (ev.type === "hit") playAudioFile(ev.power ? "assets/audio/sound-107.mp3" : "assets/audio/sound-106.mp3", ev.power ? 0.8 : 0.6);
-      else if (ev.type === "block") playAudioFile("assets/audio/sound-108.mp3", 0.55);
-      else if (ev.type === "knockdown") playAudioFile("assets/audio/sound-107.mp3", 0.95);
-      else if (ev.type === "fight_end") playAudioFile("assets/audio/sound-185.mp3", 0.85);
+      if (ev.type === "hit") {
+        playAudioFile(ev.power ? "assets/audio/sound-107.mp3" : "assets/audio/sound-106.mp3", ev.power ? 0.8 : 0.6);
+      } else if (ev.type === "gnp_hit") {
+        if (sfx && typeof sfx.playImpact === "function") sfx.playImpact(ev.power ? 1.15 : 0.9);
+        var nowR = Date.now();
+        if (nowR - lastCrowdRoarMs > 1800) {
+          lastCrowdRoarMs = nowR;
+          playAudioFile("assets/audio/sound-185.mp3", ev.lowHp ? 0.68 : 0.36);
+        }
+      } else if (ev.type === "block") {
+        playAudioFile("assets/audio/sound-108.mp3", 0.55);
+      } else if (ev.type === "knockdown") {
+        playAudioFile("assets/audio/sound-107.mp3", 0.95);
+        if (sfx && typeof sfx.playImpact === "function") sfx.playImpact(1.25);
+      } else if (ev.type === "takedown_shoot") {
+        if (sfx && typeof sfx.playSelect === "function") sfx.playSelect();
+      } else if (ev.type === "mat_slam") {
+        playAudioFile("assets/audio/sound-107.mp3", 0.90);
+        if (sfx && typeof sfx.playImpact === "function") sfx.playImpact(1.35);
+      } else if (ev.type === "sprawl_stuff") {
+        playAudioFile("assets/audio/sound-108.mp3", 0.80);
+        if (sfx && typeof sfx.playImpact === "function") sfx.playImpact(0.85);
+      } else if (ev.type === "sub_attempt" || ev.type === "scramble") {
+        if (sfx && typeof sfx.playSelect === "function") sfx.playSelect();
+      } else if (ev.type === "sub_lock") {
+        playAudioFile("assets/audio/sound-107.mp3", 0.85);
+        if (sfx && typeof sfx.playImpact === "function") sfx.playImpact(1.25);
+      } else if (ev.type === "fight_end") {
+        playAudioFile("assets/audio/sound-185.mp3", 0.90);
+        if (sfx && typeof sfx.playImpact === "function") sfx.playImpact(1.4);
+      }
     }
   }
 

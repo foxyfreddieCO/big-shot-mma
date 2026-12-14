@@ -168,8 +168,15 @@
       if (g && g.phase !== "idle") {
         var amTop = (g.attacker === idx);
         var gDir = s.f[g.attacker].facing;
-        worldX = g.midX + (amTop ? -18 : 18) * gDir;
-        worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0);
+        if (g.phase === "follow_mount") {
+          var fp = Math.min(1, g.frame / 26);
+          worldX = amTop ? (f.x + (g.midX - 18 * gDir - f.x) * fp) : g.midX;
+          var jumpArc = amTop ? (-Math.sin(fp * Math.PI) * 34) : 0;
+          worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0) + jumpArc;
+        } else {
+          worldX = g.midX + (amTop ? -18 : 18) * gDir;
+          worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0);
+        }
       }
 
       // Ground shadow

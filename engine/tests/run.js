@@ -80,11 +80,12 @@ section("combos / cancels");
   ok(s.f[0].fight.landed === 2, "jab -> cross cancel lands both hits (landed=" + s.f[0].fight.landed + ")");
 })();
 
-section("knockdown / count / get up");
+section("knockdown / boxing 10-count & MMA jump-to-mount");
 (function () {
-  var s = mkFight(); s.f[0].x = 250; s.f[1].x = 296; s.f[1].hp = 2;
+  // Classic Boxing (noGrappling): 10-count knockdown & get-up
+  var s = mkFight({ rules: { noGrappling: true } }); s.f[0].x = 250; s.f[1].x = 320; s.f[1].hp = 2;
   run(s, 20, function (st, i) { return [i === 1 ? BTN.CROSS : 0, 0]; });
-  ok(s.f[1].state === "down" && s.phase === "count", "lethal hit => knockdown + count phase");
+  ok(s.f[1].state === "down" && s.phase === "count", "boxing lethal hit => knockdown + count phase");
   ok(s.f[1].kdTotal === 1, "kd counted");
   var guard = 0;
   while (s.f[1].state === "down" && guard++ < 700) NS.sim.step(s, [0, guard % 3 === 0 ? BTN.GETUP : 0]);
@@ -93,16 +94,23 @@ section("knockdown / count / get up");
   ok(s.phase === "fighting" && s.f[1].state === "idle", "fight resumes after get-up");
   ok(s.f[1].hp > 0, "hp restored after get-up");
 
-  var s2 = mkFight(); s2.f[0].x = 250; s2.f[1].x = 296; s2.f[1].hp = 1;
+  var s2 = mkFight({ rules: { noGrappling: true } }); s2.f[0].x = 250; s2.f[1].x = 320; s2.f[1].hp = 1;
   run(s2, 6, press(BTN.JAB, 0)); run(s2, 700);
   ok(s2.result && s2.result.method === "KO" && s2.result.winner === 0, "failing to get up => KO for the attacker");
+
+  // MMA Mode: knockdown leaps attacker directly onto opponent into Full Mount (G&P)!
+  var s3 = mkFight(); s3.f[0].x = 250; s3.f[1].x = 320; s3.f[1].hp = 2;
+  run(s3, 18, press(BTN.CROSS, 1));
+  ok(s3.grp.phase === "follow_mount" && s3.grp.attacker === 0, "MMA knockdown jumps attacker onto opponent (follow_mount)");
+  run(s3, 30);
+  ok(s3.grp.phase === "gnp" && s3.grp.attacker === 0, "follow_mount lands cleanly into Full Mount G&P");
 })();
 
 section("rocked => power hit knocks down");
 (function () {
-  var s = mkFight(); s.f[0].x = 250; s.f[1].x = 296; s.f[1].rocked = 100;
+  var s = mkFight(); s.f[0].x = 250; s.f[1].x = 320; s.f[1].rocked = 100;
   run(s, 20, press(BTN.CROSS, 0));
-  ok(s.f[1].state === "down", "power strike on a rocked fighter drops them");
+  ok(s.grp.phase === "follow_mount" || s.grp.phase === "gnp", "power strike on rocked fighter drops them & jumps to mount");
 })();
 
 section("full CPU fight reaches a result");

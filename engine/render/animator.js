@@ -62,6 +62,7 @@
     if (g && g.phase !== "idle") {
       var amTop = (g.attacker === idx);
       if (g.phase === "sprawl") return sampleClip(amTop ? "grp_shoot" : "grp_sprawl", g.frame);
+      if (g.phase === "follow_mount") return sampleClip(amTop ? "grp_shoot" : "knockdown", Math.min(26, g.frame));
       if (g.phase === "slam") return sampleClip(amTop ? "grp_gnp_top" : "grp_gnp_bottom", g.frame);
       if (g.phase === "gnp") {
         if (amTop) {

@@ -323,8 +323,30 @@
     def.kdRound++; def.kdTotal++; att.fight.kds++;
     def.downFrames = 0; def.downTaps = 0; def.downNeed = 9 + def.kdTotal * 4;
     emit(s, "knockdown", { who: def.idx, by: att.idx, move: m.id, count: def.kdTotal });
-    s.phase = "count"; s.phaseFrame = 0; s.countFighter = def.idx;
     s.hitstop = Math.max(s.hitstop, 8);
+
+    // Classic Boxing / Kickboxing (noGrappling): authentic 10-count knockdown!
+    if (s.cfg.rules.noGrappling) {
+      s.phase = "count"; s.phaseFrame = 0; s.countFighter = def.idx;
+      return;
+    }
+
+    // MMA Mode: 3rd KD in a round or One-Shot KO = clean walk-off KO!
+    if (s.cfg.rules.oneShot || def.kdRound >= s.cfg.maxKdPerRound) {
+      setState(def, "ko");
+      finish(s, att.idx, "KO");
+      return;
+    }
+
+    // MMA Mode: Attacker JUMPS ON the dropped opponent to take FULL MOUNT (Ground & Pound finish opportunity!)
+    def.hp = Math.max(def.hp, Math.round(def.maxHp * Math.max(0.14, 0.24 - 0.04 * def.kdTotal)));
+    var g = s.grp;
+    g.phase = "follow_mount";
+    g.attacker = att.idx;
+    g.frame = 0;
+    g.midX = U.clamp(def.x, s.cfg.stage.minX + 60, s.cfg.stage.maxX - 60);
+    att.vx = 0; def.vx = 0; att.blocking = false; def.blocking = false;
+    emit(s, "takedown_shoot", { who: att.idx });
   }
 
   // ------------------------------------------------------------------ phase machine
@@ -403,6 +425,7 @@
     g.sprawlMeter = U.clamp(bias, 20, 82);
     g.sprawlMaxFrames = 100;
     atk.vx = 0; def.vx = 0; atk.blocking = false; def.blocking = false;
+    emit(s, "takedown_shoot", { who: atkIdx });
     emit(s, "callout", { label: "TAKEDOWN!", x: g.midX });
     return true;
   }
@@ -412,6 +435,7 @@
     g.phase = "recover"; g.frame = 0; g.bottomBlocking = false;
     if (stuffedIdx === 0 || stuffedIdx === 1) s.f[stuffedIdx].cooldowns.takedown = 300;
     else { s.f[0].cooldowns.takedown = 260; s.f[1].cooldowns.takedown = 260; }
+    emit(s, (calloutLabel === "SPRAWL!" || calloutLabel === "DENIED!") ? "sprawl_stuff" : "scramble", { label: calloutLabel });
     if (calloutLabel) emit(s, "callout", { label: calloutLabel, x: g.midX });
   }
 
@@ -444,6 +468,7 @@
     g.subZoneDeg = 270;
     g.subMarkerDeg = normDeg(270 + (rnd(s) < 0.5 ? -40 : 40));
     g.subZoneSpan = U.clamp(Math.round(64 + (atk.stats.submission - 5) * 2.2), 54, 78);
+    emit(s, "sub_lock", { who: g.attacker, subName: g.subName });
     emit(s, "callout", { label: "SUBMISSION!", x: g.midX });
   }
 
@@ -467,11 +492,23 @@
       return;
     }
 
+    if (g.phase === "follow_mount") {
+      // Attacker leaps onto the knocked-down opponent and lands in Full Mount (G&P)!
+      if (g.frame >= 26) {
+        g.phase = "gnp"; g.frame = 0; g.gnpFrames = 0; g.escapeMeter = 4;
+        g.strikeCd = 10; g.strikeFrame = 0; g.bottomBlocking = false; g.bottomHurt = 0;
+        setState(def, "idle");
+        emit(s, "mat_slam", { who: atk.idx });
+      }
+      return;
+    }
+
     if (g.phase === "slam") {
       if (g.frame >= 20) {
         g.phase = "gnp"; g.frame = 0; g.gnpFrames = 0; g.escapeMeter = 8;
         g.strikeCd = 14; g.strikeFrame = 0; g.bottomBlocking = false; g.bottomHurt = 0;
         atk.fight.takedowns++;
+        emit(s, "mat_slam", { who: atk.idx });
       }
       return;
     }
@@ -517,10 +554,12 @@
         atk.fight.thrown++;
         if (g.bottomBlocking) {
           atk.fight.blocked++; g.escapeMeter = Math.min(100, g.escapeMeter + 4.5);
+          emit(s, "block", { atk: atk.idx, def: def.idx, move: "gnp", x: g.midX });
           emit(s, "callout", { label: "BLOCKED!", x: g.midX });
         } else {
           atk.fight.landed++; atk.fight.damage += dmg; g.bottomHurt = 11;
           g.escapeMeter = Math.max(0, g.escapeMeter - 3.4);
+          emit(s, "gnp_hit", { atk: atk.idx, def: def.idx, dmg: dmg, power: isRight, x: g.midX, lowHp: def.hp < def.maxHp * 0.35 });
           emit(s, "hit", { atk: atk.idx, def: def.idx, move: "gnp", dmg: dmg, power: isRight, height: "high", x: g.midX, combo: 1 });
         }
         if (def.hp <= 0) {
