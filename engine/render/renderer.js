@@ -204,8 +204,7 @@
       var limbs = rigAsset && rigAsset.limbs;
       ctx.save();
       ctx.translate(worldX, worldY);
-      if (f.state === "hitstun" && f.stateFrame < 4) ctx.filter = "brightness(1.75) saturate(1.5)";
-      else if (f.blocking || (g && g.phase === "gnp" && g.attacker !== idx && g.bottomBlocking)) {
+      if (f.blocking || (g && g.phase === "gnp" && g.attacker !== idx && g.bottomBlocking)) {
         ctx.filter = "drop-shadow(0 0 6px rgba(56,189,248,0.85))";
       }
 
@@ -605,8 +604,9 @@
     }
 
     function drawSubmissionWheel(c, g, wCfg) {
-      var S = 96;
-      if (!subWheelBuf) {
+      // True 16-bit pixel-rasterized ring (48x48 pixel grid, ZERO smooth arc anti-aliasing!)
+      var S = 48;
+      if (!subWheelBuf || subWheelBuf.width !== S) {
         subWheelBuf = document.createElement("canvas");
         subWheelBuf.width = S; subWheelBuf.height = S;
         subWheelCtx = subWheelBuf.getContext("2d");
@@ -614,19 +614,60 @@
       var wc = subWheelCtx;
       wc.imageSmoothingEnabled = false;
       wc.clearRect(0, 0, S, S);
-      var cx = S / 2, cy = S / 2, r = 38;
-      wc.beginPath(); wc.arc(cx, cy, r, 0, Math.PI * 2); wc.strokeStyle = "#0b101a"; wc.lineWidth = 14; wc.stroke();
-      wc.beginPath(); wc.arc(cx, cy, r, 0, Math.PI * 2); wc.strokeStyle = "#334155"; wc.lineWidth = 10; wc.stroke();
-      var z0 = (g.subZoneDeg - g.subZoneSpan * 0.5) * Math.PI / 180;
-      var z1 = (g.subZoneDeg + g.subZoneSpan * 0.5) * Math.PI / 180;
-      wc.beginPath(); wc.arc(cx, cy, r, z0, z1); wc.strokeStyle = "#e10e2d"; wc.lineWidth = 10; wc.stroke();
-      var mHalf = 21 - 9 * Math.max(0, Math.min(1, g.subEsc / 100));
-      var m0 = (g.subMarkerDeg - mHalf) * Math.PI / 180;
-      var m1 = (g.subMarkerDeg + mHalf) * Math.PI / 180;
-      wc.beginPath(); wc.arc(cx, cy, r, m0, m1); wc.strokeStyle = "#ffee00"; wc.lineWidth = 10; wc.stroke();
 
-      var sz = (wCfg.size || 116) * HUD_SCALE;
-      var wcx = wCfg.cx * HUD_SCALE, wcy = wCfg.cy * HUD_SCALE;
+      var cx = S * 0.5, cy = S * 0.5;
+      var zDeg = ((g.subZoneDeg % 360) + 360) % 360;
+      var zHalf = (g.subZoneSpan || 64) * 0.5;
+      var mDeg = ((g.subMarkerDeg % 360) + 360) % 360;
+      var mHalf = 21 - 9 * Math.max(0, Math.min(1, g.subEsc / 100));
+
+      function angDiff(a, b) {
+        var d = Math.abs(a - b) % 360;
+        return d > 180 ? 360 - d : d;
+      }
+
+      for (var py = 0; py < S; py++) {
+        for (var px = 0; px < S; px++) {
+          var dx = (px + 0.5) - cx;
+          var dy = (py + 0.5) - cy;
+          var dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 12.2 || dist > 23.2) continue;
+
+          // Inner dark center fill behind text
+          if (dist < 13.8 || dist > 21.4) {
+            wc.fillStyle = "#000000";
+            wc.fillRect(px, py, 1, 1);
+            continue;
+          }
+          if (dist < 14.8 || dist > 20.4) {
+            wc.fillStyle = "#5b677a";
+            wc.fillRect(px, py, 1, 1);
+            continue;
+          }
+
+          var deg = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+          var inMarker = angDiff(deg, mDeg) <= mHalf;
+          var inZone = angDiff(deg, zDeg) <= zHalf;
+
+          if (inMarker) {
+            wc.fillStyle = dist > 18.6 ? "#fef08a" : (dist < 16.0 ? "#ca8a04" : "#ffee00");
+          } else if (inZone) {
+            wc.fillStyle = dist > 18.6 ? "#ff4d6d" : (dist < 16.0 ? "#9f1239" : "#e10e2d");
+          } else {
+            wc.fillStyle = dist > 18.6 ? "#334155" : "#0f172a";
+          }
+          wc.fillRect(px, py, 1, 1);
+        }
+      }
+
+      // 4 crisp 16-bit cardinal notch ticks
+      wc.fillStyle = "#000000";
+      wc.fillRect(23, 1, 2, 2); wc.fillRect(23, 45, 2, 2);
+      wc.fillRect(1, 23, 2, 2); wc.fillRect(45, 23, 2, 2);
+
+      var scale = 5; // 48 * 5 = 240px exact integer 16-bit pixels!
+      var sz = S * scale;
+      var wcx = Math.round(wCfg.cx * HUD_SCALE), wcy = Math.round(wCfg.cy * HUD_SCALE);
       c.imageSmoothingEnabled = false;
       c.drawImage(subWheelBuf, Math.round(wcx - sz / 2), Math.round(wcy - sz / 2), sz, sz);
 
@@ -814,11 +855,7 @@
         }
       }
 
-      if (fx.flashFrames > 0) {
-        fx.flashFrames--;
-        ctx.fillStyle = "rgba(255,255,255,0.22)";
-        ctx.fillRect(0, 0, W, H);
-      }
+      if (fx.flashFrames > 0) fx.flashFrames--;
       ctx.restore();
 
       // Blit 640x360 pixel-art world onto 1920x1080 display canvas with crisp nearest-neighbor scaling

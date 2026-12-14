@@ -144,7 +144,32 @@
       canvasEl.id = "bsmma-v2-canvas";
       canvasEl.style.cssText =
         "width:100%;height:100%;max-width:100vw;max-height:100vh;aspect-ratio:16/9;" +
-        "object-fit:contain;image-rendering:pixelated;display:block;";
+        "object-fit:contain;image-rendering:pixelated;display:block;cursor:pointer;";
+      canvasEl.addEventListener("pointerdown", function (e) {
+        if (!active || paused || window.__ONLINE_FIGHT_ACTIVE__) return;
+        if (!simState || simState.phase !== "fighting" || (simState.grp && simState.grp.phase !== "idle")) return;
+        var rect = canvasEl.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        // Map click into exact 16:9 letterboxed/pillarboxed content box (640x360 logical coords)
+        var targetRatio = 16 / 9;
+        var boxRatio = rect.width / rect.height;
+        var cw = rect.width, ch = rect.height, ox = rect.left, oy = rect.top;
+        if (boxRatio > targetRatio) {
+          cw = rect.height * targetRatio;
+          ox = rect.left + (rect.width - cw) * 0.5;
+        } else {
+          ch = rect.width / targetRatio;
+          oy = rect.top + (rect.height - ch) * 0.5;
+        }
+        var lx = ((e.clientX - ox) / cw) * 640;
+        var ly = ((e.clientY - oy) / ch) * 360;
+        // Bottom-center || Pause button hitbox (drawn at x: 310..330, y: 336..355)
+        if (lx >= 294 && lx <= 346 && ly >= 324 && ly <= 360) {
+          e.preventDefault();
+          e.stopPropagation();
+          setPaused(true);
+        }
+      });
       stageEl.appendChild(canvasEl);
 
       touchEl = document.createElement("div");

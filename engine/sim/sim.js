@@ -220,14 +220,14 @@
     var dir = ((input & BTN.RIGHT) ? 1 : 0) - ((input & BTN.LEFT) ? 1 : 0);
     if (dir !== 0) {
       var toward = (dir === f.facing);
-      f.vx = dir * (toward ? 1.45 : 1.15) * speedMul;
+      f.vx = dir * (toward ? 1.75 : 1.40) * speedMul;
       f.walkDir = toward ? 1 : -1;
       if (f.state !== "walk") setState(f, "walk");
     } else if (opp && !isBusyDown(opp) && f.noDriftFrames <= 0) {
-      // Natural classic pocket drift: gently close big gaps (> 155px) when not actively backing off
+      // Natural classic pocket drift: briskly close big gaps (> 150px) so exchanges stay lively & arcadey
       var gap = Math.abs(opp.x - f.x);
-      if (gap > 155) {
-        f.vx = f.facing * 0.85 * speedMul;
+      if (gap > 150) {
+        f.vx = f.facing * 1.15 * speedMul;
         f.walkDir = 1;
         if (f.state !== "walk") setState(f, "walk");
       } else {
