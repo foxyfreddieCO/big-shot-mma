@@ -346,7 +346,9 @@
       "SUBMISSION!": "./assets/effects/callout_submission.png",
       "SCRAMBLE!":   "./assets/effects/callout_scramble.png",
       "BLOCKED!":    "./assets/effects/callout_blocked.png",
-      "COUNTER!":    "./assets/effects/callout_counter.png"
+      "COUNTER!":    "./assets/effects/callout_counter.png",
+      "TKO!":        "./assets/effects/callout_tko.png",
+      "G&P TKO!":    "./assets/effects/callout_tko.png"
     };
     Object.keys(map).forEach(function (k) {
       if (gState.calloutImgs[k]) return;
@@ -549,7 +551,7 @@
     clearTopPill();
     clearMobileMorphButtons();
     playSfx("ko");
-    spawnSpark(gState.midPct, 0.40, "#ff9900", isSubmission ? "SUBMISSION!" : methodLabel, isSubmission ? "SUBMISSION!" : null);
+    spawnSpark(gState.midPct, 0.40, "#ff9900", isSubmission ? "SUBMISSION!" : "TKO!", isSubmission ? "SUBMISSION!" : "TKO!");
     if (isOnlineHost() && window.BSMMA_ONLINE && typeof window.BSMMA_ONLINE.sendData === "function") {
       var hF = getGameAttrs();
       window.BSMMA_ONLINE.sendData({
@@ -1339,13 +1341,6 @@
         var cw = Math.round(ch * (cImg.naturalWidth / cImg.naturalHeight));
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(cImg, Math.round(px - cw * 0.5), Math.round(py - ch * 0.5), cw, ch);
-      } else if (s.text) {
-        ctx.font = "900 " + Math.round(Math.max(22, vh * 0.038)) + "px Calibri, Segoe UI, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#000000";
-        ctx.fillText(s.text, px + 2, py + 2);
-        ctx.fillStyle = "#ff9900";
-        ctx.fillText(s.text, px, py);
       }
       ctx.restore();
     }
@@ -1753,7 +1748,10 @@
 
     if (msg.ev) {
       if (msg.ev.sfx) playSfx(msg.ev.sfx);
-      if (msg.ev.k) spawnSpark(gState.midPct, 0.44, "#ff9900", msg.ev.k, gState.calloutImgs[msg.ev.k] ? msg.ev.k : null);
+      if (msg.ev.k) {
+        ensureCalloutSpritesLoaded();
+        spawnSpark(gState.midPct, 0.44, "#ff9900", msg.ev.k, gState.calloutImgs[msg.ev.k] ? msg.ev.k : null);
+      }
       else if (msg.ev.sfx === "hit") {
         if (b) {
           b.shake(0.006, 0.16);
@@ -1780,7 +1778,7 @@
     clearTopPill();
     clearMobileMorphButtons();
     playSfx("ko");
-    spawnSpark(gState.midPct, 0.40, "#ff9900", msg.isSub ? "SUBMISSION!" : gState.finishLabel, msg.isSub ? "SUBMISSION!" : null);
+    spawnSpark(gState.midPct, 0.40, "#ff9900", msg.isSub ? "SUBMISSION!" : "TKO!", msg.isSub ? "SUBMISSION!" : "TKO!");
     if (b && typeof b.finishFight === "function") {
       b.finishFight(gState.finishLoser, gState.finishLabel, true, !!msg.isSub, gState.subName);
     }
@@ -1927,6 +1925,9 @@
     if (gState.hudEl && gState.hudEl.parentNode) gState.hudEl.parentNode.removeChild(gState.hudEl);
     gState.hudEl = null;
   }
+
+  // Preload all 16-bit callout sprites immediately so the very first callout is always instant
+  ensureCalloutSpritesLoaded();
 
   window.BSMMA_GRAPPLING = {
     tick: tick,

@@ -1455,8 +1455,15 @@
     "callout:guardbroken": "assets/effects/callout_guardbroken.png",
     "callout:headkick": "assets/effects/callout_headkick.png",
     "callout:legchop": "assets/effects/callout_legchop.png",
+    "callout:leghurt": "assets/effects/callout_leghurt.png",
     "callout:lowkick": "assets/effects/callout_lowkick.png",
-    "callout:rocked": "assets/effects/callout_rocked.png"
+    "callout:rocked": "assets/effects/callout_rocked.png",
+    "callout:takedown": "assets/effects/callout_takedown.png",
+    "callout:sprawl": "assets/effects/callout_sprawl.png",
+    "callout:submission": "assets/effects/callout_submission.png",
+    "callout:scramble": "assets/effects/callout_scramble.png",
+    "callout:tko": "assets/effects/callout_tko.png",
+    "callout:kicksonly": "assets/effects/callout_kicksonly.png"
   },
   "audio": [
     "assets/audio/sound-105.mp3",

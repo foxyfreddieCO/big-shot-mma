@@ -355,26 +355,32 @@
       "callout:headkick": [124, 50],
       "callout:lowkick": [120, 50],
       "callout:legchop": [120, 50],
+      "callout:leghurt": [121, 50],
       "callout:rocked": [104, 50],
       "callout:checked": [112, 50],
       "callout:blocked": [112, 50],
       "callout:down": [100, 50],
       "callout:counter": [116, 50],
       "callout:guardbroken": [138, 50],
-      "callout:takedown": [134, 50],
-      "callout:sprawl": [114, 50],
-      "callout:submission": [144, 50],
-      "callout:scramble": [130, 50]
+      "callout:takedown": [110, 50],
+      "callout:sprawl": [111, 50],
+      "callout:submission": [112, 50],
+      "callout:scramble": [113, 50],
+      "callout:tko": [98, 50],
+      "callout:kicksonly": [143, 50]
     };
     Object.keys(fx).forEach(function (k) {
       var sz = sizes[k] || [116, 50];
       loadPngBitmap(BitmapData, k, "./" + fx[k], sz[0], sz[1]);
     });
-    // Grappling Lab arcadey 16-bit callouts
-    loadPngBitmap(BitmapData, "callout:takedown",   "./assets/effects/callout_takedown.png",   134, 50);
-    loadPngBitmap(BitmapData, "callout:sprawl",     "./assets/effects/callout_sprawl.png",     114, 50);
-    loadPngBitmap(BitmapData, "callout:submission", "./assets/effects/callout_submission.png", 144, 50);
-    loadPngBitmap(BitmapData, "callout:scramble",   "./assets/effects/callout_scramble.png",   130, 50);
+    // Ensure all arcadey 16-bit callouts are loaded even if registry is cached
+    loadPngBitmap(BitmapData, "callout:takedown",   "./assets/effects/callout_takedown.png",   110, 50);
+    loadPngBitmap(BitmapData, "callout:sprawl",     "./assets/effects/callout_sprawl.png",     111, 50);
+    loadPngBitmap(BitmapData, "callout:submission", "./assets/effects/callout_submission.png", 112, 50);
+    loadPngBitmap(BitmapData, "callout:scramble",   "./assets/effects/callout_scramble.png",   113, 50);
+    loadPngBitmap(BitmapData, "callout:tko",        "./assets/effects/callout_tko.png",         98, 50);
+    loadPngBitmap(BitmapData, "callout:kicksonly",  "./assets/effects/callout_kicksonly.png",  143, 50);
+    loadPngBitmap(BitmapData, "callout:leghurt",    "./assets/effects/callout_leghurt.png",    121, 50);
   }
 
   function applyBitmapToActor(actor, bmp, cacheKey) {
@@ -2432,7 +2438,7 @@
     "HEAD KICK KD!": "callout:headkick",
     "LOW KICK!":     "callout:lowkick",
     "LEG CHOP!":     "callout:legchop",
-    "LEG HURT!":     "callout:legchop",
+    "LEG HURT!":     "callout:leghurt",
     "ROCKED!":       "callout:rocked",
     "CHECKED!":      "callout:checked",
     "BLOCKED!":      "callout:blocked",
@@ -2442,7 +2448,10 @@
     "TAKEDOWN!":     "callout:takedown",
     "SPRAWL!":       "callout:sprawl",
     "SUBMISSION!":   "callout:submission",
-    "SCRAMBLE!":     "callout:scramble"
+    "SCRAMBLE!":     "callout:scramble",
+    "TKO!":          "callout:tko",
+    "G&P TKO!":      "callout:tko",
+    "KICKS ONLY!":   "callout:kicksonly"
   };
 
   function pushCallout(text, x, y) {
@@ -6483,8 +6492,6 @@
                   var cx = Math.max(4, Math.min(Script.getScreenWidth() - cbmp.width - 4, Math.round(c.x - cbmp.width / 2 + 28)));
                   var cy = Math.max(6, Math.round(floatY - cbmp.height / 2 + 8));
                   g.drawImage(cbmp, cx, cy, 0);
-                } else {
-                  g.drawString(c.text, Math.max(8, Math.min(510, c.x)), Math.max(36, floatY));
                 }
               }
             }
