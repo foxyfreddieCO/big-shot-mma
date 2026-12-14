@@ -1034,7 +1034,7 @@
         "speed": 7,
         "kickChance": 65,
         "aggressive": false,
-        "archetype": "kickboxer",
+        "archetype": "",
         "takedown": 10,
         "takedownDef": 9,
         "submission": 10
@@ -1166,7 +1166,7 @@
       "index": 18,
       "slug": "sean_o_malley",
       "folder": "assets/fighters/18_sean_o_malley",
-      "name": "SEAN O’ MALLEY",
+      "name": "SEAN O\u2019 MALLEY",
       "defaultName": "JERMAIN CARLO",
       "p1EngineId": 19,
       "p2EngineId": 29,
