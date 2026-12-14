@@ -12,9 +12,11 @@
   var NS = root.BSMMA_ENGINE;
 
   var W = 640, H = 360;
-  var HUD_SCALE = 3; // 1920x1080 HD display canvas: 3x crisp pixel-art world + razor-sharp vector HUD & text!
+  var HUD_SCALE = 2; // 1280x720 crisp 16-bit pixel-art display canvas (exact 2x of 640x360 world + 1:1 native 16-bit bitmap font HUD!)
   var imgCache = {};
   var subWheelBuf = null, subWheelCtx = null;
+  var bmpTextCache = {};
+  var bmpTextCacheCount = 0;
 
   function resolveUrl(rel) {
     if (!rel) return null;
@@ -300,208 +302,306 @@
       }
     }
 
-    // ==================== HD ROUNDED PILL HUD HELPERS (1920x1080) ====================
-    var HUD_FONT = "'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
+    // ==================== 16-BIT PIXEL-ART ROUNDED PILL & BITMAP FONT HUD ====================
+    var font80Img = getImg("assets/UI/font-80.png");
+    var font143Img = getImg("assets/UI/font-143.png");
 
-    function roundRectPath(c, x, y, w, h, r) {
-      var rr = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
+    // Pre-compute pixel-stepped corner inset table for a given radius r on a 2px 16-bit pixel grid
+    var PX = 2;
+    function cornerInsets(r) {
+      var steps = Math.max(0, Math.floor(r / PX));
+      var arr = [];
+      for (var i = 0; i < steps; i++) {
+        var dy = (steps - i - 0.5) * PX;
+        var dx = r - Math.sqrt(Math.max(0, r * r - dy * dy));
+        arr.push(Math.round(dx / PX) * PX);
+      }
+      return arr;
+    }
+
+    // Fill a crisp, non-antialiased 16-bit rounded pill using horizontal 2px scanlines
+    function fillPixelPill(c, x, y, w, h, r, color) {
+      x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+      r = Math.min(r, Math.floor(w / 2), Math.floor(h / 2));
+      var ins = cornerInsets(r);
+      var capH = ins.length * PX;
+      c.fillStyle = color;
+      for (var i = 0; i < ins.length; i++) {
+        var inset = ins[i];
+        var rw = w - inset * 2;
+        if (rw > 0) {
+          c.fillRect(x + inset, y + i * PX, rw, PX);
+          c.fillRect(x + inset, y + h - (i + 1) * PX, rw, PX);
+        }
+      }
+      var midH = h - capH * 2;
+      if (midH > 0) c.fillRect(x, y + capH, w, midH);
+    }
+
+    // Orthogonal stepped clip path matching fillPixelPill (zero anti-aliased edge bleed)
+    function clipPixelPill(c, x, y, w, h, r) {
+      x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+      r = Math.min(r, Math.floor(w / 2), Math.floor(h / 2));
+      var ins = cornerInsets(r);
+      var n = ins.length;
       c.beginPath();
-      c.moveTo(x + rr, y);
-      c.arcTo(x + w, y, x + w, y + h, rr);
-      c.arcTo(x + w, y + h, x, y + h, rr);
-      c.arcTo(x, y + h, x, y, rr);
-      c.arcTo(x, y, x + w, y, rr);
+      if (n === 0) {
+        c.rect(x, y, w, h);
+        c.clip();
+        return;
+      }
+      // Top-left to top-right
+      c.moveTo(x + ins[0], y);
+      c.lineTo(x + w - ins[0], y);
+      for (var i = 0; i < n; i++) {
+        var nextIn = (i + 1 < n) ? ins[i + 1] : 0;
+        c.lineTo(x + w - ins[i], y + (i + 1) * PX);
+        c.lineTo(x + w - nextIn, y + (i + 1) * PX);
+      }
+      // Right edge down to bottom cap
+      c.lineTo(x + w, y + h - n * PX);
+      for (var j = n - 1; j >= 0; j--) {
+        var botY = y + h - (j + 1) * PX;
+        c.lineTo(x + w - ins[j], botY);
+        c.lineTo(x + w - ins[j], botY + PX);
+      }
+      // Bottom edge to bottom-left
+      c.lineTo(x + ins[0], y + h);
+      for (var k = 0; k < n; k++) {
+        var by = y + h - (k + 1) * PX;
+        var nextL = (k + 1 < n) ? ins[k + 1] : 0;
+        c.lineTo(x + ins[k], by);
+        c.lineTo(x + nextL, by);
+      }
+      // Left edge up to top cap
+      c.lineTo(x, y + n * PX);
+      for (var m = n - 1; m >= 0; m--) {
+        var ty = y + (m + 1) * PX;
+        c.lineTo(x + ins[m], ty);
+        c.lineTo(x + ins[m], ty - PX);
+      }
       c.closePath();
+      c.clip();
     }
 
-    function drawCrispText(c, text, x, y, sizePx, align, fillCol, strokeW) {
-      c.font = "900 " + sizePx + "px " + HUD_FONT;
-      c.textAlign = align || "left";
-      c.textBaseline = "middle";
-      c.lineJoin = "round";
-      c.miterLimit = 2;
-      c.lineWidth = strokeW != null ? strokeW : Math.max(2.2, sizePx * 0.24);
-      c.strokeStyle = "rgba(0,0,0,0.95)";
-      c.strokeText(text, x, y);
-      c.fillStyle = fillCol || "#ffffff";
-      c.fillText(text, x, y);
+    function drawPixelPillFrame(c, x, y, w, h, r, rimCol, bgCol) {
+      fillPixelPill(c, x, y, w, h, r, "#000000");
+      fillPixelPill(c, x + 2, y + 2, w - 4, h - 4, Math.max(2, r - 2), rimCol || "#5b677a");
+      fillPixelPill(c, x + 4, y + 4, w - 8, h - 8, Math.max(2, r - 4), bgCol || "#0b101a");
     }
 
-    function drawPillFrame(c, x, y, w, h, r, bgCol, rimCol) {
-      // Soft drop shadow
-      c.save();
-      roundRectPath(c, x, y + 1, w, h, r);
-      c.fillStyle = "rgba(0,0,0,0.55)";
-      c.fill();
-      c.restore();
+    // Authentic 16-bit Bitmap Font Renderer using assets/UI/font-80.png & font-143.png
+    function renderBitmapLabel(fontId, text, fillCol, outlinePx) {
+      var str = String(text == null ? "" : text).toUpperCase();
+      var key = fontId + "|" + str + "|" + fillCol + "|" + outlinePx;
+      if (bmpTextCache[key]) return bmpTextCache[key];
 
-      // Main dark fill
-      roundRectPath(c, x, y, w, h, r);
-      c.fillStyle = bgCol || "#0b101a";
-      c.fill();
+      var fImg = (fontId === "143") ? font143Img : font80Img;
+      var fData = (typeof window !== "undefined" && window.GAME_FONTS) ? window.GAME_FONTS[fontId] : null;
+      if (!fData || !isReady(fImg)) return null;
 
-      // Crisp metallic inner rim + black outer stroke
-      roundRectPath(c, x + 0.75, y + 0.75, w - 1.5, h - 1.5, Math.max(1, r - 0.75));
-      c.strokeStyle = rimCol || "#64748b";
-      c.lineWidth = 1.1;
-      c.stroke();
+      var glyphs = fData.glyphs;
+      var spacing = (fontId === "143") ? 1 : 1;
+      var totalW = 0, minY = 999, maxY = 0;
+      var list = [];
+      for (var i = 0; i < str.length; i++) {
+        var code = str.charCodeAt(i);
+        var g = glyphs[code] || glyphs[32];
+        if (!g) continue;
+        list.push(g);
+        totalW += (g[6] || g[2] || 6) + (i < str.length - 1 ? spacing : 0);
+        if (g[3] > 0) {
+          if (g[5] < minY) minY = g[5];
+          if (g[5] + g[3] > maxY) maxY = g[5] + g[3];
+        }
+      }
+      if (totalW <= 0) totalW = 1;
+      if (minY > maxY) { minY = 0; maxY = 12; }
+      var rawH = Math.max(8, maxY - minY);
 
-      roundRectPath(c, x, y, w, h, r);
-      c.strokeStyle = "#000000";
-      c.lineWidth = 1.6;
-      c.stroke();
+      var mask = document.createElement("canvas");
+      mask.width = totalW; mask.height = rawH;
+      var mc = mask.getContext("2d");
+      mc.imageSmoothingEnabled = false;
+      var cx = 0;
+      for (var j = 0; j < list.length; j++) {
+        var gl = list[j];
+        if (gl[2] > 0 && gl[3] > 0) {
+          mc.drawImage(fImg, gl[0], gl[1], gl[2], gl[3], cx + gl[4], gl[5] - minY, gl[2], gl[3]);
+        }
+        cx += (gl[6] || gl[2] || 6) + spacing;
+      }
+
+      function tint(col) {
+        var tc = document.createElement("canvas");
+        tc.width = totalW; tc.height = rawH;
+        var tctx = tc.getContext("2d");
+        tctx.imageSmoothingEnabled = false;
+        tctx.drawImage(mask, 0, 0);
+        tctx.globalCompositeOperation = "source-in";
+        tctx.fillStyle = col;
+        tctx.fillRect(0, 0, totalW, rawH);
+        return tc;
+      }
+
+      var pad = outlinePx || 1;
+      var out = document.createElement("canvas");
+      out.width = totalW + pad * 2;
+      out.height = rawH + pad * 2 + 1;
+      var oc = out.getContext("2d");
+      oc.imageSmoothingEnabled = false;
+
+      var black = tint("#000000");
+      var main = tint(fillCol || "#ffffff");
+      // Crisp 8-way pixel outline + 1px drop shadow
+      for (var ox = -pad; ox <= pad; ox++) {
+        for (var oy = -pad; oy <= pad; oy++) {
+          if (ox === 0 && oy === 0) continue;
+          oc.drawImage(black, pad + ox, pad + oy);
+        }
+      }
+      oc.drawImage(black, pad, pad + pad + 1);
+      oc.drawImage(main, pad, pad);
+
+      if (bmpTextCacheCount > 240) { bmpTextCache = {}; bmpTextCacheCount = 0; }
+      bmpTextCache[key] = out;
+      bmpTextCacheCount++;
+      return out;
+    }
+
+    function drawBitmapText(c, fontId, text, x, y, scale, align, fillCol, outlinePx) {
+      var bmp = renderBitmapLabel(fontId, text, fillCol || "#ffffff", outlinePx != null ? outlinePx : 1);
+      if (bmp) {
+        var dw = bmp.width * scale;
+        var dh = bmp.height * scale;
+        var dx = Math.round(align === "center" ? (x - dw * 0.5) : (align === "right" ? (x - dw) : x));
+        var dy = Math.round(y - dh * 0.5);
+        c.imageSmoothingEnabled = false;
+        c.drawImage(bmp, dx, dy, dw, dh);
+      } else {
+        // Fallback while font atlas loads
+        var pxSz = (fontId === "143" ? 12 : 18) * scale;
+        c.font = "900 " + pxSz + "px monospace";
+        c.textAlign = align || "left";
+        c.textBaseline = "middle";
+        c.fillStyle = "#000000";
+        c.fillText(String(text).toUpperCase(), x + 2, y + 2);
+        c.fillStyle = fillCol || "#ffffff";
+        c.fillText(String(text).toUpperCase(), x, y);
+      }
     }
 
     function drawOgHealthBar(c, x, y, w, h, pct, trailPct, isP2, name) {
       pct = Math.max(0, Math.min(1, pct));
       trailPct = Math.max(pct, Math.min(1, trailPct || pct));
-      var r = h * 0.42;
+      var r = 14; // Crisp 16-bit rounded pill corners (7 logical px)
+      drawPixelPillFrame(c, x, y, w, h, r, "#5b677a", "#0b101a");
 
-      drawPillFrame(c, x, y, w, h, r, "#0b101a", "#64748b");
-
-      // Clip interior to rounded pill so corner pip & green fill curve cleanly
-      var pad = 2.2;
-      var ix = x + pad, iy = y + pad, iw = w - pad * 2, ih = h - pad * 2;
-      var ir = Math.max(2, r - pad);
+      var ix = x + 4, iy = y + 4, iw = w - 8, ih = h - 8;
+      var ir = Math.max(4, r - 4);
 
       c.save();
-      roundRectPath(c, ix, iy, iw, ih, ir);
-      c.clip();
+      clipPixelPill(c, ix, iy, iw, ih, ir);
 
-      // Iconic OG corner pip: RED on P1 far-left, BLUE on P2 far-right
-      var pipW = 10;
+      // Iconic OG corner pip: RED on P1 far-left, BLUE on P2 far-right (flat 16-bit highlight + mid + shade!)
+      var pipW = 20;
       var pipX = isP2 ? (ix + iw - pipW) : ix;
-      var pipGrad = c.createLinearGradient(0, iy, 0, iy + ih);
-      if (isP2) {
-        pipGrad.addColorStop(0, "#60a5fa");
-        pipGrad.addColorStop(0.45, "#2563eb");
-        pipGrad.addColorStop(1, "#1d4ed8");
-      } else {
-        pipGrad.addColorStop(0, "#ff4d6d");
-        pipGrad.addColorStop(0.45, "#e11d38");
-        pipGrad.addColorStop(1, "#9f1239");
-      }
-      c.fillStyle = pipGrad;
+      c.fillStyle = isP2 ? "#2563eb" : "#e11d38";
       c.fillRect(pipX, iy, pipW, ih);
+      c.fillStyle = isP2 ? "#60a5fa" : "#ff4d6d";
+      c.fillRect(pipX, iy, pipW, 8);
+      c.fillStyle = isP2 ? "#1e40af" : "#9f1239";
+      c.fillRect(pipX, iy + ih - 6, pipW, 6);
 
-      // Thin black separator between corner pip and health track
+      // Crisp 2px black divider
       c.fillStyle = "#000000";
-      c.fillRect(isP2 ? (pipX - 1.5) : (pipX + pipW), iy, 1.5, ih);
+      c.fillRect(isP2 ? (pipX - 2) : (pipX + pipW), iy, 2, ih);
 
-      var tx = isP2 ? ix : (ix + pipW + 1.5);
-      var twFull = iw - pipW - 1.5;
+      var tx = isP2 ? ix : (ix + pipW + 2);
+      var twFull = iw - pipW - 2;
 
-      // Yellow trailing damage bar
-      var tw = twFull * trailPct;
-      var fw = twFull * pct;
+      var tw = Math.round(twFull * trailPct);
+      var fw = Math.round(twFull * pct);
       if (tw > fw) {
         c.fillStyle = "#facc15";
         c.fillRect(isP2 ? (tx + twFull - tw) : tx, iy, tw, ih);
       }
-
-      // OG Vibrant Green Health Fill (turns amber <42%, crimson <22%)
-      if (fw > 0.5) {
+      if (fw > 0) {
         var fx0 = isP2 ? (tx + twFull - fw) : tx;
-        var g = c.createLinearGradient(0, iy, 0, iy + ih);
-        if (pct <= 0.22) {
-          g.addColorStop(0, "#fca5a5");
-          g.addColorStop(0.32, "#ef4444");
-          g.addColorStop(1, "#991b1b");
-        } else if (pct <= 0.42) {
-          g.addColorStop(0, "#fef08a");
-          g.addColorStop(0.32, "#f59e0b");
-          g.addColorStop(1, "#b45309");
-        } else {
-          g.addColorStop(0, "#86efac");
-          g.addColorStop(0.30, "#22c55e");
-          g.addColorStop(1, "#15803d");
-        }
-        c.fillStyle = g;
+        var hiC  = pct <= 0.22 ? "#fca5a5" : (pct <= 0.42 ? "#fef08a" : "#4ade80");
+        var midC = pct <= 0.22 ? "#ef4444" : (pct <= 0.42 ? "#f59e0b" : "#22c55e");
+        var dkC  = pct <= 0.22 ? "#991b1b" : (pct <= 0.42 ? "#b45309" : "#15803d");
+        c.fillStyle = midC;
         c.fillRect(fx0, iy, fw, ih);
-
-        // Subtle glossy top sheen
-        c.fillStyle = "rgba(255,255,255,0.22)";
-        c.fillRect(fx0, iy, fw, ih * 0.32);
+        c.fillStyle = hiC;
+        c.fillRect(fx0, iy, fw, 8);
+        c.fillStyle = dkC;
+        c.fillRect(fx0, iy + ih - 6, fw, 6);
       }
       c.restore();
 
-      // Re-stroke clean outer border on top
-      roundRectPath(c, x, y, w, h, r);
-      c.strokeStyle = "#000000";
-      c.lineWidth = 1.5;
-      c.stroke();
-
       if (name) {
-        var labelX = isP2 ? (ix + iw - pipW - 7) : (ix + pipW + 7);
-        var labelY = y + h * 0.5 + 0.4;
-        drawCrispText(c, String(name).toUpperCase(), labelX, labelY, 10.5, isP2 ? "right" : "left", "#ffffff", 2.6);
+        var labelX = isP2 ? (ix + iw - pipW - 12) : (ix + pipW + 12);
+        var labelY = y + h * 0.5;
+        drawBitmapText(c, "80", name, labelX, labelY, 1, isP2 ? "right" : "left", "#ffffff", 1);
       }
     }
 
     function drawMiniPill(c, x, y, w, h, pct, alignRight, hiCol, midCol, darkCol, label, labelCol) {
       pct = Math.max(0, Math.min(1, pct));
-      var r = h * 0.5;
-      drawPillFrame(c, x, y, w, h, r, "#0b101a", "#64748b");
+      var r = Math.floor(h * 0.5);
+      drawPixelPillFrame(c, x, y, w, h, r, "#5b677a", "#0b101a");
 
-      var pad = 1.5;
-      var ix = x + pad, iy = y + pad, iw = w - pad * 2, ih = h - pad * 2;
-      var fw = iw * pct;
-      if (fw > 0.5) {
+      var ix = x + 4, iy = y + 4, iw = w - 8, ih = h - 8;
+      var fw = Math.round(iw * pct);
+      if (fw > 0 && ih > 0) {
         c.save();
-        roundRectPath(c, ix, iy, iw, ih, Math.max(1.5, ih * 0.5));
-        c.clip();
-        var g = c.createLinearGradient(0, iy, 0, iy + ih);
-        g.addColorStop(0, hiCol);
-        g.addColorStop(0.45, midCol);
-        g.addColorStop(1, darkCol);
-        c.fillStyle = g;
-        c.fillRect(alignRight ? (ix + iw - fw) : ix, iy, fw, ih);
+        clipPixelPill(c, ix, iy, iw, ih, Math.max(2, Math.floor(ih * 0.5)));
+        var fx0 = alignRight ? (ix + iw - fw) : ix;
+        c.fillStyle = midCol;
+        c.fillRect(fx0, iy, fw, ih);
+        c.fillStyle = hiCol;
+        c.fillRect(fx0, iy, fw, Math.max(2, Math.floor(ih * 0.35)));
+        c.fillStyle = darkCol;
+        c.fillRect(fx0, iy + ih - Math.max(2, Math.floor(ih * 0.25)), fw, Math.max(2, Math.floor(ih * 0.25)));
         c.restore();
       }
 
       if (label) {
-        drawCrispText(c, label, x + w * 0.5, y + h * 0.5 + 0.3, Math.max(7.5, h * 0.72), "center", labelCol || "#ffffff", 2.2);
+        drawBitmapText(c, "143", label, x + w * 0.5, y + h * 0.5, 1, "center", labelCol || "#ffffff", 1);
       }
     }
 
     function drawCapsuleBar(c, x, y, w, h, pct, isP2, promptStr) {
       pct = Math.max(0, Math.min(1, pct));
-      var r = h * 0.5;
-      drawPillFrame(c, x, y, w, h, r, "#0b101a", "#64748b");
+      var r = Math.floor(h * 0.5);
+      drawPixelPillFrame(c, x, y, w, h, r, "#5b677a", "#0b101a");
 
-      var pad = 2.2;
-      var ix = x + pad, iy = y + pad, iw = w - pad * 2, ih = h - pad * 2;
-
+      var ix = x + 4, iy = y + 4, iw = w - 8, ih = h - 8;
       c.save();
-      roundRectPath(c, ix, iy, iw, ih, Math.max(2, ih * 0.5));
-      c.clip();
+      clipPixelPill(c, ix, iy, iw, ih, Math.max(4, Math.floor(ih * 0.5)));
 
-      // Iconic P1 Crimson / P2 Blue rounded end pip
-      var pipW = 14;
-      var pipG = c.createLinearGradient(0, iy, 0, iy + ih);
-      if (isP2) {
-        pipG.addColorStop(0, "#60a5fa"); pipG.addColorStop(0.5, "#2563eb"); pipG.addColorStop(1, "#1d4ed8");
-      } else {
-        pipG.addColorStop(0, "#ff4d6d"); pipG.addColorStop(0.5, "#e11d38"); pipG.addColorStop(1, "#9f1239");
-      }
-      c.fillStyle = pipG;
+      var pipW = 24;
+      c.fillStyle = isP2 ? "#2563eb" : "#e11d38";
       c.fillRect(ix, iy, pipW, ih);
+      c.fillStyle = isP2 ? "#60a5fa" : "#ff4d6d";
+      c.fillRect(ix, iy, pipW, 8);
       c.fillStyle = "#000000";
-      c.fillRect(ix + pipW, iy, 1.5, ih);
+      c.fillRect(ix + pipW, iy, 2, ih);
 
-      var tx = ix + pipW + 1.5, tw = iw - pipW - 1.5;
-      var fw = tw * pct;
-      if (fw > 0.5) {
-        var g = c.createLinearGradient(0, iy, 0, iy + ih);
-        g.addColorStop(0, "#fef08a");
-        g.addColorStop(0.45, "#f59e0b");
-        g.addColorStop(1, "#b45309");
-        c.fillStyle = g;
+      var tx = ix + pipW + 2, tw = iw - pipW - 2;
+      var fw = Math.round(tw * pct);
+      if (fw > 0) {
+        c.fillStyle = "#f59e0b";
         c.fillRect(tx, iy, fw, ih);
+        c.fillStyle = "#fef08a";
+        c.fillRect(tx, iy, fw, 8);
+        c.fillStyle = "#b45309";
+        c.fillRect(tx, iy + ih - 8, fw, 8);
       }
       c.restore();
 
-      drawCrispText(c, promptStr, tx + tw * 0.5, y + h * 0.5 + 0.4, 10, "center", "#ffffff", 2.6);
+      drawBitmapText(c, "80", promptStr, tx + tw * 0.5, y + h * 0.5, 1, "center", "#ffffff", 1);
     }
 
     function drawSubmissionWheel(c, g, wCfg) {
@@ -515,60 +615,59 @@
       wc.imageSmoothingEnabled = false;
       wc.clearRect(0, 0, S, S);
       var cx = S / 2, cy = S / 2, r = 38;
-      // Outer dark 16-bit ring
       wc.beginPath(); wc.arc(cx, cy, r, 0, Math.PI * 2); wc.strokeStyle = "#0b101a"; wc.lineWidth = 14; wc.stroke();
       wc.beginPath(); wc.arc(cx, cy, r, 0, Math.PI * 2); wc.strokeStyle = "#334155"; wc.lineWidth = 10; wc.stroke();
-      // Attacker crimson arc
       var z0 = (g.subZoneDeg - g.subZoneSpan * 0.5) * Math.PI / 180;
       var z1 = (g.subZoneDeg + g.subZoneSpan * 0.5) * Math.PI / 180;
       wc.beginPath(); wc.arc(cx, cy, r, z0, z1); wc.strokeStyle = "#e10e2d"; wc.lineWidth = 10; wc.stroke();
-      // Defender gold arc
       var mHalf = 21 - 9 * Math.max(0, Math.min(1, g.subEsc / 100));
       var m0 = (g.subMarkerDeg - mHalf) * Math.PI / 180;
       var m1 = (g.subMarkerDeg + mHalf) * Math.PI / 180;
       wc.beginPath(); wc.arc(cx, cy, r, m0, m1); wc.strokeStyle = "#ffee00"; wc.lineWidth = 10; wc.stroke();
 
-      var sz = wCfg.size || 116;
-      c.save();
+      var sz = (wCfg.size || 116) * HUD_SCALE;
+      var wcx = wCfg.cx * HUD_SCALE, wcy = wCfg.cy * HUD_SCALE;
       c.imageSmoothingEnabled = false;
-      c.drawImage(subWheelBuf, Math.round(wCfg.cx - sz / 2), Math.round(wCfg.cy - sz / 2), sz, sz);
-      c.restore();
+      c.drawImage(subWheelBuf, Math.round(wcx - sz / 2), Math.round(wcy - sz / 2), sz, sz);
 
-      drawCrispText(c, g.subName, wCfg.cx, wCfg.cy - 14, 9.5, "center", "#ffee00", 2.5);
-      drawCrispText(c, "TAP " + Math.round(g.subTap) + "%", wCfg.cx, wCfg.cy, 10, "center", "#ff4d6d", 2.5);
-      drawCrispText(c, "ESC " + Math.round(g.subEsc) + "%", wCfg.cx, wCfg.cy + 14, 10, "center", "#38bdf8", 2.5);
+      drawBitmapText(c, "143", g.subName, wcx, wcy - 24, 1, "center", "#ffee00", 1);
+      drawBitmapText(c, "80", "TAP " + Math.round(g.subTap) + "%", wcx, wcy, 1, "center", "#ff4d6d", 1);
+      drawBitmapText(c, "80", "ESC " + Math.round(g.subEsc) + "%", wcx, wcy + 24, 1, "center", "#38bdf8", 1);
     }
 
     function drawHud(c, s, meta) {
       var L = NS.hudLayout.current.widgets;
+      var SC = HUD_SCALE;
+      c.imageSmoothingEnabled = false;
+
       for (var i = 0; i < 2; i++) {
         if (fx.trailHp[i] < s.f[i].hp) fx.trailHp[i] = s.f[i].hp;
         else fx.trailHp[i] = Math.max(s.f[i].hp, fx.trailHp[i] - 0.35);
       }
 
-      // OG Rounded-Pill UFC Broadcast Health Bars (Green fill + Red P1 / Blue P2 corner pip!)
+      // OG 16-Bit Rounded-Pill UFC Broadcast Health Bars
       var p1N = (meta && meta.p1Name) || "PLAYER 1";
       var p2N = (meta && meta.p2Name) || "PLAYER 2";
-      drawOgHealthBar(c, L.p1Health.x, L.p1Health.y, L.p1Health.w, L.p1Health.h, s.f[0].hp / s.f[0].maxHp, fx.trailHp[0] / s.f[0].maxHp, false, p1N);
-      drawOgHealthBar(c, L.p2Health.x, L.p2Health.y, L.p2Health.w, L.p2Health.h, s.f[1].hp / s.f[1].maxHp, fx.trailHp[1] / s.f[1].maxHp, true,  p2N);
+      drawOgHealthBar(c, L.p1Health.x * SC, L.p1Health.y * SC, L.p1Health.w * SC, L.p1Health.h * SC, s.f[0].hp / s.f[0].maxHp, fx.trailHp[0] / s.f[0].maxHp, false, p1N);
+      drawOgHealthBar(c, L.p2Health.x * SC, L.p2Health.y * SC, L.p2Health.w * SC, L.p2Health.h * SC, s.f[1].hp / s.f[1].maxHp, fx.trailHp[1] / s.f[1].maxHp, true,  p2N);
 
       // Row 2: Cyan Kick Stamina Pill & Guard Integrity Pill
       if (!s.cfg.rules.noKicks) {
         var rdy1 = s.f[0].cooldowns.kick <= 0, rdy2 = s.f[1].cooldowns.kick <= 0;
-        drawMiniPill(c, L.p1KickCd.x, L.p1KickCd.y, L.p1KickCd.w, L.p1KickCd.h, 1 - s.f[0].cooldowns.kick / 42, false,
+        drawMiniPill(c, L.p1KickCd.x * SC, L.p1KickCd.y * SC, L.p1KickCd.w * SC, L.p1KickCd.h * SC, 1 - s.f[0].cooldowns.kick / 42, false,
           rdy1 ? "#67e8f9" : "#fef08a", rdy1 ? "#06b6d4" : "#f59e0b", rdy1 ? "#0e7490" : "#b45309");
         if (s.cfg.twoPlayer) {
-          drawMiniPill(c, L.p2KickCd.x, L.p2KickCd.y, L.p2KickCd.w, L.p2KickCd.h, 1 - s.f[1].cooldowns.kick / 42, true,
+          drawMiniPill(c, L.p2KickCd.x * SC, L.p2KickCd.y * SC, L.p2KickCd.w * SC, L.p2KickCd.h * SC, 1 - s.f[1].cooldowns.kick / 42, true,
             rdy2 ? "#67e8f9" : "#fef08a", rdy2 ? "#06b6d4" : "#f59e0b", rdy2 ? "#0e7490" : "#b45309");
         }
       }
       var gb1 = s.f[0].guardBroken > 0, gb2 = s.f[1].guardBroken > 0;
       if (s.f[0].guard < 99 || gb1) {
-        drawMiniPill(c, L.p1Guard.x, L.p1Guard.y, L.p1Guard.w, L.p1Guard.h, gb1 ? 1 : s.f[0].guard / 100, false,
+        drawMiniPill(c, L.p1Guard.x * SC, L.p1Guard.y * SC, L.p1Guard.w * SC, L.p1Guard.h * SC, gb1 ? 1 : s.f[0].guard / 100, false,
           gb1 ? "#fca5a5" : "#e2e8f0", gb1 ? "#ef4444" : "#94a3b8", gb1 ? "#7f1d1d" : "#475569", gb1 ? "GUARD BROKEN!" : null, "#fef08a");
       }
       if (s.f[1].guard < 99 || gb2) {
-        drawMiniPill(c, L.p2Guard.x, L.p2Guard.y, L.p2Guard.w, L.p2Guard.h, gb2 ? 1 : s.f[1].guard / 100, true,
+        drawMiniPill(c, L.p2Guard.x * SC, L.p2Guard.y * SC, L.p2Guard.w * SC, L.p2Guard.h * SC, gb2 ? 1 : s.f[1].guard / 100, true,
           gb2 ? "#fca5a5" : "#e2e8f0", gb2 ? "#ef4444" : "#94a3b8", gb2 ? "#7f1d1d" : "#475569", gb2 ? "GUARD BROKEN!" : null, "#fef08a");
       }
 
@@ -577,76 +676,59 @@
       for (var stI = 0; stI < 2; stI++) {
         var sf = s.f[stI], sw = stI === 0 ? L.p1Status : L.p2Status;
         if (sf.rocked > 0) {
-          drawMiniPill(c, sw.x, sw.y, sw.w, sw.h, Math.min(1, sf.rocked / 170), stI === 1,
+          drawMiniPill(c, sw.x * SC, sw.y * SC, sw.w * SC, sw.h * SC, Math.min(1, sf.rocked / 170), stI === 1,
             "#fef08a", flash ? "#facc15" : "#f59e0b", "#b45309", "ROCKED!", "#ffffff");
         } else if (sf.hp > 0 && sf.hp / sf.maxHp <= 0.25) {
-          drawMiniPill(c, sw.x, sw.y, sw.w, sw.h, 1, stI === 1,
+          drawMiniPill(c, sw.x * SC, sw.y * SC, sw.w * SC, sw.h * SC, 1, stI === 1,
             "#fca5a5", flash ? "#ef4444" : "#b91c1c", "#7f1d1d", "ADRENALINE!", "#fef08a");
         }
       }
 
-      // OG UFC Broadcast Clock: dark rounded box, red R1 pill badge top-left, venue tag top-right, crisp white timer, crimson bottom stripe
-      var cl = L.clock;
-      var clR = 7;
-      var clGrad = c.createLinearGradient(0, cl.y, 0, cl.y + cl.h);
-      clGrad.addColorStop(0, "#171f30");
-      clGrad.addColorStop(1, "#090d16");
-      drawPillFrame(c, cl.x, cl.y, cl.w, cl.h, clR, clGrad, "#64748b");
+      // OG 16-Bit UFC Broadcast Clock: pixel-stepped rounded dark box, red R1 badge, venue tag, crisp 2x bitmap timer, crimson bottom stripe
+      var clx = L.clock.x * SC, cly = L.clock.y * SC, clw = L.clock.w * SC, clh = L.clock.h * SC;
+      var clR = 12;
+      drawPixelPillFrame(c, clx, cly, clw, clh, clR, "#5b677a", "#0b101a");
 
       c.save();
-      roundRectPath(c, cl.x + 1.5, cl.y + 1.5, cl.w - 3, cl.h - 3, clR - 1.5);
-      c.clip();
-
-      // Red rounded R1 badge top-left
-      roundRectPath(c, cl.x + 5, cl.y + 4, 24, 10.5, 3);
-      c.fillStyle = "#e10e2d";
-      c.fill();
-      drawCrispText(c, "R" + s.round, cl.x + 17, cl.y + 9.5, 8, "center", "#ffffff", 1.8);
-
+      clipPixelPill(c, clx + 4, cly + 4, clw - 8, clh - 8, Math.max(4, clR - 4));
+      // Subtle 16-bit top slate band inside clock
+      c.fillStyle = "#161e2e";
+      c.fillRect(clx + 4, cly + 4, clw - 8, 22);
+      // Red stepped R1 badge top-left
+      fillPixelPill(c, clx + 8, cly + 7, 46, 18, 4, "#e10e2d");
+      drawBitmapText(c, "143", "R" + s.round, clx + 31, cly + 16, 1, "center", "#ffffff", 1);
       // Venue tag top-right ("UFC", "PRIDE", "TUF", etc.)
       var vTag = (meta && meta.venueObj && meta.venueObj.id) ? String(meta.venueObj.id).toUpperCase().slice(0, 6) : "UFC";
-      drawCrispText(c, vTag, cl.x + cl.w - 7, cl.y + 9.5, 8, "right", "#e2e8f0", 1.8);
-
-      // Big centered crisp timer
+      drawBitmapText(c, "143", vTag, clx + clw - 10, cly + 16, 1, "right", "#e2e8f0", 1);
+      // Big 2x crisp 16-bit bitmap timer
       var remSec = Math.max(0, Math.ceil((s.cfg.roundFrames - s.roundFrame) / 60));
       var mm = Math.floor(remSec / 60), ss = remSec % 60;
       var timerCol = remSec <= 10 ? (flash ? "#ff4d6d" : "#ffee00") : "#ffffff";
-      drawCrispText(c, mm + ":" + (ss < 10 ? "0" : "") + ss, cl.x + cl.w * 0.5, cl.y + 24, 17, "center", timerCol, 2.8);
-
+      drawBitmapText(c, "80", mm + ":" + (ss < 10 ? "0" : "") + ss, clx + clw * 0.5, cly + 46, 2, "center", timerCol, 1);
       // Crimson bottom accent stripe
       c.fillStyle = "#e10e2d";
-      c.fillRect(cl.x, cl.y + cl.h - 4, cl.w, 4);
+      c.fillRect(clx, cly + clh - 8, clw, 4);
       c.restore();
 
-      // Re-stroke clock outer rim
-      roundRectPath(c, cl.x, cl.y, cl.w, cl.h, clR);
-      c.strokeStyle = "#000000";
-      c.lineWidth = 1.6;
-      c.stroke();
-
-      // OG Bottom-Center Rounded Pause || Icon (offline fights)
+      // OG Bottom-Center 16-Bit Rounded Pause || Icon (offline fights)
       if (!window.__ONLINE_FIGHT_ACTIVE__ && s.phase === "fighting" && s.grp.phase === "idle") {
-        var bars = [W / 2 - 10, W / 2 + 3];
+        var bars = [(W / 2 - 10) * SC, (W / 2 + 3) * SC];
         for (var bi = 0; bi < 2; bi++) {
-          roundRectPath(c, bars[bi], H - 24, 7, 19, 2.5);
-          c.fillStyle = "#f1f5f9";
-          c.fill();
-          c.strokeStyle = "#000000";
-          c.lineWidth = 1.6;
-          c.stroke();
+          fillPixelPill(c, bars[bi], (H - 24) * SC, 14, 38, 4, "#000000");
+          fillPixelPill(c, bars[bi] + 2, (H - 24) * SC + 2, 10, 34, 2, "#f1f5f9");
         }
       }
 
-      // Classic Rounded Combo Pills (both P1 & P2 sides)
+      // Classic 16-Bit Combo Pills (both P1 & P2 sides)
       for (var ci = 0; ci < 2; ci++) {
         if (s.f[ci].combo >= 2) {
           var cb = ci === 0 ? L.p1Combo : L.p2Combo;
-          drawPillFrame(c, cb.x, cb.y, cb.w, cb.h, cb.h * 0.5, "#0b101a", "#facc15");
-          drawCrispText(c, s.f[ci].combo + "x COMBO", cb.x + cb.w * 0.5, cb.y + cb.h * 0.5 + 0.4, 9.5, "center", "#ffee00", 2.4);
+          drawPixelPillFrame(c, cb.x * SC, cb.y * SC, cb.w * SC, cb.h * SC, Math.floor(cb.h * SC * 0.5), "#facc15", "#0b101a");
+          drawBitmapText(c, "143", s.f[ci].combo + "X COMBO", (cb.x + cb.w * 0.5) * SC, (cb.y + cb.h * 0.5) * SC, 1, "center", "#ffee00", 1);
         }
       }
 
-      // Classic Rounded Capsule Bar (Knockdown / Sprawl / Escape / Submission Deny)
+      // Classic 16-Bit Knockdown / Sprawl / Escape / Submission Deny Capsule Bar
       var cap = L.capsule;
       var gpOn = !!(typeof window !== "undefined" && window.BSMMA_GAMEPAD && window.BSMMA_GAMEPAD.isActive());
       var btnC = gpOn ? window.BSMMA_GAMEPAD.btnLabel("confirm") : "SPACE";
@@ -657,31 +739,31 @@
         var df = s.f[s.countFighter];
         var cnt = Math.min(10, Math.floor(df.downFrames / 60) + 1);
         var pStr = df.idx === myIdx ? ("MASH " + btnC + " TO GET UP! (" + cnt + ")") : ("REF COUNT: " + cnt);
-        drawCapsuleBar(c, cap.x, cap.y, cap.w, cap.h, df.downTaps / Math.max(1, df.downNeed), df.idx === 1, pStr);
+        drawCapsuleBar(c, cap.x * SC, cap.y * SC, cap.w * SC, cap.h * SC, df.downTaps / Math.max(1, df.downNeed), df.idx === 1, pStr);
       } else if (s.grp.phase === "sprawl") {
         var amTop = (s.grp.attacker === myIdx);
         var pctSp = (amTop ? s.grp.sprawlMeter : (100 - s.grp.sprawlMeter)) / 100;
-        drawCapsuleBar(c, cap.x, cap.y, cap.w, cap.h, pctSp, !amTop,
+        drawCapsuleBar(c, cap.x * SC, cap.y * SC, cap.w * SC, cap.h * SC, pctSp, !amTop,
           amTop ? ("MASH " + btnD + " TO DRIVE TAKEDOWN!") : ("MASH " + btnC + " TO SPRAWL!"));
       } else if (s.grp.phase === "gnp") {
         var amTopG = (s.grp.attacker === myIdx);
-        drawCapsuleBar(c, cap.x, cap.y, cap.w, cap.h, s.grp.escapeMeter / 100, s.grp.attacker === 0,
-          amTopG ? "G&P: ←/→ PUNCH  •  G: SUB" : ("HOLD Z BLOCK  •  MASH " + btnC + " ESCAPE"));
+        drawCapsuleBar(c, cap.x * SC, cap.y * SC, cap.w * SC, cap.h * SC, s.grp.escapeMeter / 100, s.grp.attacker === 0,
+          amTopG ? "G&P: L/R PUNCH - G: SUB" : ("HOLD Z BLOCK - MASH " + btnC + " ESCAPE"));
       } else if (s.grp.phase === "sub_deny") {
         var amTopD = (s.grp.attacker === myIdx);
         var remF = Math.max(0, 1 - s.grp.subDenyFrames / Math.max(1, s.grp.subDenyMax));
-        drawCapsuleBar(c, cap.x, cap.y, cap.w, cap.h, remF, s.grp.attacker === 0,
+        drawCapsuleBar(c, cap.x * SC, cap.y * SC, cap.w * SC, cap.h * SC, remF, s.grp.attacker === 0,
           amTopD ? "LOCKING SUBMISSION..." : ("SUB ATTEMPT! PRESS " + btnC + " TO DENY!"));
       } else if (s.grp.phase === "sub" && s.phase !== "over") {
         drawSubmissionWheel(c, s.grp, L.subWheel);
       }
 
-      // Intro / Round Break Banner (crisp 1080p stroked typography)
+      // Intro / Round Break Banner (crisp 3x 16-bit bitmap font!)
       if (s.phase === "intro") {
         var introTxt = s.phaseFrame < 90 ? ("ROUND " + s.round) : "FIGHT!";
-        drawCrispText(c, introTxt, W / 2, 130, 30, "center", s.phaseFrame < 90 ? "#ffffff" : "#ffee00", 5.5);
+        drawBitmapText(c, "80", introTxt, (W / 2) * SC, 130 * SC, 3, "center", s.phaseFrame < 90 ? "#ffffff" : "#ffee00", 1);
       } else if (s.phase === "break") {
-        drawCrispText(c, "END OF ROUND " + s.round, W / 2, 130, 24, "center", "#ffee00", 4.8);
+        drawBitmapText(c, "80", "END OF ROUND " + s.round, (W / 2) * SC, 130 * SC, 2, "center", "#ffee00", 1);
       }
     }
 
@@ -746,10 +828,9 @@
       outCtx.drawImage(worldBuf, 0, 0, W, H, 0, 0, W * HUD_SCALE, H * HUD_SCALE);
       outCtx.restore();
 
-      // Draw rounded-pill UFC Broadcast HUD & typography at crisp native 1080p HD resolution!
+      // Draw authentic 16-bit pixel-stepped rounded-pill HUD & bitmap pixel font directly on 1280x720 grid!
       outCtx.save();
-      outCtx.imageSmoothingEnabled = true;
-      outCtx.scale(HUD_SCALE, HUD_SCALE);
+      outCtx.imageSmoothingEnabled = false;
       drawHud(outCtx, s, meta);
       outCtx.restore();
     }

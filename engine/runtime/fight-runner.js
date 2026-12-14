@@ -144,7 +144,7 @@
       canvasEl.id = "bsmma-v2-canvas";
       canvasEl.style.cssText =
         "width:100%;height:100%;max-width:100vw;max-height:100vh;aspect-ratio:16/9;" +
-        "object-fit:contain;display:block;";
+        "object-fit:contain;image-rendering:pixelated;display:block;";
       stageEl.appendChild(canvasEl);
 
       touchEl = document.createElement("div");

@@ -49,6 +49,7 @@
       combo: 0, comboTimer: 0,
       lastHitHeight: "high", walkDir: 0,
       lastPunchHand: "lead",
+      retreatFrames: 0, noDriftFrames: 0,
       stance: profile.stance || "orthodox",
       heightScale: profile.heightScale || 1.0,
       ai: { think: 0, plan: "approach", planFrames: 0, tapTimer: 0, tdTimer: 0, subFlip: 0, subDir: 1, denyAt: -1 },
@@ -179,8 +180,17 @@
     // - When neither blocking nor attacking, subtle natural footwork keeps fighters in active striking range.
     var speedMul = 0.85 + f.stats.speed * 0.035;
     if (f.rocked > 0) speedMul *= 0.65;
-    var wasBlocking = f.blocking;
+    if (f.retreatFrames > 0) f.retreatFrames--;
+    if (f.noDriftFrames > 0) f.noDriftFrames--;
+
     f.blocking = !!(input & BTN.BLOCK) && f.guardBroken === 0;
+
+    // Classic Big Shot Z-tap: spamming Z repeatedly hops backward; holding Z stays planted in guard!
+    if (pressed & BTN.BLOCK) {
+      f.retreatFrames = 9;
+      f.noDriftFrames = 42;
+      f.vx = -f.facing * (f.rocked > 0 ? 7.6 : 6.0) * speedMul;
+    }
 
     if (f.buf && !f.blocking) {
       var m = NS.moves.defs[f.buf.move];
@@ -188,15 +198,22 @@
     }
 
     if (f.blocking) {
-      // Classic Big Shot Block: ONE-TIME crisp step back on fresh press, then plant feet while held!
-      if (!wasBlocking || (pressed & BTN.BLOCK)) {
-        f.vx = -f.facing * (f.rocked > 0 ? 7.8 : 5.4) * speedMul;
+      if (f.retreatFrames > 0) {
+        f.vx *= 0.86;
       } else {
-        f.vx *= 0.68;
+        f.vx *= 0.62;
       }
       f.walkDir = Math.abs(f.vx) > 0.6 ? -1 : 0;
       if (f.walkDir !== 0) { if (f.state !== "walk") setState(f, "walk"); }
       else { if (f.state !== "idle") setState(f, "idle"); }
+      return;
+    }
+
+    // Carry through any active Z back-hop impulse even after Z is released (so spamming Z works smoothly!)
+    if (f.retreatFrames > 0) {
+      f.vx *= 0.86;
+      f.walkDir = -1;
+      if (f.state !== "walk") setState(f, "walk");
       return;
     }
 
@@ -206,8 +223,8 @@
       f.vx = dir * (toward ? 1.45 : 1.15) * speedMul;
       f.walkDir = toward ? 1 : -1;
       if (f.state !== "walk") setState(f, "walk");
-    } else if (opp && !isBusyDown(opp)) {
-      // Natural classic pocket drift: gently close big gaps (> 150px) so exchanges flow without manual walking
+    } else if (opp && !isBusyDown(opp) && f.noDriftFrames <= 0) {
+      // Natural classic pocket drift: gently close big gaps (> 155px) when not actively backing off
       var gap = Math.abs(opp.x - f.x);
       if (gap > 155) {
         f.vx = f.facing * 0.85 * speedMul;
