@@ -3704,15 +3704,14 @@
               if (window.__ONLINE_FIGHT_ACTIVE__ && typeof window.BSMMA_ONLINE_ON_MATCH_END === "function") {
                 window.BSMMA_ONLINE_ON_MATCH_END(loserSide === 2 ? "host" : "guest");
               }
-              // Open Post-Fight Stats FIRST, then immediately exit Stencyl's fight scene & stop audio on the SAME tick
-              // (without setting fightOver on the active fight scene!) so ZERO bell rings or extra rounds can ever fire!
+              // Pause Stencyl & stop all fight audio BEFORE opening Post-Fight Stats so ZERO bells, rounds, or coach advice fire,
+              // without triggering a premature menu-scene switch!
+              if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
+              if (Engine && Engine.engine && typeof Engine.engine.pause === "function") {
+                Engine.engine.pause();
+              }
               if (typeof state.triggerSubmissionPostFight === "function") {
                 state.triggerSubmissionPostFight();
-              }
-              if (typeof window.exitFightToMenuScene === "function") {
-                window.exitFightToMenuScene();
-              } else if (typeof window.stopAllFightAudio === "function") {
-                window.stopAllFightAudio();
               }
             } catch (e) {}
           }, 1650);
@@ -5708,6 +5707,9 @@
           var qRes = buildPostFightResult(se11Beh);
           launchPostFightStatsThen(se11Beh, qRes, function () {
             if (typeof window.showSceneCurtain === "function") window.showSceneCurtain(true);
+            if (Engine && Engine.engine && typeof Engine.engine.unpause === "function") {
+              try { Engine.engine.unpause(); } catch (e) {}
+            }
             try {
               var gm = HX["com.stencyl.models.GameModel"] && HX["com.stencyl.models.GameModel"].get();
               var menuSc = gm && gm.scenes && gm.scenes.h ? gm.scenes.h[3] : null;
@@ -7444,6 +7446,9 @@
     var Script    = HX["com.stencyl.behavior.Script"];
     var GameModel = HX["com.stencyl.models.GameModel"];
     if (!Engine || !Script) return;
+    if (Engine.engine && typeof Engine.engine.unpause === "function") {
+      try { Engine.engine.unpause(); } catch (e) {}
+    }
 
     // Sync full-bleed ambient arena backdrop behind the 16:9 fight canvas (eliminates black sidebars!)
     try {
@@ -7609,6 +7614,9 @@
     var Script    = HX["com.stencyl.behavior.Script"];
     var GameModel = HX["com.stencyl.models.GameModel"];
     if (!Engine || !Script) return;
+    if (Engine.engine && typeof Engine.engine.unpause === "function") {
+      try { Engine.engine.unpause(); } catch (e) {}
+    }
 
     var ga = Engine.engine;
     var rawP1 = Number(fighterId) || 1;

@@ -245,25 +245,9 @@
     }
   }
 
-  var prewarmRunning = false;
-  function prewarmFighters(list) {
-    if (prewarmRunning || !Array.isArray(list) || !list.length) return;
-    prewarmRunning = true;
-    var idx = 0;
-    function step() {
-      if (idx >= list.length) {
-        prewarmRunning = false;
-        return;
-      }
-      var f = list[idx++];
-      if (f && f.sprites) {
-        renderFighterFaceOff(null, f, true);
-        renderFighterFaceOff(null, f, false);
-      }
-      setTimeout(step, 55);
-    }
-    setTimeout(step, 120);
-  }
+  // Disabled background prewarming so opening Fight Now never saturates the browser's network queue
+  // with 128+ limb PNGs ahead of the background and portraits!
+  function prewarmFighters() {}
 
   var limbCache = {};
   function loadFighterLimbs(fighter, isP1, cb) {

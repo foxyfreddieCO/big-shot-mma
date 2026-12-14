@@ -345,10 +345,6 @@
       if (screens[k]) screens[k].hidden = (k !== name);
     });
 
-    // Keep the underlying OpenFL canvas hidden while in menus so the yellow boxing-glove preloader NEVER peeks through!
-    var nc = el("noncontent");
-    if (nc) nc.style.visibility = (name === "in_fight") ? "visible" : "hidden";
-
     if (name !== "in_fight" && typeof window.stopAllFightAudio === "function") {
       window.stopAllFightAudio();
     }
@@ -1742,6 +1738,7 @@
     fadeWithAction: fadeWithAction,
     hideAllMenusForFight: function () {
       uiState.inFight = true;
+      window.__FIGHT_LAUNCH_GRACE_UNTIL__ = Date.now() + 3000;
       showScreen("in_fight");
       var sm = document.getElementById("story-career-modal");
       if (sm && !window.__STORY_CAREER_OPEN__) {
@@ -1754,6 +1751,9 @@
       showScreen("main");
     },
     setMainMenuVisible: function (visible) {
+      if (Date.now() < (window.__FIGHT_LAUNCH_GRACE_UNTIL__ || 0)) return;
+      var posterEl = document.getElementById("bsmma-event-poster-overlay");
+      if (window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || (posterEl && posterEl.classList.contains("visible"))) return;
       if (visible && uiState.activeScreen === "in_fight" && !window.__STORY_CAREER_OPEN__) {
         uiState.inFight = false;
         if (window.__ONLINE_FIGHT_ACTIVE__ && window.BSMMA_ONLINE_UI) {
@@ -1764,6 +1764,9 @@
       }
     },
     syncCanvasState: function (isInFight) {
+      if (Date.now() < (window.__FIGHT_LAUNCH_GRACE_UNTIL__ || 0)) return;
+      var posterEl = document.getElementById("bsmma-event-poster-overlay");
+      if (window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || (posterEl && posterEl.classList.contains("visible"))) return;
       if (!isInFight && uiState.inFight && uiState.activeScreen === "in_fight" && !window.__STORY_CAREER_OPEN__) {
         uiState.inFight = false;
         if (window.__ONLINE_FIGHT_ACTIVE__ && window.BSMMA_ONLINE_UI) {
