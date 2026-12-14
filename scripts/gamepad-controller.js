@@ -84,17 +84,20 @@
   var toastEl = null;
   var toastTimer = null;
   var usingGamepad = false;
-  var isPlayStationPad = false;
+  var padType = "xbox"; // "xbox" | "playstation" | "nintendo"
 
-  function detectPlayStation(gp) {
-    if (!gp || !gp.id) return false;
-    return /sony|playstation|dualsense|dualshock|wireless controller|054c/i.test(String(gp.id));
+  function detectPadType(gp) {
+    if (!gp || !gp.id) return "xbox";
+    var id = String(gp.id);
+    if (/nintendo|pro controller|joy-con|switch|057e/i.test(id)) return "nintendo";
+    if (/sony|playstation|dualsense|dualshock|wireless controller|054c/i.test(id)) return "playstation";
+    return "xbox";
   }
 
   function setUsingGamepad(active, gp) {
     usingGamepad = !!active;
     window.__BSMMA_USING_GAMEPAD__ = usingGamepad;
-    if (active && gp) isPlayStationPad = detectPlayStation(gp);
+    if (active && gp) padType = detectPadType(gp);
   }
 
   // Real physical keyboard or touch input switches prompts back from controller -> keyboard/touch
@@ -295,16 +298,19 @@
 
       if (bA || bB || bX || bY || bLB || bRB || bLT || bRT || bStart || bL3 || dUp || dDown || dLeft || dRight) {
         if (!usingGamepad) setUsingGamepad(true, gp);
-        else isPlayStationPad = detectPlayStation(gp);
+        else padType = detectPadType(gp);
       }
 
       if (inMenu) {
+        var isNin = (padType === "nintendo");
+        var mConfirm = isNin ? bB : bA; // Nintendo: physical A (right, btn 1) confirms; B (bottom, btn 0) goes back
+        var mBack    = isNin ? bA : bB;
         repeatMenuDir(st, 38, dUp, now);
         repeatMenuDir(st, 40, dDown, now);
         repeatMenuDir(st, 37, dLeft, now);
         repeatMenuDir(st, 39, dRight, now);
-        tapEdgeKey(st, "m_a", bA, 13);
-        tapEdgeKey(st, "m_b", bB, 27);
+        tapEdgeKey(st, "m_a", mConfirm, 13);
+        tapEdgeKey(st, "m_b", mBack, 27);
         tapEdgeKey(st, "m_start", bStart, 13);
 
         // Fight Now, Online Room & Post-Fight Stats controller shortcuts!
@@ -416,9 +422,21 @@
   window.BSMMA_GAMEPAD = {
     getConnectedCount: function () { return getActiveGamepads().length; },
     isActive: function () { return !!usingGamepad && getActiveGamepads().length > 0; },
-    isPlayStation: function () { return !!isPlayStationPad; },
+    getPadType: function () { return padType; },
+    isPlayStation: function () { return padType === "playstation"; },
+    isNintendo: function () { return padType === "nintendo"; },
     btnLabel: function (kind) {
-      var ps = !!isPlayStationPad;
+      if (padType === "nintendo") {
+        if (kind === "confirm") return "B";
+        if (kind === "drive")   return "A / D-UP";
+        if (kind === "sub")     return "A / L3";
+        if (kind === "block")   return "L / ZL";
+        if (kind === "punches") return "Y / X";
+        if (kind === "hk")      return "R";
+        if (kind === "lk")      return "ZR";
+        return "B";
+      }
+      var ps = (padType === "playstation");
       if (kind === "confirm") return ps ? "X" : "A";
       if (kind === "drive")   return ps ? "O / D-UP" : "B / D-UP";
       if (kind === "sub")     return ps ? "O / L3" : "B / L3";
