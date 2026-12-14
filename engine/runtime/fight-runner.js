@@ -237,21 +237,20 @@
     var m = touchBits;
     var grpSub = simState && simState.grp && simState.grp.phase === "sub";
     var grpGnp = simState && simState.grp && simState.grp.phase === "gnp";
-    if (keysDown[65]) m |= BTN.LEFT;  // A
-    if (keysDown[68]) m |= BTN.RIGHT; // D
     if (grpSub || grpGnp) {
-      if (keysDown[37]) m |= BTN.LEFT;
-      if (keysDown[39]) m |= BTN.RIGHT;
+      if (keysDown[37] || keysDown[65]) m |= BTN.LEFT;
+      if (keysDown[39] || keysDown[68]) m |= BTN.RIGHT;
     } else {
-      if (keysDown[39]) m |= BTN.JAB;   // ArrowRight = Jab (classic Big Shot controls)
-      if (keysDown[37]) m |= BTN.CROSS; // ArrowLeft  = Cross
+      // Classic Big Shot MMA 1P controls: ArrowRight = Jab, ArrowLeft = Cross, X = Uppercut, Z = Block/Retreat, A/Down = Low Kick, S/Up = High Kick!
+      if (keysDown[39]) m |= BTN.JAB;
+      if (keysDown[37]) m |= BTN.CROSS;
+      if (keysDown[65] || keysDown[40]) m |= BTN.LOW;
+      if (keysDown[83] || keysDown[38]) m |= BTN.HIGH;
     }
-    if (keysDown[88]) m |= BTN.UPPER;   // X = Uppercut
-    if (keysDown[90]) m |= BTN.BLOCK;   // Z = Block
-    if (keysDown[38] || keysDown[83]) m |= BTN.HIGH; // Up / S = High Kick
-    if (keysDown[40]) m |= BTN.LOW;     // Down = Low Kick
+    if (keysDown[88]) m |= BTN.UPPER;      // X = Uppercut
+    if (keysDown[90]) m |= BTN.BLOCK;      // Z = Block & Retreat
     if (keysDown[32] || keysDown[13]) m |= BTN.GETUP; // Space / Enter = Get-Up / Sprawl / Escape / Deny
-    if (keysDown[71]) m |= BTN.TAKEDOWN; // G = Takedown / Drive / Submit
+    if (keysDown[71]) m |= BTN.TAKEDOWN;   // G = Takedown / Drive / Submit
     return m;
   }
 

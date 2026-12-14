@@ -192,7 +192,7 @@
         // Fallback face-off image (CAFs or while PNGs load)
         var fb = rigAsset && rigAsset.fallbackImg;
         if (isReady(fb)) {
-          var fh = 115 * (f.heightScale || 1.0);
+          var fh = 210 * (f.heightScale || 1.0);
           var fw = fh * (fb.naturalWidth / fb.naturalHeight);
           ctx.rotate(((pose["root.rot"] || 0) + (pose.torso || 0)) * dir * Math.PI / 180);
           ctx.drawImage(fb, -fw * 0.5, -fh * 0.78, fw, fh);
@@ -281,38 +281,92 @@
       }
     }
 
-    function drawBar(x, y, w, h, pct, trailPct, alignRight, fillTop, fillBot, name) {
+    // Classic 16-bit UFC 5 Rounded Bevel Frame helper
+    function drawUfcFrame(x, y, w, h, borderCol, innerCol, bgCol) {
+      ctx.fillStyle = borderCol || "#000000";
+      ctx.fillRect(x + 1, y, w - 2, h);
+      ctx.fillRect(x, y + 1, w, h - 2);
+      ctx.fillStyle = innerCol || "#5b677a";
+      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+      ctx.fillStyle = bgCol || "#0b101a";
+      ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+    }
+
+    function drawBar(x, y, w, h, pct, trailPct, alignRight, hiCol, midCol, darkCol, name) {
       pct = Math.max(0, Math.min(1, pct));
       trailPct = Math.max(pct, Math.min(1, trailPct || pct));
-      ctx.fillStyle = "#0b101a";
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = "#000000";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, w, h);
-      ctx.strokeStyle = "#5b677a";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+      drawUfcFrame(x, y, w, h, "#000000", "#5b677a", "#0b101a");
 
-      var iw = w - 6, ih = h - 6;
+      var ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6;
       var tw = Math.round(iw * trailPct), fw = Math.round(iw * pct);
-      ctx.fillStyle = "#facc15";
-      ctx.fillRect(alignRight ? (x + w - 3 - tw) : (x + 3), y + 3, tw, ih);
-      var grad = ctx.createLinearGradient(0, y + 3, 0, y + 3 + ih);
-      grad.addColorStop(0, fillTop);
-      grad.addColorStop(1, fillBot);
-      ctx.fillStyle = grad;
-      ctx.fillRect(alignRight ? (x + w - 3 - fw) : (x + 3), y + 3, fw, ih);
+      if (tw > fw) {
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(alignRight ? (ix + iw - tw) : ix, iy, tw, ih);
+      }
+      if (fw > 0) {
+        var fx0 = alignRight ? (ix + iw - fw) : ix;
+        ctx.fillStyle = midCol;
+        ctx.fillRect(fx0, iy, fw, ih);
+        // Classic 16-bit glossy top highlight & bottom shade
+        ctx.fillStyle = hiCol;
+        ctx.fillRect(fx0, iy, fw, Math.max(2, Math.floor(ih * 0.30)));
+        ctx.fillStyle = darkCol;
+        ctx.fillRect(fx0, iy + ih - Math.max(2, Math.floor(ih * 0.25)), fw, Math.max(2, Math.floor(ih * 0.25)));
+      }
 
       if (name) {
-        ctx.font = "900 11px Calibri, 'Segoe UI', sans-serif";
+        ctx.font = "900 " + (h >= 18 ? 11 : 9) + "px Calibri, 'Segoe UI', sans-serif";
         ctx.textAlign = alignRight ? "right" : "left";
         ctx.textBaseline = "middle";
         var tx = alignRight ? (x + w - 8) : (x + 8);
+        var ty = y + Math.round(h * 0.5) + 0.5;
         ctx.fillStyle = "#000000";
-        ctx.fillText(name, tx + 1, y + h * 0.5 + 1);
+        ctx.fillText(name, tx - 1, ty); ctx.fillText(name, tx + 1, ty);
+        ctx.fillText(name, tx, ty - 1); ctx.fillText(name, tx, ty + 1);
         ctx.fillStyle = "#ffffff";
-        ctx.fillText(name, tx, y + h * 0.5);
+        ctx.fillText(name, tx, ty);
       }
+    }
+
+    function drawMiniPill(x, y, w, h, pct, alignRight, hiCol, midCol, darkCol, label, labelCol) {
+      drawBar(x, y, w, h, pct, 0, alignRight, hiCol, midCol, darkCol, null);
+      if (label) {
+        ctx.font = "900 8px Calibri, 'Segoe UI', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        var cx = x + w * 0.5, cy = y + h * 0.5 + 0.5;
+        ctx.fillStyle = "#000000";
+        ctx.fillText(label, cx + 1, cy + 1);
+        ctx.fillStyle = labelCol || "#ffffff";
+        ctx.fillText(label, cx, cy);
+      }
+    }
+
+    function drawCapsuleBar(x, y, w, h, pct, isP2, promptStr) {
+      drawUfcFrame(x, y, w, h, "#000000", "#5b677a", "#0b101a");
+      // Iconic P1 Crimson / P2 Blue side pip
+      ctx.fillStyle = isP2 ? "#2563eb" : "#e11d38";
+      ctx.fillRect(x + 3, y + 3, 10, h - 6);
+      ctx.fillStyle = isP2 ? "#60a5fa" : "#ff4d6d";
+      ctx.fillRect(x + 3, y + 3, 10, 4);
+
+      var tx = x + 15, ty = y + 3, tw = w - 18, th = h - 6;
+      var fw = Math.round(tw * Math.max(0, Math.min(1, pct)));
+      if (fw > 0) {
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillRect(tx, ty, fw, th);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(tx, ty, fw, 4);
+        ctx.fillStyle = "#b45309";
+        ctx.fillRect(tx, ty + th - 4, fw, 4);
+      }
+      ctx.font = "900 10px Calibri, 'Segoe UI', sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      var cx = tx + tw * 0.5, cy = ty + th * 0.5 + 0.5;
+      ctx.fillStyle = "#000000";
+      ctx.fillText(promptStr, cx - 1, cy); ctx.fillText(promptStr, cx + 1, cy);
+      ctx.fillText(promptStr, cx, cy - 1); ctx.fillText(promptStr, cx, cy + 1);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(promptStr, cx, cy);
     }
 
     function drawSubmissionWheel(g, wCfg) {
@@ -356,46 +410,66 @@
         else fx.trailHp[i] = Math.max(s.f[i].hp, fx.trailHp[i] - 0.35);
       }
 
-      // Health bars
+      // Classic 16-bit UFC 5 Health Bars (Crimson P1, Blue P2)
       var p1N = (meta && meta.p1Name) || "PLAYER 1";
       var p2N = (meta && meta.p2Name) || "PLAYER 2";
-      drawBar(L.p1Health.x, L.p1Health.y, L.p1Health.w, L.p1Health.h, s.f[0].hp / s.f[0].maxHp, fx.trailHp[0] / s.f[0].maxHp, false, "#ef4444", "#991b1b", p1N);
-      drawBar(L.p2Health.x, L.p2Health.y, L.p2Health.w, L.p2Health.h, s.f[1].hp / s.f[1].maxHp, fx.trailHp[1] / s.f[1].maxHp, true,  "#3b82f6", "#1d4ed8", p2N);
+      drawBar(L.p1Health.x, L.p1Health.y, L.p1Health.w, L.p1Health.h, s.f[0].hp / s.f[0].maxHp, fx.trailHp[0] / s.f[0].maxHp, false, "#fca5a5", "#e11d38", "#7f1d1d", p1N);
+      drawBar(L.p2Health.x, L.p2Health.y, L.p2Health.w, L.p2Health.h, s.f[1].hp / s.f[1].maxHp, fx.trailHp[1] / s.f[1].maxHp, true,  "#93c5fd", "#2563eb", "#1e3a8a", p2N);
 
-      // Kick Cooldown + Guard Bars
+      // Row 2: Kick Stamina Pill & Guard Integrity Bar
       if (!s.cfg.rules.noKicks) {
-        drawBar(L.p1KickCd.x, L.p1KickCd.y, L.p1KickCd.w, L.p1KickCd.h, 1 - s.f[0].cooldowns.kick / 42, 0, false, "#67e8f9", "#0891b2");
-        drawBar(L.p2KickCd.x, L.p2KickCd.y, L.p2KickCd.w, L.p2KickCd.h, 1 - s.f[1].cooldowns.kick / 42, 0, true,  "#67e8f9", "#0891b2");
+        var rdy1 = s.f[0].cooldowns.kick <= 0, rdy2 = s.f[1].cooldowns.kick <= 0;
+        drawMiniPill(L.p1KickCd.x, L.p1KickCd.y, L.p1KickCd.w, L.p1KickCd.h, 1 - s.f[0].cooldowns.kick / 42, false,
+          rdy1 ? "#67e8f9" : "#fef08a", rdy1 ? "#06b6d4" : "#f59e0b", rdy1 ? "#0e7490" : "#b45309");
+        drawMiniPill(L.p2KickCd.x, L.p2KickCd.y, L.p2KickCd.w, L.p2KickCd.h, 1 - s.f[1].cooldowns.kick / 42, true,
+          rdy2 ? "#67e8f9" : "#fef08a", rdy2 ? "#06b6d4" : "#f59e0b", rdy2 ? "#0e7490" : "#b45309");
       }
-      drawBar(L.p1Guard.x, L.p1Guard.y, L.p1Guard.w, L.p1Guard.h, s.f[0].guard / 100, 0, false, s.f[0].guardBroken ? "#ef4444" : "#cbd5e1", s.f[0].guardBroken ? "#7f1d1d" : "#475569");
-      drawBar(L.p2Guard.x, L.p2Guard.y, L.p2Guard.w, L.p2Guard.h, s.f[1].guard / 100, 0, true,  s.f[1].guardBroken ? "#ef4444" : "#cbd5e1", s.f[1].guardBroken ? "#7f1d1d" : "#475569");
+      var gb1 = s.f[0].guardBroken > 0, gb2 = s.f[1].guardBroken > 0;
+      drawMiniPill(L.p1Guard.x, L.p1Guard.y, L.p1Guard.w, L.p1Guard.h, gb1 ? 1 : s.f[0].guard / 100, false,
+        gb1 ? "#fca5a5" : "#e2e8f0", gb1 ? "#ef4444" : "#94a3b8", gb1 ? "#7f1d1d" : "#475569", gb1 ? "GUARD BROKEN!" : null, "#fef08a");
+      drawMiniPill(L.p2Guard.x, L.p2Guard.y, L.p2Guard.w, L.p2Guard.h, gb2 ? 1 : s.f[1].guard / 100, true,
+        gb2 ? "#fca5a5" : "#e2e8f0", gb2 ? "#ef4444" : "#94a3b8", gb2 ? "#7f1d1d" : "#475569", gb2 ? "GUARD BROKEN!" : null, "#fef08a");
 
-      // Broadcast Clock
-      var c = L.clock;
-      ctx.fillStyle = "#0b101a"; ctx.fillRect(c.x, c.y, c.w, c.h);
-      ctx.strokeStyle = "#e10e2d"; ctx.lineWidth = 2; ctx.strokeRect(c.x, c.y, c.w, c.h);
-      var remSec = Math.max(0, Math.ceil((s.cfg.roundFrames - s.roundFrame) / 60));
-      var mm = Math.floor(remSec / 60), ss = remSec % 60;
-      ctx.font = "900 10px Calibri, 'Segoe UI', sans-serif";
-      ctx.textAlign = "center"; ctx.fillStyle = "#ffee00";
-      ctx.fillText("RD " + s.round + "/" + s.cfg.rounds, c.x + c.w / 2, c.y + 11);
-      ctx.font = "900 16px Calibri, 'Segoe UI', sans-serif";
-      ctx.fillStyle = remSec <= 10 ? "#ff4d6d" : "#ffffff";
-      ctx.fillText(mm + ":" + (ss < 10 ? "0" : "") + ss, c.x + c.w / 2, c.y + 26);
-
-      // Combo Badges
-      for (var ci = 0; ci < 2; ci++) {
-        if (s.f[ci].combo >= 2) {
-          var cb = ci === 0 ? L.p1Combo : L.p2Combo;
-          ctx.fillStyle = "rgba(11,16,26,0.9)"; ctx.fillRect(cb.x, cb.y, cb.w, cb.h);
-          ctx.strokeStyle = "#ffee00"; ctx.lineWidth = 1; ctx.strokeRect(cb.x, cb.y, cb.w, cb.h);
-          ctx.font = "900 11px Calibri, 'Segoe UI', sans-serif";
-          ctx.textAlign = "center"; ctx.fillStyle = "#ffee00";
-          ctx.fillText(s.f[ci].combo + "x COMBO", cb.x + cb.w / 2, cb.y + cb.h / 2 + 1);
+      // Row 3: Classic ROCKED! / ADRENALINE! Status Pills
+      var flash = (Math.floor(s.frame / 8) % 2 === 0);
+      for (var stI = 0; stI < 2; stI++) {
+        var sf = s.f[stI], sw = stI === 0 ? L.p1Status : L.p2Status;
+        if (sf.rocked > 0) {
+          drawMiniPill(sw.x, sw.y, sw.w, sw.h, Math.min(1, sf.rocked / 170), stI === 1,
+            "#fef08a", flash ? "#facc15" : "#f59e0b", "#b45309", "ROCKED!", "#ffffff");
+        } else if (sf.hp > 0 && sf.hp / sf.maxHp <= 0.25) {
+          drawMiniPill(sw.x, sw.y, sw.w, sw.h, 1, stI === 1,
+            "#fca5a5", flash ? "#ef4444" : "#b91c1c", "#7f1d1d", "ADRENALINE!", "#fef08a");
         }
       }
 
-      // Dynamic Capsule Bar (Knockdown Get-Up / Sprawl / Escape / Submission Deny)
+      // Classic UFC Broadcast Clock (centered top with crimson header stripe)
+      var c = L.clock;
+      drawUfcFrame(c.x, c.y, c.w, c.h, "#000000", "#5b677a", "#0b101a");
+      ctx.fillStyle = "#e10e2d";
+      ctx.fillRect(c.x + 3, c.y + 3, c.w - 6, 12);
+      var remSec = Math.max(0, Math.ceil((s.cfg.roundFrames - s.roundFrame) / 60));
+      var mm = Math.floor(remSec / 60), ss = remSec % 60;
+      ctx.font = "900 9px Calibri, 'Segoe UI', sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("ROUND " + s.round + " / " + s.cfg.rounds, c.x + c.w / 2, c.y + 9.5);
+      ctx.font = "900 16px Calibri, 'Segoe UI', sans-serif";
+      ctx.fillStyle = remSec <= 10 ? (flash ? "#ff4d6d" : "#ffee00") : "#ffffff";
+      ctx.fillText(mm + ":" + (ss < 10 ? "0" : "") + ss, c.x + c.w / 2, c.y + 25.5);
+
+      // Classic Combo Pills (both P1 & P2 sides)
+      for (var ci = 0; ci < 2; ci++) {
+        if (s.f[ci].combo >= 2) {
+          var cb = ci === 0 ? L.p1Combo : L.p2Combo;
+          drawUfcFrame(cb.x, cb.y, cb.w, cb.h, "#000000", "#facc15", "#0b101a");
+          ctx.font = "900 10px Calibri, 'Segoe UI', sans-serif";
+          ctx.textAlign = "center"; ctx.fillStyle = "#ffee00";
+          ctx.fillText(s.f[ci].combo + "x COMBO", cb.x + cb.w / 2, cb.y + cb.h / 2 + 0.5);
+        }
+      }
+
+      // Classic 16-bit Knockdown / Sprawl / Escape / Submission Deny Capsule Bar
       var cap = L.capsule;
       var gpOn = !!(typeof window !== "undefined" && window.BSMMA_GAMEPAD && window.BSMMA_GAMEPAD.isActive());
       var btnC = gpOn ? window.BSMMA_GAMEPAD.btnLabel("confirm") : "SPACE";
@@ -406,20 +480,20 @@
         var df = s.f[s.countFighter];
         var cnt = Math.min(10, Math.floor(df.downFrames / 60) + 1);
         var pStr = df.idx === myIdx ? ("MASH " + btnC + " TO GET UP! (" + cnt + ")") : ("REF COUNT: " + cnt);
-        drawBar(cap.x, cap.y, cap.w, cap.h, df.downTaps / Math.max(1, df.downNeed), 0, false, "#facc15", "#b45309", pStr);
+        drawCapsuleBar(cap.x, cap.y, cap.w, cap.h, df.downTaps / Math.max(1, df.downNeed), df.idx === 1, pStr);
       } else if (s.grp.phase === "sprawl") {
         var amTop = (s.grp.attacker === myIdx);
         var pctSp = (amTop ? s.grp.sprawlMeter : (100 - s.grp.sprawlMeter)) / 100;
-        drawBar(cap.x, cap.y, cap.w, cap.h, pctSp, 0, false, amTop ? "#ef4444" : "#38bdf8", amTop ? "#991b1b" : "#0369a1",
+        drawCapsuleBar(cap.x, cap.y, cap.w, cap.h, pctSp, !amTop,
           amTop ? ("MASH " + btnD + " TO DRIVE TAKEDOWN!") : ("MASH " + btnC + " TO SPRAWL!"));
       } else if (s.grp.phase === "gnp") {
         var amTopG = (s.grp.attacker === myIdx);
-        drawBar(cap.x, cap.y, cap.w, cap.h, s.grp.escapeMeter / 100, 0, false, "#38bdf8", "#0369a1",
+        drawCapsuleBar(cap.x, cap.y, cap.w, cap.h, s.grp.escapeMeter / 100, s.grp.attacker === 0,
           amTopG ? "G&P: ←/→ PUNCH • G: SUB" : ("HOLD Z BLOCK • MASH " + btnC + " ESCAPE"));
       } else if (s.grp.phase === "sub_deny") {
         var amTopD = (s.grp.attacker === myIdx);
         var remF = Math.max(0, 1 - s.grp.subDenyFrames / Math.max(1, s.grp.subDenyMax));
-        drawBar(cap.x, cap.y, cap.w, cap.h, remF, 0, false, "#ffee00", "#e10e2d",
+        drawCapsuleBar(cap.x, cap.y, cap.w, cap.h, remF, s.grp.attacker === 0,
           amTopD ? "LOCKING SUBMISSION..." : ("SUB ATTEMPT! PRESS " + btnC + " TO DENY!"));
       } else if (s.grp.phase === "sub") {
         drawSubmissionWheel(s.grp, L.subWheel);

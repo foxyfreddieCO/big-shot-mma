@@ -26,36 +26,36 @@
   var MOVES = {
     jab: {
       id: "jab", anim: "jab", input: "jab", kind: "strike", tags: ["punch", "lead"],
-      startup: 4, active: 2, recovery: 10,
-      hitHeight: "high", reach: [8, 60], damage: 2, guardDamage: 14, stun: 3, power: false,
-      hitstun: 14, blockstun: 9, pushback: 2.2, lunge: 4, hitstop: 3,
+      startup: 4, active: 3, recovery: 10,
+      hitHeight: "high", reach: [12, 118], damage: 2, guardDamage: 14, stun: 3, power: false,
+      hitstun: 14, blockstun: 9, pushback: 3.4, lunge: 16, hitstop: 3,
       cancels: [{ into: "cross", from: 5, to: 14 }, { into: "uppercut", from: 5, to: 14 }]
     },
     cross: {
       id: "cross", anim: "cross", input: "cross", kind: "strike", tags: ["punch", "rear"],
       startup: 6, active: 3, recovery: 13,
-      hitHeight: "high", reach: [8, 66], damage: 4, guardDamage: 20, stun: 10, power: true,
-      hitstun: 18, blockstun: 12, pushback: 3.4, lunge: 7, hitstop: 5,
+      hitHeight: "high", reach: [12, 128], damage: 4, guardDamage: 20, stun: 10, power: true,
+      hitstun: 18, blockstun: 12, pushback: 4.8, lunge: 22, hitstop: 5,
       cancels: [{ into: "uppercut", from: 8, to: 18 }]
     },
     uppercut: {
       id: "uppercut", anim: "uppercut", input: "uppercut", kind: "strike", tags: ["punch", "rear"],
       startup: 8, active: 3, recovery: 17,
-      hitHeight: "high", reach: [6, 50], damage: 4, guardDamage: 28, stun: 14, power: true,
-      hitstun: 20, blockstun: 14, pushback: 3.0, lunge: 5, hitstop: 6, cancels: []
+      hitHeight: "high", reach: [10, 108], damage: 4, guardDamage: 28, stun: 14, power: true,
+      hitstun: 20, blockstun: 14, pushback: 4.4, lunge: 18, hitstop: 6, cancels: []
     },
     low_kick: {
       id: "low_kick", anim: "low_kick", input: "low", kind: "kick", tags: ["kick", "low"],
       startup: 8, active: 3, recovery: 17,
-      hitHeight: "low", reach: [10, 72], damage: 2, guardDamage: 16, stun: 0, power: false,
-      hitstun: 16, blockstun: 10, pushback: 2.6, lunge: 3, hitstop: 4,
+      hitHeight: "low", reach: [14, 138], damage: 2, guardDamage: 16, stun: 0, power: false,
+      hitstun: 16, blockstun: 10, pushback: 3.8, lunge: 14, hitstop: 4,
       cooldown: 42, cooldownGroup: "kick", cancels: []
     },
     high_kick: {
       id: "high_kick", anim: "high_kick", input: "high", kind: "kick", tags: ["kick", "high"],
       startup: 11, active: 3, recovery: 22,
-      hitHeight: "high", reach: [10, 76], damage: 4, guardDamage: 26, stun: 12, power: true,
-      hitstun: 22, blockstun: 14, pushback: 3.6, lunge: 3, hitstop: 7,
+      hitHeight: "high", reach: [14, 146], damage: 4, guardDamage: 26, stun: 12, power: true,
+      hitstun: 22, blockstun: 14, pushback: 5.2, lunge: 16, hitstop: 7,
       cooldown: 42, cooldownGroup: "kick", cancels: []
     }
   };

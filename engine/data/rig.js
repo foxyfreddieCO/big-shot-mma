@@ -25,9 +25,9 @@
 
   var SHARED = {
     // Reference vertical metrics (sprite px) used for hurtboxes & height scaling.
-    groundOffset: 42,      // hip origin -> sole of foot
+    groundOffset: 98,      // hip origin -> sole of foot (full-size chunky 16-bit fighters!)
     headTopOffset: -151,   // hip origin -> top of head (approx)
-    worldScale: 0.5        // sprite px -> world px (world is the 338px-tall logical canvas)
+    worldScale: 0.94       // near-1:1 sprite px -> world px on 640x360 native 16:9 canvas
   };
 
   // Layout per facing. Numbers are legacy-verified (see fighter-renderer.js / old grappling rig).

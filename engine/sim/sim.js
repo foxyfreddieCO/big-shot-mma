@@ -24,10 +24,10 @@
     seed: 12345, rounds: 3, roundSeconds: 90, breakSeconds: 4, introFrames: 150,
     difficulty: 2, twoPlayer: false,
     rules: { noKicks: false, kicksOnly: false, oneShot: false, sparring: false, noGrappling: false },
-    stage: { minX: 48, maxX: 592, groundY: 294, startX: [248, 392] },
+    stage: { minX: 68, maxX: 572, groundY: 326, startX: [232, 408] },
     maxKdPerRound: 3
   };
-  var BODY_RADIUS = 13;
+  var BODY_RADIUS = 26;
   var BUFFER_FRAMES = 8;
   var COUNT_FRAMES = 600;      // 10-count
   var GETUP_ANIM_FRAMES = 34;
@@ -137,7 +137,7 @@
 
     switch (f.state) {
       case "idle":
-      case "walk": updateNeutral(s, f, input, pressed); break;
+      case "walk": updateNeutral(s, f, input, pressed, opp); break;
       case "attack": updateAttack(s, f); break;
       case "hitstun":
         f.hitstun--; f.vx *= 0.82;
@@ -165,23 +165,50 @@
 
   function setState(f, state) { f.state = state; f.stateFrame = 0; if (state !== "attack") { f.move = null; } }
 
-  function updateNeutral(s, f, input, pressed) {
-    var speedMul = 0.82 + f.stats.speed * 0.036;           // speed 5 => 1.0
-    if (f.rocked > 0) speedMul *= 0.55;
-    var dir = ((input & BTN.RIGHT) ? 1 : 0) - ((input & BTN.LEFT) ? 1 : 0);
+  function updateNeutral(s, f, input, pressed, opp) {
+    // Classic Big Shot Boxing/MMA movement:
+    // - Holding Block (Z) raises guard AND steps back defensively (tapping while rocked scoots back faster!).
+    // - Throwing a punch/kick automatically steps forward into range (lunge in updateAttack).
+    // - When neither blocking nor attacking, subtle natural footwork keeps fighters in active striking range.
+    var speedMul = 0.85 + f.stats.speed * 0.035;
+    if (f.rocked > 0) speedMul *= 0.65;
+    var wasBlocking = f.blocking;
     f.blocking = !!(input & BTN.BLOCK) && f.guardBroken === 0;
-    // Start a buffered attack (not while holding block — block wins ties)
+
     if (f.buf && !f.blocking) {
       var m = NS.moves.defs[f.buf.move];
       if (m && canStartMove(s, f, m)) { startMove(s, f, m.id); return; }
     }
+
+    if (f.blocking) {
+      // Classic Block & Retreat: tapping Block gives a crisp defensive backstep, holding drifts gently back
+      var backImpulse = (!wasBlocking || (pressed & BTN.BLOCK)) ? (f.rocked > 0 ? 5.2 : 3.2) : 1.05;
+      f.vx = -f.facing * backImpulse * speedMul;
+      f.walkDir = -1;
+      if (f.state !== "walk") setState(f, "walk");
+      return;
+    }
+
+    var dir = ((input & BTN.RIGHT) ? 1 : 0) - ((input & BTN.LEFT) ? 1 : 0);
     if (dir !== 0) {
       var toward = (dir === f.facing);
-      var v = (toward ? 1.35 : 1.0) * speedMul * (f.blocking ? 0.6 : 1);
-      f.vx = dir * v; f.walkDir = toward ? 1 : -1;
+      f.vx = dir * (toward ? 1.45 : 1.15) * speedMul;
+      f.walkDir = toward ? 1 : -1;
       if (f.state !== "walk") setState(f, "walk");
+    } else if (opp && !isBusyDown(opp)) {
+      // Natural classic pocket drift: gently close big gaps (> 150px) so exchanges flow without manual walking
+      var gap = Math.abs(opp.x - f.x);
+      if (gap > 155) {
+        f.vx = f.facing * 0.85 * speedMul;
+        f.walkDir = 1;
+        if (f.state !== "walk") setState(f, "walk");
+      } else {
+        f.vx *= 0.72;
+        f.walkDir = 0;
+        if (f.state !== "idle") setState(f, "idle");
+      }
     } else {
-      f.vx *= 0.7; f.walkDir = 0;
+      f.vx *= 0.72; f.walkDir = 0;
       if (f.state !== "idle") setState(f, "idle");
     }
   }
@@ -366,7 +393,7 @@
     var atk = s.f[atkIdx], def = s.f[1 - atkIdx];
     if (!isActionable(atk) || isBusyDown(def) || atk.cooldowns.takedown > 0) return false;
     var dist = Math.abs(def.x - atk.x);
-    if (dist > 155) return false;
+    if (dist > 220) return false;
     var g = s.grp;
     g.phase = "sprawl"; g.attacker = atkIdx; g.frame = 0;
     g.midX = U.clamp((atk.x + def.x) * 0.5, s.cfg.stage.minX + 60, s.cfg.stage.maxX - 60);

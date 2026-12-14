@@ -85,7 +85,7 @@
 
     var dist = Math.abs(o.x - f.x);
     // Occasional takedown attempts scaled by takedown stat
-    if (!s.cfg.rules.noGrappling && f.cooldowns.takedown <= 0 && dist <= 130) {
+    if (!s.cfg.rules.noGrappling && f.cooldowns.takedown <= 0 && dist <= 190) {
       ai.tdTimer++;
       var tdFreq = Math.max(540, 1560 - f.stats.takedown * 105);
       if (ai.tdTimer >= tdFreq) {
@@ -96,7 +96,7 @@
     var toward = o.x >= f.x ? BTN.RIGHT : BTN.LEFT, away = toward === BTN.RIGHT ? BTN.LEFT : BTN.RIGHT;
 
     // ---- react to an incoming strike (once, at its startup) ----
-    if (o.state === "attack" && o.moveFrame === 1 && dist < 95) {
+    if (o.state === "attack" && o.moveFrame === 1 && dist < 160) {
       var reactChance = diff === 1 ? 0.22 : (diff === 2 ? 0.42 : 0.62);
       if (rnd(s) < reactChance) { ai.plan = "block"; ai.planFrames = 18 + Math.floor(rnd(s) * 14); }
     }
@@ -105,8 +105,8 @@
     ai.planFrames--;
     if (ai.planFrames <= 0) {
       var r = rnd(s);
-      var spacing = 74;
-      if (dist > spacing + 14) {
+      var spacing = 126;
+      if (dist > spacing + 22) {
         ai.plan = r < 0.8 ? "approach" : "wait"; ai.planFrames = 14 + Math.floor(rnd(s) * 22);
       } else {
         var aggr = (f.stats.aggressive ? 0.12 : 0) + (diff - 1) * 0.08;
@@ -123,7 +123,7 @@
       case "retreat": out |= away; break;
       case "block": out |= BTN.BLOCK; break;
       case "attack":
-        if (actionable && dist < 84 && !f.buf) {
+        if (actionable && dist < 146 && !f.buf) {
           var p = rnd(s);
           var kickP = f.stats.kickChance / 100 * 0.35;
           if (!s.cfg.rules.noKicks && p < kickP) out |= (rnd(s) < 0.45 ? BTN.HIGH : BTN.LOW);
