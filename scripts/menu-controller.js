@@ -345,8 +345,12 @@
       if (screens[k]) screens[k].hidden = (k !== name);
     });
 
-    if (name !== "in_fight" && typeof window.stopAllFightAudio === "function") {
-      window.stopAllFightAudio();
+    if (name !== "in_fight") {
+      if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
+      if (window.__BSMMA_VICTORY_ROAR__) {
+        try { window.__BSMMA_VICTORY_ROAR__.pause(); window.__BSMMA_VICTORY_ROAR__.currentTime = 0; } catch (e) {}
+        window.__BSMMA_VICTORY_ROAR__ = null;
+      }
     }
     if (name === "title_splash") {
       renderTitleSplash();
@@ -1830,5 +1834,13 @@
     injectArenaAtmosphere();
     bindEvents();
     showScreen("title_splash");
+    // Pre-build Fight Now portraits & initial 2 fighter face-offs while on Title Splash so Fight Now opens 100% instantly!
+    setTimeout(function () {
+      try {
+        buildPortraitGrids();
+        renderFighterSide("p1", uiState.p1Index, true, false);
+        renderFighterSide("p2", uiState.p2Index, false, false);
+      } catch (e) {}
+    }, 350);
   });
 })();

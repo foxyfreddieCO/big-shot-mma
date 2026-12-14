@@ -3638,7 +3638,24 @@
         try {
           playCrowdRoarSfx(1.0);
           Script.playSoundOnChannel(Script.getSound(107), 1);
-          // Punchy Web Audio finish boom + ref double-clap so G&P TKO & Submissions always hit HARD!
+          // Play the real arena victory crowd roar (sound-185.mp3) so it roars cleanly through wave-off & Post-Fight Stats!
+          if (!window.__BSMMA_MUTED__) {
+            try {
+              if (window.__BSMMA_VICTORY_ROAR__) {
+                window.__BSMMA_VICTORY_ROAR__.pause();
+                window.__BSMMA_VICTORY_ROAR__.currentTime = 0;
+              }
+              var roarSrc = (window.__FILE_ASSETS__ && window.__FILE_ASSETS__["assets/audio/sound-185.mp3"])
+                ? window.__FILE_ASSETS__["assets/audio/sound-185.mp3"]
+                : "./assets/audio/sound-185.mp3";
+              var ra = new Audio(roarSrc);
+              ra.volume = 0.85;
+              window.__BSMMA_VICTORY_ROAR__ = ra;
+              var rp = ra.play();
+              if (rp && typeof rp.catch === "function") rp.catch(function () {});
+            } catch (e2) {}
+          }
+          // Punchy Web Audio finish boom so G&P TKO & Submissions always hit HARD!
           var ctx = getModAudioCtx();
           if (ctx && !window.__BSMMA_MUTED__) {
             var t0 = ctx.currentTime;
@@ -3704,8 +3721,11 @@
               if (window.__ONLINE_FIGHT_ACTIVE__ && typeof window.BSMMA_ONLINE_ON_MATCH_END === "function") {
                 window.BSMMA_ONLINE_ON_MATCH_END(loserSide === 2 ? "host" : "guest");
               }
-              // Pause Stencyl & stop all fight audio BEFORE opening Post-Fight Stats so ZERO bells, rounds, or coach advice fire,
-              // without triggering a premature menu-scene switch!
+              // Clean up grappling canvas FIRST so the 2 grappling fighters NEVER overlay Post-Fight Stats!
+              if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.cleanup === "function") {
+                window.BSMMA_GRAPPLING.cleanup();
+              }
+              // Pause Stencyl & stop Stencyl fight audio BEFORE opening Post-Fight Stats (victory crowd roar keeps playing!)
               if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
               if (Engine && Engine.engine && typeof Engine.engine.pause === "function") {
                 Engine.engine.pause();
@@ -5635,6 +5655,7 @@
         }
         if (typeof window.showPostFightStats === "function" && !state.postFightShown) {
           state.postFightShown = true;
+          if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.cleanup === "function") window.BSMMA_GRAPPLING.cleanup();
           if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
           var summary = buildPostFightStatsSummary(se11Beh, resObj);
           var onRematch = summary.canRematch ? function () {
