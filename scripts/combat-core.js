@@ -3631,6 +3631,31 @@
       shake: function (mag, dur) {
         try { Script.startShakingScreen(mag || 0.007, dur || 0.22); } catch (e) {}
       },
+      crowdRoar: function (intensity) {
+        try { playCrowdRoarSfx(typeof intensity === "number" ? intensity : 0.72); } catch (e) {}
+      },
+      playFinishSfx: function () {
+        try {
+          playCrowdRoarSfx(1.0);
+          Script.playSoundOnChannel(Script.getSound(107), 1);
+          // Punchy Web Audio finish boom + ref double-clap so G&P TKO & Submissions always hit HARD!
+          var ctx = getModAudioCtx();
+          if (ctx && !window.__BSMMA_MUTED__) {
+            var t0 = ctx.currentTime;
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(140, t0);
+            osc.frequency.exponentialRampToValueAtTime(36, t0 + 0.32);
+            gain.gain.setValueAtTime(0.42, t0);
+            gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.36);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.38);
+          }
+        } catch (e) {}
+      },
       recordStrike: function (attackerSide) {
         if (attackerSide === 1) {
           if (state.fightStats) state.fightStats.p1Strikes = (state.fightStats.p1Strikes || 0) + 1;
@@ -3645,7 +3670,7 @@
         var ga = Engine && Engine.engine;
         if (ga && ga.gameAttributes && ga.gameAttributes.h) {
           // Instant Referee Wave-Off for Submission & G&P TKO:
-          // Do NOT set RoundOver (which triggers Coach Advice + cycling bell rounds) and do NOT set p2out/P1out (which triggers 10-count)!
+          // Never set RoundOver or p2out/P1out so Stencyl NEVER spawns a 10-count, Coach Advice, or bell round-cycling!
           state.lastDropKind = isSubmission ? "submission" : "gnp";
           state.lastSubName = isSubmission ? String(subName || "SUBMISSION").toUpperCase() : null;
           state.submissionWinner = (loserSide === 2 ? 1 : 2);
@@ -3663,12 +3688,11 @@
             ga.gameAttributes.h.P1Stun = false;
             ga.gameAttributes.h.P1out = false;
           }
-          Script.startShakingScreen(0.008, 0.45);
+          Script.startShakingScreen(0.009, 0.48);
           triggerKoSlowMo();
-          Script.playSoundOnChannel(Script.getSound(107), 1);
+          this.playFinishSfx();
           setTimeout(function () {
             try {
-              if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
               if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
                 window.BSMMA_ONLINE.sendData({
                   t: "fight_stats",
@@ -3677,18 +3701,18 @@
                   lastScoredRound: state.lastScoredRound || 0
                 });
               }
-              if (Engine && Engine.engine && Engine.engine.gameAttributes && Engine.engine.gameAttributes.h) {
-                Engine.engine.gameAttributes.h.fightOver = true;
-              }
               if (window.__ONLINE_FIGHT_ACTIVE__ && typeof window.BSMMA_ONLINE_ON_MATCH_END === "function") {
                 window.BSMMA_ONLINE_ON_MATCH_END(loserSide === 2 ? "host" : "guest");
               }
+              // Open Post-Fight Stats FIRST, then immediately exit Stencyl's fight scene & stop audio on the SAME tick
+              // (without setting fightOver on the active fight scene!) so ZERO bell rings or extra rounds can ever fire!
               if (typeof state.triggerSubmissionPostFight === "function") {
                 state.triggerSubmissionPostFight();
               }
-              // Cleanly exit Stencyl fight scene behind Post-Fight Stats so NO bells, rounds, or coach advice can ever fire!
               if (typeof window.exitFightToMenuScene === "function") {
-                setTimeout(function () { window.exitFightToMenuScene(); }, 80);
+                window.exitFightToMenuScene();
+              } else if (typeof window.stopAllFightAudio === "function") {
+                window.stopAllFightAudio();
               }
             } catch (e) {}
           }, 1650);

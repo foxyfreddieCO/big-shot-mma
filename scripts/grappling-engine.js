@@ -606,6 +606,11 @@
       if (b) {
         b.shake(isRight ? 0.007 : 0.0055, 0.16);
         if (typeof b.recordStrike === "function") b.recordStrike(gState.attacker);
+        // Crowd roars during Ground & Pound (louder as defender's HP gets low!)
+        var remHpLive = defSide === 2 ? Number(h.P2HP || 0) : Number(h.P1HP || 0);
+        if (typeof b.crowdRoar === "function") {
+          b.crowdRoar(remHpLive < 28 ? 0.92 : 0.62);
+        }
       }
       spawnSpark(gState.midPct, 0.54, "#ff9900", "", null);
       gState.escapeMeter = Math.max(0, gState.escapeMeter - 3.4);
@@ -1750,7 +1755,10 @@
       if (msg.ev.sfx) playSfx(msg.ev.sfx);
       if (msg.ev.k) spawnSpark(gState.midPct, 0.44, "#ff9900", msg.ev.k, gState.calloutImgs[msg.ev.k] ? msg.ev.k : null);
       else if (msg.ev.sfx === "hit") {
-        if (b) b.shake(0.006, 0.16);
+        if (b) {
+          b.shake(0.006, 0.16);
+          if (typeof b.crowdRoar === "function") b.crowdRoar(0.68);
+        }
         spawnSpark(gState.midPct, 0.54, "#ff9900", "", null);
       }
     }
@@ -1794,9 +1802,9 @@
     }
 
     var h = getGameAttrs();
-    // If finish_hold is active, keep rendering the victory/tap-out pose until fightOver transitions to post-fight!
+    // If finish_hold is active, keep rendering the victory/tap-out pose until Post-Fight Stats opens!
     if (gState.phase === "finish_hold") {
-      if (!h || h.fightOver) {
+      if (!h || h.fightOver || window.__POST_FIGHT_STATS_OPEN__) {
         cleanup();
         return;
       }
