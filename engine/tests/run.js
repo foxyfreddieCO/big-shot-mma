@@ -148,5 +148,22 @@ section("grappling: takedown -> sprawl / gnp / sub_deny / submission");
   ok(s.grp.phase === "recover" || s.grp.phase === "idle", "defender pressing GETUP denies submission");
 })();
 
+section("solid collision & alternating left/right uppercuts");
+(function () {
+  var s = mkFight(); s.f[0].x = 280; s.f[1].x = 340;
+  // Fighters cannot walk through each other
+  run(s, 40, function () { return [BTN.RIGHT, BTN.LEFT]; });
+  ok(s.f[1].x - s.f[0].x >= NS.sim.BODY_RADIUS * 2 - 0.1, "fighters cannot walk through each other (gap=" + (s.f[1].x - s.f[0].x).toFixed(1) + ")");
+  // Jab (lead) -> Uppercut = uppercut_r; Cross (rear) -> Uppercut = uppercut_l
+  var s2 = mkFight(); s2.f[0].x = 240; s2.f[1].x = 340;
+  run(s2, 1, press(BTN.JAB, 0)); run(s2, 22);
+  run(s2, 1, press(BTN.UPPER, 0));
+  ok(s2.f[0].move === "uppercut_r", "after lead jab, uppercut throws right uppercut (got " + s2.f[0].move + ")");
+  run(s2, 35);
+  run(s2, 1, press(BTN.CROSS, 0)); run(s2, 28);
+  run(s2, 1, press(BTN.UPPER, 0));
+  ok(s2.f[0].move === "uppercut_l", "after rear cross, uppercut throws left uppercut (got " + s2.f[0].move + ")");
+})();
+
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

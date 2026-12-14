@@ -39,9 +39,21 @@
       cancels: [{ into: "uppercut", from: 8, to: 18 }]
     },
     uppercut: {
-      id: "uppercut", anim: "uppercut", input: "uppercut", kind: "strike", tags: ["punch", "rear"],
+      id: "uppercut", anim: "uppercut_r", input: "uppercut", kind: "strike", tags: ["punch", "rear"],
       startup: 8, active: 3, recovery: 17,
-      hitHeight: "high", reach: [10, 108], damage: 4, guardDamage: 28, stun: 14, power: true,
+      hitHeight: "high", reach: [10, 114], damage: 4, guardDamage: 28, stun: 14, power: true,
+      hitstun: 20, blockstun: 14, pushback: 4.4, lunge: 18, hitstop: 6, cancels: []
+    },
+    uppercut_l: {
+      id: "uppercut_l", anim: "uppercut_l", input: "uppercut_l", kind: "strike", tags: ["punch", "lead"],
+      startup: 8, active: 3, recovery: 17,
+      hitHeight: "high", reach: [10, 114], damage: 4, guardDamage: 28, stun: 14, power: true,
+      hitstun: 20, blockstun: 14, pushback: 4.4, lunge: 18, hitstop: 6, cancels: []
+    },
+    uppercut_r: {
+      id: "uppercut_r", anim: "uppercut_r", input: "uppercut_r", kind: "strike", tags: ["punch", "rear"],
+      startup: 8, active: 3, recovery: 17,
+      hitHeight: "high", reach: [10, 114], damage: 4, guardDamage: 28, stun: 14, power: true,
       hitstun: 20, blockstun: 14, pushback: 4.4, lunge: 18, hitstop: 6, cancels: []
     },
     low_kick: {

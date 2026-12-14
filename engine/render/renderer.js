@@ -304,6 +304,57 @@
       ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
     }
 
+    function drawOgHealthBar(x, y, w, h, pct, trailPct, isP2, name) {
+      pct = Math.max(0, Math.min(1, pct));
+      trailPct = Math.max(pct, Math.min(1, trailPct || pct));
+      drawUfcFrame(x, y, w, h, "#000000", "#5b677a", "#0b101a");
+
+      // Iconic OG corner pip: RED on P1 far-left, BLUE on P2 far-right!
+      var pipW = 9;
+      var pipX = isP2 ? (x + w - 3 - pipW) : (x + 3);
+      ctx.fillStyle = isP2 ? "#2563eb" : "#e11d38";
+      ctx.fillRect(pipX, y + 3, pipW, h - 6);
+      ctx.fillStyle = isP2 ? "#60a5fa" : "#ff4d6d";
+      ctx.fillRect(pipX, y + 3, pipW, 4);
+
+      var ix = isP2 ? (x + 3) : (x + 3 + pipW + 2);
+      var iy = y + 3;
+      var iw = w - 6 - pipW - 2;
+      var ih = h - 6;
+
+      var tw = Math.round(iw * trailPct), fw = Math.round(iw * pct);
+      if (tw > fw) {
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(isP2 ? (ix + iw - tw) : ix, iy, tw, ih);
+      }
+      if (fw > 0) {
+        // OG Green health fill (turns amber < 40%, crimson < 20%)
+        var hiC  = pct <= 0.22 ? "#fca5a5" : (pct <= 0.42 ? "#fef08a" : "#4ade80");
+        var midC = pct <= 0.22 ? "#ef4444" : (pct <= 0.42 ? "#f59e0b" : "#22c55e");
+        var dkC  = pct <= 0.22 ? "#991b1b" : (pct <= 0.42 ? "#b45309" : "#15803d");
+        var fx0 = isP2 ? (ix + iw - fw) : ix;
+        ctx.fillStyle = midC;
+        ctx.fillRect(fx0, iy, fw, ih);
+        ctx.fillStyle = hiC;
+        ctx.fillRect(fx0, iy, fw, Math.max(2, Math.floor(ih * 0.28)));
+        ctx.fillStyle = dkC;
+        ctx.fillRect(fx0, iy + ih - Math.max(2, Math.floor(ih * 0.22)), fw, Math.max(2, Math.floor(ih * 0.22)));
+      }
+
+      if (name) {
+        ctx.font = "900 11px Calibri, 'Segoe UI', sans-serif";
+        ctx.textAlign = isP2 ? "right" : "left";
+        ctx.textBaseline = "middle";
+        var tx = isP2 ? (ix + iw - 5) : (ix + 5);
+        var ty = y + Math.round(h * 0.5) + 0.5;
+        ctx.fillStyle = "#000000";
+        ctx.fillText(name, tx - 1, ty); ctx.fillText(name, tx + 1, ty);
+        ctx.fillText(name, tx, ty - 1); ctx.fillText(name, tx, ty + 1);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(name, tx, ty);
+      }
+    }
+
     function drawBar(x, y, w, h, pct, trailPct, alignRight, hiCol, midCol, darkCol, name) {
       pct = Math.max(0, Math.min(1, pct));
       trailPct = Math.max(pct, Math.min(1, trailPct || pct));
@@ -422,25 +473,31 @@
         else fx.trailHp[i] = Math.max(s.f[i].hp, fx.trailHp[i] - 0.35);
       }
 
-      // Classic 16-bit UFC 5 Health Bars (Crimson P1, Blue P2)
+      // OG 16-bit UFC Broadcast Health Bars (Green fill + Red P1 / Blue P2 corner pip!)
       var p1N = (meta && meta.p1Name) || "PLAYER 1";
       var p2N = (meta && meta.p2Name) || "PLAYER 2";
-      drawBar(L.p1Health.x, L.p1Health.y, L.p1Health.w, L.p1Health.h, s.f[0].hp / s.f[0].maxHp, fx.trailHp[0] / s.f[0].maxHp, false, "#fca5a5", "#e11d38", "#7f1d1d", p1N);
-      drawBar(L.p2Health.x, L.p2Health.y, L.p2Health.w, L.p2Health.h, s.f[1].hp / s.f[1].maxHp, fx.trailHp[1] / s.f[1].maxHp, true,  "#93c5fd", "#2563eb", "#1e3a8a", p2N);
+      drawOgHealthBar(L.p1Health.x, L.p1Health.y, L.p1Health.w, L.p1Health.h, s.f[0].hp / s.f[0].maxHp, fx.trailHp[0] / s.f[0].maxHp, false, p1N);
+      drawOgHealthBar(L.p2Health.x, L.p2Health.y, L.p2Health.w, L.p2Health.h, s.f[1].hp / s.f[1].maxHp, fx.trailHp[1] / s.f[1].maxHp, true,  p2N);
 
-      // Row 2: Kick Stamina Pill & Guard Integrity Bar
+      // Row 2: Cyan Kick Stamina Pill (left under P1 bar) & Guard Integrity Bar
       if (!s.cfg.rules.noKicks) {
         var rdy1 = s.f[0].cooldowns.kick <= 0, rdy2 = s.f[1].cooldowns.kick <= 0;
         drawMiniPill(L.p1KickCd.x, L.p1KickCd.y, L.p1KickCd.w, L.p1KickCd.h, 1 - s.f[0].cooldowns.kick / 42, false,
           rdy1 ? "#67e8f9" : "#fef08a", rdy1 ? "#06b6d4" : "#f59e0b", rdy1 ? "#0e7490" : "#b45309");
-        drawMiniPill(L.p2KickCd.x, L.p2KickCd.y, L.p2KickCd.w, L.p2KickCd.h, 1 - s.f[1].cooldowns.kick / 42, true,
-          rdy2 ? "#67e8f9" : "#fef08a", rdy2 ? "#06b6d4" : "#f59e0b", rdy2 ? "#0e7490" : "#b45309");
+        if (s.cfg.twoPlayer) {
+          drawMiniPill(L.p2KickCd.x, L.p2KickCd.y, L.p2KickCd.w, L.p2KickCd.h, 1 - s.f[1].cooldowns.kick / 42, true,
+            rdy2 ? "#67e8f9" : "#fef08a", rdy2 ? "#06b6d4" : "#f59e0b", rdy2 ? "#0e7490" : "#b45309");
+        }
       }
       var gb1 = s.f[0].guardBroken > 0, gb2 = s.f[1].guardBroken > 0;
-      drawMiniPill(L.p1Guard.x, L.p1Guard.y, L.p1Guard.w, L.p1Guard.h, gb1 ? 1 : s.f[0].guard / 100, false,
-        gb1 ? "#fca5a5" : "#e2e8f0", gb1 ? "#ef4444" : "#94a3b8", gb1 ? "#7f1d1d" : "#475569", gb1 ? "GUARD BROKEN!" : null, "#fef08a");
-      drawMiniPill(L.p2Guard.x, L.p2Guard.y, L.p2Guard.w, L.p2Guard.h, gb2 ? 1 : s.f[1].guard / 100, true,
-        gb2 ? "#fca5a5" : "#e2e8f0", gb2 ? "#ef4444" : "#94a3b8", gb2 ? "#7f1d1d" : "#475569", gb2 ? "GUARD BROKEN!" : null, "#fef08a");
+      if (s.f[0].guard < 99 || gb1) {
+        drawMiniPill(L.p1Guard.x, L.p1Guard.y, L.p1Guard.w, L.p1Guard.h, gb1 ? 1 : s.f[0].guard / 100, false,
+          gb1 ? "#fca5a5" : "#e2e8f0", gb1 ? "#ef4444" : "#94a3b8", gb1 ? "#7f1d1d" : "#475569", gb1 ? "GUARD BROKEN!" : null, "#fef08a");
+      }
+      if (s.f[1].guard < 99 || gb2) {
+        drawMiniPill(L.p2Guard.x, L.p2Guard.y, L.p2Guard.w, L.p2Guard.h, gb2 ? 1 : s.f[1].guard / 100, true,
+          gb2 ? "#fca5a5" : "#e2e8f0", gb2 ? "#ef4444" : "#94a3b8", gb2 ? "#7f1d1d" : "#475569", gb2 ? "GUARD BROKEN!" : null, "#fef08a");
+      }
 
       // Row 3: Classic ROCKED! / ADRENALINE! Status Pills
       var flash = (Math.floor(s.frame / 8) % 2 === 0);
@@ -455,20 +512,40 @@
         }
       }
 
-      // Classic UFC Broadcast Clock (centered top with crimson header stripe)
+      // OG UFC Broadcast Clock: dark rounded box, red R1 badge top-left, venue tag top-right, big white timer, crimson bottom stripe!
       var c = L.clock;
       drawUfcFrame(c.x, c.y, c.w, c.h, "#000000", "#5b677a", "#0b101a");
+      // Red R1 badge top-left
       ctx.fillStyle = "#e10e2d";
-      ctx.fillRect(c.x + 3, c.y + 3, c.w - 6, 12);
-      var remSec = Math.max(0, Math.ceil((s.cfg.roundFrames - s.roundFrame) / 60));
-      var mm = Math.floor(remSec / 60), ss = remSec % 60;
-      ctx.font = "900 9px Calibri, 'Segoe UI', sans-serif";
+      ctx.fillRect(c.x + 4, c.y + 4, 24, 10);
+      ctx.font = "900 8px Calibri, 'Segoe UI', sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillStyle = "#ffffff";
-      ctx.fillText("ROUND " + s.round + " / " + s.cfg.rounds, c.x + c.w / 2, c.y + 9.5);
-      ctx.font = "900 16px Calibri, 'Segoe UI', sans-serif";
+      ctx.fillText("R" + s.round, c.x + 16, c.y + 9.5);
+      // Venue tag top-right ("UFC", "PRIDE", "TUF", etc.)
+      var vTag = (meta && meta.venueObj && meta.venueObj.id) ? String(meta.venueObj.id).toUpperCase().slice(0, 6) : "UFC";
+      ctx.textAlign = "right"; ctx.fillStyle = "#cbd5e1";
+      ctx.fillText(vTag, c.x + c.w - 6, c.y + 9.5);
+      // Big centered timer
+      var remSec = Math.max(0, Math.ceil((s.cfg.roundFrames - s.roundFrame) / 60));
+      var mm = Math.floor(remSec / 60), ss = remSec % 60;
+      ctx.font = "900 17px Calibri, 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
       ctx.fillStyle = remSec <= 10 ? (flash ? "#ff4d6d" : "#ffee00") : "#ffffff";
-      ctx.fillText(mm + ":" + (ss < 10 ? "0" : "") + ss, c.x + c.w / 2, c.y + 25.5);
+      ctx.fillText(mm + ":" + (ss < 10 ? "0" : "") + ss, c.x + c.w / 2, c.y + 23.5);
+      // Crimson bottom accent stripe
+      ctx.fillStyle = "#e10e2d";
+      ctx.fillRect(c.x + 3, c.y + c.h - 5, c.w - 6, 2);
+
+      // OG Bottom-Center Pause || Icon (offline fights)
+      if (!window.__ONLINE_FIGHT_ACTIVE__ && s.phase === "fighting" && s.grp.phase === "idle") {
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(W / 2 - 11, H - 24, 8, 20);
+        ctx.fillRect(W / 2 + 3,  H - 24, 8, 20);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(W / 2 - 10, H - 23, 6, 18);
+        ctx.fillRect(W / 2 + 4,  H - 23, 6, 18);
+      }
 
       // Classic Combo Pills (both P1 & P2 sides)
       for (var ci = 0; ci < 2; ci++) {

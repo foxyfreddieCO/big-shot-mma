@@ -27,7 +27,7 @@
     stage: { minX: 68, maxX: 572, groundY: 326, startX: [232, 408] },
     maxKdPerRound: 3
   };
-  var BODY_RADIUS = 26;
+  var BODY_RADIUS = 44;
   var BUFFER_FRAMES = 8;
   var COUNT_FRAMES = 600;      // 10-count
   var GETUP_ANIM_FRAMES = 34;
@@ -48,6 +48,7 @@
       buf: null, prevInput: 0, cooldowns: { kick: 0, takedown: 0 },
       combo: 0, comboTimer: 0,
       lastHitHeight: "high", walkDir: 0,
+      lastPunchHand: "lead",
       stance: profile.stance || "orthodox",
       heightScale: profile.heightScale || 1.0,
       ai: { think: 0, plan: "approach", planFrames: 0, tapTimer: 0, tdTimer: 0, subFlip: 0, subDir: 1, denyAt: -1 },
@@ -101,7 +102,13 @@
   }
 
   function startMove(s, f, id) {
+    // Alternate Left/Right Uppercut based on which hand threw the last punch!
+    if (id === "uppercut") {
+      id = (f.lastPunchHand === "lead") ? "uppercut_r" : "uppercut_l";
+    }
     var m = NS.moves.defs[id];
+    if (id === "jab" || id === "uppercut_l") f.lastPunchHand = "lead";
+    else if (id === "cross" || id === "uppercut_r") f.lastPunchHand = "rear";
     f.state = "attack"; f.stateFrame = 0; f.move = id; f.moveFrame = 0; f.hitDone = false; f.hitConfirm = false;
     f.blocking = false; f.buf = null;
     f.fight.thrown++;
@@ -181,11 +188,15 @@
     }
 
     if (f.blocking) {
-      // Classic Block & Retreat: tapping Block gives a crisp defensive backstep, holding drifts gently back
-      var backImpulse = (!wasBlocking || (pressed & BTN.BLOCK)) ? (f.rocked > 0 ? 5.2 : 3.2) : 1.05;
-      f.vx = -f.facing * backImpulse * speedMul;
-      f.walkDir = -1;
-      if (f.state !== "walk") setState(f, "walk");
+      // Classic Big Shot Block: ONE-TIME crisp step back on fresh press, then plant feet while held!
+      if (!wasBlocking || (pressed & BTN.BLOCK)) {
+        f.vx = -f.facing * (f.rocked > 0 ? 7.8 : 5.4) * speedMul;
+      } else {
+        f.vx *= 0.68;
+      }
+      f.walkDir = Math.abs(f.vx) > 0.6 ? -1 : 0;
+      if (f.walkDir !== 0) { if (f.state !== "walk") setState(f, "walk"); }
+      else { if (f.state !== "idle") setState(f, "idle"); }
       return;
     }
 
@@ -354,12 +365,16 @@
     var a = s.f[0], b = s.f[1];
     var minDist = BODY_RADIUS * 2;
     if (isBusyDown(a) || isBusyDown(b)) return;
-    var d = b.x - a.x, ad = Math.abs(d);
-    if (ad < minDist) {
-      var push = (minDist - ad) / 2, sgn = d >= 0 ? 1 : -1;
-      a.x -= sgn * push; b.x += sgn * push;
+    // Strict non-crossing solid body collision: P1 (a) can NEVER walk through P2 (b)!
+    if (b.x - a.x < minDist) {
+      var mid = (a.x + b.x) * 0.5;
+      a.x = mid - minDist * 0.5;
+      b.x = mid + minDist * 0.5;
       var st = s.cfg.stage;
-      a.x = U.clamp(a.x, st.minX, st.maxX); b.x = U.clamp(b.x, st.minX, st.maxX);
+      if (a.x < st.minX) { a.x = st.minX; b.x = Math.min(st.maxX, a.x + minDist); }
+      if (b.x > st.maxX) { b.x = st.maxX; a.x = Math.max(st.minX, b.x - minDist); }
+      if (a.vx > 0) a.vx = 0;
+      if (b.vx < 0) b.vx = 0;
     }
   }
 
