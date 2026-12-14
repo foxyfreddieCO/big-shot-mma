@@ -345,6 +345,10 @@
       if (screens[k]) screens[k].hidden = (k !== name);
     });
 
+    // Keep the underlying OpenFL canvas hidden while in menus so the yellow boxing-glove preloader NEVER peeks through!
+    var nc = el("noncontent");
+    if (nc) nc.style.visibility = (name === "in_fight") ? "visible" : "hidden";
+
     if (name !== "in_fight" && typeof window.stopAllFightAudio === "function") {
       window.stopAllFightAudio();
     }
