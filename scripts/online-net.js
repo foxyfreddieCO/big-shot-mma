@@ -321,11 +321,13 @@
     var rid = state.room ? state.room.id : null;
     stopPolling();
     cleanupPeer();
+    clearOnlineRngSeed();
     state.room = null;
     state.role = null;
     state.inOnlineFight = false;
     window.__ONLINE_FIGHT_ACTIVE__ = false;
     window.__ONLINE_ROLE__ = null;
+    window.__EXTRA_MODE_FIGHT__ = null;
     if (rid) {
       try {
         await apiCall({ action: "leave_room", roomId: rid, playerId: state.playerId });
@@ -876,11 +878,13 @@
           var msg = (res && res.error) ? res.error : "Room closed.";
           stopPolling();
           cleanupPeer();
+          clearOnlineRngSeed();
           state.room = null;
           state.role = null;
           state.inOnlineFight = false;
           window.__ONLINE_FIGHT_ACTIVE__ = false;
           window.__ONLINE_ROLE__ = null;
+          window.__EXTRA_MODE_FIGHT__ = null;
           emit("room_closed", { reason: msg });
           return;
         }

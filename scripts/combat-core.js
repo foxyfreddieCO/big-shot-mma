@@ -15,7 +15,7 @@
   // guarantees Lime NEVER sees Guest's raw arrow/X/Z keys and NEVER accidentally moves Player 1 on Guest's screen!
   var ONLINE_CAPTURE_KEYS = { 37: 1, 38: 1, 39: 1, 40: 1, 32: 1, 13: 1, 65: 1, 67: 1, 68: 1, 69: 1, 71: 1, 81: 1, 83: 1, 87: 1, 88: 1, 90: 1, 74: 1, 75: 1, 76: 1, 73: 1, 79: 1, 85: 1 };
   window.addEventListener("keydown", function (e) {
-    if (!window.__ONLINE_FIGHT_ACTIVE__ || window.__ONLINE_HUB_OPEN__) return;
+    if (!window.__ONLINE_FIGHT_ACTIVE__ || window.__ONLINE_HUB_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || window.__TALE_OF_TAPE_OPEN__) return;
     var tag = (document.activeElement && document.activeElement.tagName) || "";
     if (tag === "INPUT" || tag === "TEXTAREA") return;
     var code = e.keyCode || e.which;
@@ -27,7 +27,7 @@
     }
   }, true);
   window.addEventListener("keyup", function (e) {
-    if (!window.__ONLINE_FIGHT_ACTIVE__ || window.__ONLINE_HUB_OPEN__) return;
+    if (!window.__ONLINE_FIGHT_ACTIVE__ || window.__ONLINE_HUB_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || window.__TALE_OF_TAPE_OPEN__) return;
     var code = e.keyCode || e.which;
     if (!ONLINE_CAPTURE_KEYS[code]) return;
     e.preventDefault();
@@ -2924,6 +2924,7 @@
   // ==================== P2 (AI & 2-PLAYER) KICK EXECUTION ====================
   function performP2Kick(kind, Script, Engine) {
     if (window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive()) return;
+    if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.boxingMode) return;
     var ga = Engine.engine;
     var now = Date.now();
     if (!isFightScene(Script) || state.p2Kick) return;
@@ -3532,12 +3533,18 @@
     // Cleanly abort an active Stencyl fight scene back to the idle menu scene (stops all fight SFX & physics)
     window.exitFightToMenuScene = function () {
       try {
+        if (state.subFinishTimer) { clearTimeout(state.subFinishTimer); state.subFinishTimer = null; }
         if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.cleanup === "function") window.BSMMA_GRAPPLING.cleanup();
         if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
-        if (Engine && Engine.engine && isFightScene(Script)) {
-          var sId = Script.getIDForScene("menu");
-          if (typeof sId === "number" && sId >= 0) {
-            Script.switchScene(sId, null, null);
+        if (Engine && Engine.engine) {
+          if (typeof Engine.engine.unpause === "function") {
+            try { Engine.engine.unpause(); } catch (e) {}
+          }
+          if (isFightScene(Script)) {
+            var sId = Script.getIDForScene("menu");
+            if (typeof sId === "number" && sId >= 0) {
+              Script.switchScene(sId, null, null);
+            }
           }
         }
       } catch (e) {}
@@ -3582,7 +3589,7 @@
       getP2Char: function () {
         if (state.lastFightCfg && state.lastFightCfg.p2Char != null) return Number(state.lastFightCfg.p2Char);
         var ga = Engine && Engine.engine;
-        return ga ? Number(ga.getGameAttribute("Player2Character") || 2) : 2;
+        return ga ? Number(ga.getGameAttribute("player2Character") || 2) : 2;
       },
       getDistance: function () {
         var b1 = state.p1Body && actorAlive(state.p1Body.actor) ? state.p1Body.actor : null;
@@ -3720,8 +3727,11 @@
           Script.startShakingScreen(0.009, 0.48);
           triggerKoSlowMo();
           this.playFinishSfx();
-          setTimeout(function () {
+          if (state.subFinishTimer) { clearTimeout(state.subFinishTimer); state.subFinishTimer = null; }
+          state.subFinishTimer = setTimeout(function () {
+            state.subFinishTimer = null;
             try {
+              if (!isFightScene(Script)) return;
               if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "host" && window.BSMMA_ONLINE) {
                 window.BSMMA_ONLINE.sendData({
                   t: "fight_stats",
@@ -5694,12 +5704,14 @@
 
       function maybeDispatchModeComplete(se11Beh) {
         if (window.__POST_FIGHT_STATS_OPEN__) return true;
+        if (window.__ONLINE_FIGHT_ACTIVE__) return false;
         if (window.__GRAND_PRIX_FIGHT__ && !state.gpFinishQueued) {
           state.gpFinishQueued = true;
           var gpResult = buildPostFightResult(se11Beh);
           launchPostFightStatsThen(se11Beh, gpResult, function () {
             state.gpFinishQueued = false;
             window.__GRAND_PRIX_FIGHT__ = null;
+            if (typeof window.exitFightToMenuScene === "function") window.exitFightToMenuScene();
             if (typeof window.onGrandPrixFightComplete === "function") {
               window.onGrandPrixFightComplete(gpResult);
             }
@@ -5708,10 +5720,13 @@
         }
         if (window.__EXTRA_MODE_FIGHT__ && !state.extraFinishQueued) {
           state.extraFinishQueued = true;
+          var emSnap = window.__EXTRA_MODE_FIGHT__;
           var emResult = buildPostFightResult(se11Beh);
+          emResult.extraMode = emSnap;
           launchPostFightStatsThen(se11Beh, emResult, function () {
             state.extraFinishQueued = false;
             window.__EXTRA_MODE_FIGHT__ = null;
+            if (typeof window.exitFightToMenuScene === "function") window.exitFightToMenuScene();
             if (typeof window.onExtraModeFightComplete === "function") {
               window.onExtraModeFightComplete(emResult);
             }
@@ -5723,6 +5738,7 @@
           var storyResult = buildPostFightResult(se11Beh);
           launchPostFightStatsThen(se11Beh, storyResult, function () {
             state.storyFinishQueued = false;
+            if (typeof window.exitFightToMenuScene === "function") window.exitFightToMenuScene();
             if (typeof window.onStoryFightComplete === "function") {
               window.onStoryFightComplete(storyResult);
             }
@@ -5768,7 +5784,7 @@
         SE11.prototype._event_Keyboard = function (pressed) {
           if (window.__POST_FIGHT_STATS_OPEN__) return;
           if (this.wrapper && this.wrapper.enabled && pressed && getFirstActor(Script, 42)) {
-            if (window.__GRAND_PRIX_FIGHT__ || window.__EXTRA_MODE_FIGHT__ || window.__STORY_FIGHT_ACTIVE__) {
+            if (!window.__ONLINE_FIGHT_ACTIVE__ && (window.__GRAND_PRIX_FIGHT__ || window.__EXTRA_MODE_FIGHT__ || window.__STORY_FIGHT_ACTIVE__)) {
               maybeDispatchModeComplete(this);
               return;
             }
@@ -7130,10 +7146,16 @@
       if (!h) return;
       if (side === "p1" && !h.P1out && !h.RoundOver) {
         h.P1HP = Math.max(0, hp);
-        if (h.P1HP <= 0 && state.p1HeadBeh) dropFighterP1(Script, Engine, state.p1HeadBeh);
+        if (h.P1HP <= 0 && state.p1HeadBeh) {
+          allowHostDrop = true;
+          try { dropFighterP1(Script, Engine, state.p1HeadBeh); } finally { allowHostDrop = false; }
+        }
       } else if (side === "p2" && !h.p2out && !h.RoundOver) {
         h.P2HP = Math.max(0, hp);
-        if (h.P2HP <= 0 && state.p2HeadBeh) dropFighterP2(Script, Engine, state.p2HeadBeh, "punch");
+        if (h.P2HP <= 0 && state.p2HeadBeh) {
+          allowHostDrop = true;
+          try { dropFighterP2(Script, Engine, state.p2HeadBeh, "punch"); } finally { allowHostDrop = false; }
+        }
       }
     };
 
@@ -7484,6 +7506,7 @@
     if (Engine.engine && typeof Engine.engine.unpause === "function") {
       try { Engine.engine.unpause(); } catch (e) {}
     }
+    if (state.subFinishTimer) { clearTimeout(state.subFinishTimer); state.subFinishTimer = null; }
 
     // Sync full-bleed ambient arena backdrop behind the 16:9 fight canvas (eliminates black sidebars!)
     try {
@@ -7652,6 +7675,7 @@
     if (Engine.engine && typeof Engine.engine.unpause === "function") {
       try { Engine.engine.unpause(); } catch (e) {}
     }
+    if (state.subFinishTimer) { clearTimeout(state.subFinishTimer); state.subFinishTimer = null; }
 
     var ga = Engine.engine;
     var rawP1 = Number(fighterId) || 1;

@@ -898,10 +898,12 @@
     var p2 = findFighter(p2Roster, cfg.p2Char);
     var storyActive = (cfg.opts && cfg.opts.storyMode && window.__STORY_FIGHT_ACTIVE__) ? window.__STORY_FIGHT_ACTIVE__ : null;
     var p1Name = String(
+      (cfg.opts && cfg.opts.p1NameOverride) ||
       (storyActive && storyActive.p1Stats && storyActive.p1Stats.name) ||
       p1.name || "PLAYER 1"
     ).toUpperCase();
     var p2Name = String(
+      (cfg.opts && cfg.opts.p2NameOverride) ||
       (cfg.opts && cfg.opts.grandPrix && cfg.opts.grandPrix.oppName) ||
       (cfg.opts && cfg.opts.extraMode && cfg.opts.extraMode.oppName) ||
       (cfg.opts && cfg.opts.p2Name) ||
@@ -1701,6 +1703,7 @@
         jMod.classList.remove("open");
         return;
       }
+      if (typeof window.BSMMA_ONLINE_CLEAR_REMATCH_VOTE === "function") window.BSMMA_ONLINE_CLEAR_REMATCH_VOTE();
       closePostFightStats(activePostContinue);
     }
   }, true);

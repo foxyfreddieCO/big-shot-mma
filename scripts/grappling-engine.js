@@ -1980,11 +1980,26 @@
     // NEVER tick grappling or let CPU shoot takedowns while the game is PAUSED!
     if (isEnginePaused()) {
       clearMobileMorphButtons();
-      gState.lastTickMs = Date.now();
+      var pNow = Date.now();
+      var pDt = gState.lastTickMs ? Math.max(0, pNow - gState.lastTickMs) : 0;
+      if (pDt > 0) {
+        if (gState.sprawlEndsAt > 0) gState.sprawlEndsAt += pDt;
+        if (gState.slamEndsAt > 0) gState.slamEndsAt += pDt;
+        if (gState.recoverEndsAt > 0) gState.recoverEndsAt += pDt;
+        if (gState.subDenyEndsAt > 0) gState.subDenyEndsAt += pDt;
+        if (gState.subDenyGraceUntil > 0) gState.subDenyGraceUntil += pDt;
+        if (gState.subDenyAiAt > 0) gState.subDenyAiAt += pDt;
+        if (gState.topStrikeCdUntil > 0) gState.topStrikeCdUntil += pDt;
+        if (gState.topStrikeAnimUntil > 0) gState.topStrikeAnimUntil += pDt;
+        if (gState.bottomHurtUntil > 0) gState.bottomHurtUntil += pDt;
+        if (gState.aiNextActionAt > 0) gState.aiNextActionAt += pDt;
+      }
+      gState.lastTickMs = pNow;
       return;
     }
 
     var h = getGameAttrs();
+    if (h) gState.twoPlayer = !!(h["2player"]) || isOnline();
     // If finish_hold is active, keep rendering the victory/tap-out pose until Post-Fight Stats opens!
     if (gState.phase === "finish_hold") {
       if (!h || h.fightOver || window.__POST_FIGHT_STATS_OPEN__) {
@@ -2092,6 +2107,7 @@
     var b = getBridge();
     if (b && typeof b.setFightersVisible === "function") b.setFightersVisible(true);
     gState.phase = "idle";
+    gState.twoPlayer = false;
     gState.p1CooldownUntil = 0;
     gState.p2CooldownUntil = 0;
     gState.aiNextShootAt = 0;

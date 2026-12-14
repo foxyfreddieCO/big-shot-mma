@@ -230,7 +230,10 @@
 
   function fadeWithAction(midAction) {
     var now = Date.now();
-    if (isScreenTransitioning || (now - lastFadeStartMs) < 260) return;
+    if (isScreenTransitioning || (now - lastFadeStartMs) < 260) {
+      if (typeof midAction === "function") midAction();
+      return;
+    }
     lastFadeStartMs = now;
     var fade = el("bsmma-screen-wipe");
     if (!fade) {
@@ -1531,7 +1534,7 @@
     };
 
     function moveSelectionGrid(delta) {
-      var len = fighters.length;
+      var len = getFightNowFighters().length;
       if (!len) return;
       if (uiState.selectStep >= 2) uiState.selectStep = 1;
       var key = uiState.selectStep === 0 ? "p1Index" : "p2Index";
@@ -1704,7 +1707,8 @@
   }
 
   window.onExtraModeFightComplete = function (result) {
-    var isTuf = uiState.gp && uiState.gp.phase === "bracket";
+    uiState.inFight = false;
+    var isTuf = !!(result && result.extraMode && result.extraMode.tufBracket);
     if (isTuf) {
       advanceGpAfterMatch(!!(result && result.won));
       transitionToScreen("grand_prix");

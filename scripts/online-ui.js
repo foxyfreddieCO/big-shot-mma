@@ -766,10 +766,10 @@
           st.inOnlineFight = false;
           if (typeof window.BSMMA_CLOSE_POST_FIGHT_FOR_REMATCH === "function") {
             window.BSMMA_CLOSE_POST_FIGHT_FOR_REMATCH(function () {
-              launchOnlineFight();
+              launchHostOnlineFight(st.room);
             });
           } else {
-            launchOnlineFight();
+            launchHostOnlineFight(st.room);
           }
         } else {
           // Guest closes Post-Fight Stats and prepares to receive Host's match_start!
@@ -842,6 +842,7 @@
     st.inOnlineFight = false;
     window.__ONLINE_FIGHT_ACTIVE__ = false;
     window.__ONLINE_ROLE__ = null;
+    window.__EXTRA_MODE_FIGHT__ = null;
 
     if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.cleanup === "function") {
       window.BSMMA_GRAPPLING.cleanup();

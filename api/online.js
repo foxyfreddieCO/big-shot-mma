@@ -550,6 +550,7 @@ async function handleAction(body) {
         const leftName = room.guestName || "OPPONENT";
         room.guestId = null;
         room.guestName = "";
+        room.p2Caf = null;
         room.guestReady = false;
         room.hostReady = false;
         room.status = "waiting";
@@ -600,6 +601,7 @@ async function handleAction(body) {
       const leftName = room.guestName || "OPPONENT";
       room.guestId = null;
       room.guestName = "";
+      room.p2Caf = null;
       room.guestReady = false;
       room.hostReady = false;
       room.status = "waiting";
