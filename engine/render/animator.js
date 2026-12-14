@@ -67,8 +67,20 @@
     // Active grappling poses
     if (g && g.phase !== "idle") {
       var amTop = (g.attacker === idx);
-      if (g.phase === "sprawl") return sampleClip(amTop ? "grp_shoot" : "grp_sprawl", g.frame);
-      if (g.phase === "follow_mount") return sampleClip(amTop ? "grp_shoot" : "knockdown", Math.min(26, g.frame));
+      if (g.phase === "sprawl") {
+        if (amTop) {
+          var entryClip = NS.animations.clips.grp_shoot_entry;
+          var entryLen = entryClip ? (entryClip.frames || 12) : 0;
+          if (entryClip && g.frame < entryLen) return sampleClip("grp_shoot_entry", g.frame);
+          var loopId = NS.animations.clips.grp_shoot_loop ? "grp_shoot_loop" : "grp_shoot";
+          return sampleClip(loopId, g.frame - entryLen);
+        }
+        return sampleClip("grp_sprawl", g.frame);
+      }
+      if (g.phase === "follow_mount") {
+        var fmClip = NS.animations.clips.grp_shoot_entry ? "grp_shoot_entry" : "grp_shoot_loop";
+        return sampleClip(amTop ? fmClip : "knockdown", Math.min(26, g.frame));
+      }
       if (g.phase === "slam") return sampleClip(amTop ? "grp_gnp_top" : "grp_gnp_bottom", g.frame);
       if (g.phase === "gnp") {
         if (amTop) {

@@ -207,8 +207,23 @@
     },
 
     // ---- grappling clips (accurate MMA positioning & editable in Animation Editor!) ----
-    grp_shoot: {
-      id: "grp_shoot", frames: 20, loop: true,
+    grp_shoot_entry: {
+      id: "grp_shoot_entry", frames: 12, loop: false,
+      tracks: {
+        "root.x": [[0, -14], [6, -2, "out"], [12, 0, "out"]],
+        "root.y": [[0, 0], [6, 12, "out"], [12, 18, "out"]],
+        "torso": [[0, 0], [6, 26, "out"], [12, 42, "out"]],
+        "head": [[0, 0], [6, -14, "out"], [12, -24, "out"]],
+        "lead_arm.up": [[0, 0], [12, -48, "out"]],
+        "lead_arm.fo": [[0, 0], [12, 56, "out"]],
+        "rear_arm.up": [[0, 0], [12, -40, "out"]],
+        "rear_arm.fo": [[0, 0], [12, 48, "out"]],
+        "lead_leg.rot": [[0, 0], [12, -56, "out"]],
+        "rear_leg.rot": [[0, 0], [12, 22, "out"]]
+      }
+    },
+    grp_shoot_loop: {
+      id: "grp_shoot_loop", frames: 20, loop: true,
       tracks: {
         "root.y": [[0, 18], [10, 21], [20, 18]],
         "torso": [[0, 42], [10, 46], [20, 42]],
