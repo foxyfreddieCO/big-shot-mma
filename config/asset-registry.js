@@ -1463,7 +1463,8 @@ window.BSMMA_REGISTRY = {
     "callout:submission": "assets/effects/callout_submission.png",
     "callout:scramble": "assets/effects/callout_scramble.png",
     "callout:tko": "assets/effects/callout_tko.png",
-    "callout:kicksonly": "assets/effects/callout_kicksonly.png"
+    "callout:kicksonly": "assets/effects/callout_kicksonly.png",
+    "callout:denied": "assets/effects/callout_denied.png"
   },
   "audio": [
     "assets/audio/sound-105.mp3",

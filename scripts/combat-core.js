@@ -367,7 +367,8 @@
       "callout:submission": [112, 50],
       "callout:scramble": [113, 50],
       "callout:tko": [98, 50],
-      "callout:kicksonly": [143, 50]
+      "callout:kicksonly": [143, 50],
+      "callout:denied": [116, 50]
     };
     Object.keys(fx).forEach(function (k) {
       var sz = sizes[k] || [116, 50];
@@ -381,6 +382,7 @@
     loadPngBitmap(BitmapData, "callout:tko",        "./assets/effects/callout_tko.png",         98, 50);
     loadPngBitmap(BitmapData, "callout:kicksonly",  "./assets/effects/callout_kicksonly.png",  143, 50);
     loadPngBitmap(BitmapData, "callout:leghurt",    "./assets/effects/callout_leghurt.png",    121, 50);
+    loadPngBitmap(BitmapData, "callout:denied",     "./assets/effects/callout_denied.png",     116, 50);
   }
 
   function applyBitmapToActor(actor, bmp, cacheKey) {
@@ -2451,7 +2453,8 @@
     "SCRAMBLE!":     "callout:scramble",
     "TKO!":          "callout:tko",
     "G&P TKO!":      "callout:tko",
-    "KICKS ONLY!":   "callout:kicksonly"
+    "KICKS ONLY!":   "callout:kicksonly",
+    "DENIED!":       "callout:denied"
   };
 
   function pushCallout(text, x, y) {

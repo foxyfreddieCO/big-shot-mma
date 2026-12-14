@@ -54,11 +54,16 @@
     topStrikeCdUntil: 0,
     bottomBlocking: false,
     bottomHurtUntil: 0,
-    topStrikeKind: 1,      // 1 = X left punch, 2 = C right punch, 3 = V heavy elbow
+    topStrikeKind: 1,      // 1 = Left Ground Punch, 2 = Right Ground Punch
     topStrikeStartMs: 0,
     topStrikeAnimUntil: 0,
     aiNextActionAt: 0,
     gnpStartedAt: 0,
+    // Submission Deny telegraph window (850ms reaction counter!)
+    subDenyEndsAt: 0,
+    subDenyDurMs: 850,
+    subDenyGraceUntil: 0,
+    subDenyAiAt: 0,
     // 360-degree Circular Submission Wheel (angles in degrees 0..360)
     subName: "REAR NAKED CHOKE",
     subTapMeter: 0,
@@ -138,6 +143,7 @@
       stk: gState.topStrikeKind,
       stkRem: Math.max(0, gState.topStrikeAnimUntil - now),
       subN: gState.subName,
+      sdRem: Math.max(0, gState.subDenyEndsAt - now),
       subT: Math.round(gState.subTapMeter * 10) / 10,
       subE: Math.round(gState.subEscapeMeter * 10) / 10,
       subZ: Math.round(gState.subZoneDeg * 10) / 10,
@@ -347,6 +353,7 @@
       "SCRAMBLE!":   "./assets/effects/callout_scramble.png",
       "BLOCKED!":    "./assets/effects/callout_blocked.png",
       "COUNTER!":    "./assets/effects/callout_counter.png",
+      "DENIED!":     "./assets/effects/callout_denied.png",
       "TKO!":        "./assets/effects/callout_tko.png",
       "G&P TKO!":    "./assets/effects/callout_tko.png"
     };
@@ -462,12 +469,56 @@
     broadcastHostState();
   }
 
+  function enterSubmissionAttempt() {
+    if (gState.phase !== "gnp") return;
+    var now = Date.now();
+    gState.phase = "sub_deny";
+    gState.phaseStartMs = now;
+    gState.subDenyEndsAt = now + gState.subDenyDurMs;
+    gState.subDenyGraceUntil = now + 120;
+    gState.subDenyAiAt = 0;
+    gState.subName = SUB_NAMES[Math.floor(Math.random() * SUB_NAMES.length)];
+    gState.bottomBlocking = false;
+    gState.keys.blockHold = false;
+    gState.keys.p2BlockHold = false;
+
+    // Fair CPU reaction chance when CPU is on bottom (0% if rocked/low HP < 20)
+    if (!gState.twoPlayer && !isOnline() && gState.attacker === 1) {
+      var h = getGameAttrs();
+      var p2HpNow = h ? Number(h.P2HP || 0) : 50;
+      if (p2HpNow >= 20) {
+        var atkS = getFighterGrappleStats(1);
+        var defS = getFighterGrappleStats(2);
+        var baseCh = gState.difficulty === 1 ? 0.18 : (gState.difficulty === 3 ? 0.42 : 0.28);
+        var statMod = (defS.submission - atkS.submission) * 0.025;
+        var denyCh = Math.max(0.08, Math.min(0.55, baseCh + statMod));
+        if (Math.random() < denyCh) {
+          gState.subDenyAiAt = now + 360 + Math.random() * 290;
+        }
+      }
+    }
+
+    playSfx("select");
+    mountTopPill();
+    broadcastHostState({ sfx: "select" });
+  }
+
+  function doDenySubmission() {
+    if (gState.phase !== "sub_deny") return;
+    var now = Date.now();
+    if (now < gState.subDenyGraceUntil) return;
+    var b = getBridge();
+    playSfx("block");
+    if (b) b.shake(0.0055, 0.18);
+    releaseToStanding("DENIED!", gState.attacker);
+  }
+
   function enterSubmission() {
     var now = Date.now();
     var b = getBridge();
     gState.phase = "sub";
     gState.phaseStartMs = now;
-    gState.subName = SUB_NAMES[Math.floor(Math.random() * SUB_NAMES.length)];
+    if (!gState.subName) gState.subName = SUB_NAMES[Math.floor(Math.random() * SUB_NAMES.length)];
     gState.subTapMeter = 12;
     gState.subEscapeMeter = 0;
     var atkSubSt = getFighterGrappleStats(gState.attacker);
@@ -698,7 +749,7 @@
           // Arrow keys just like standing Jab & Cross: Left = Left Ground Punch, Right = Right Ground Punch, G/Up = Sub!
           if (k === "ArrowLeft" || kl === "a" || kl === "x") doTopStrike(1);
           else if (k === "ArrowRight" || kl === "d" || kl === "c") doTopStrike(2);
-          else if (kl === "g" || k === "ArrowUp" || kl === "s") enterSubmission();
+          else if (kl === "g" || k === "ArrowUp" || kl === "s") enterSubmissionAttempt();
         }
         if (gState.twoPlayer) {
           if (k === "Shift" || kl === "l") gState.keys.blockHold = true;
@@ -711,7 +762,19 @@
         if (gState.twoPlayer && !ev.repeat) {
           if (kl === "j" || k === "ArrowLeft") doTopStrike(1);
           else if (kl === "k" || k === "ArrowRight") doTopStrike(2);
-          else if (kl === "l") enterSubmission();
+          else if (kl === "l") enterSubmissionAttempt();
+        }
+      }
+      return;
+    }
+
+    if (gState.phase === "sub_deny") {
+      if (!ev.repeat) {
+        var topIsP1Deny = (gState.attacker === 1);
+        if (!topIsP1Deny && (k === " " || k === "ArrowDown" || kl === "z" || k === "Enter" || k === "Shift")) {
+          doDenySubmission();
+        } else if (topIsP1Deny && gState.twoPlayer && (k === " " || k === "Enter" || k === "Shift" || kl === "l")) {
+          doDenySubmission();
         }
       }
       return;
@@ -747,10 +810,15 @@
     var amITop = (gState.attacker === mySide());
     var pill = document.createElement("div");
     pill.className = "grp-top-pill";
+    var isDenyPhase = (gState.phase === "sub_deny");
+    var titleTxt = isDenyPhase ? ("SUB ATTEMPT: " + (gState.subName || "SUBMISSION")) : "GROUND &amp; POUND";
+    var subTxt = isDenyPhase
+      ? (amITop ? "LOCKING IN SUBMISSION..." : "PRESS SPACE OR ↓ NOW TO DENY!")
+      : (amITop ? "← / →: GROUND PUNCHES  •  G: SUB" : "HOLD ↓ / Z: BLOCK  •  SPACE: ESCAPE");
     pill.innerHTML =
       '<div class="grp-top-pill-head">' +
-        '<span class="grp-top-title">GROUND &amp; POUND</span>' +
-        '<span class="grp-top-sub">' + (amITop ? "← / →: GROUND PUNCHES  •  G: SUB" : "HOLD ↓ / Z: BLOCK  •  SPACE: ESCAPE") + '</span>' +
+        '<span class="grp-top-title">' + titleTxt + '</span>' +
+        '<span class="grp-top-sub">' + subTxt + '</span>' +
       '</div>';
     gState.hudEl.appendChild(pill);
     gState.topPillEl = pill;
@@ -1188,6 +1256,43 @@
         }
       }
       drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, topX, topY, scale, topPose);
+    } else if (gState.phase === "sub_deny") {
+      // Telegraph lunge animation as top fighter reaches to lock the submission (bottom can DENY!)
+      var dp = Math.min(1, (now - gState.phaseStartMs) / gState.subDenyDurMs);
+      var lunge = Math.sin(dp * Math.PI * 0.5);
+      var pulse = 0.5 + 0.5 * Math.sin(now * 0.032);
+      // Pulsing danger ring around grapple center so telegraph is unmistakable
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 224, 0, " + (0.45 + pulse * 0.45).toFixed(2) + ")";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(baseX + 6 * scale * dir, matY + 26 * scale, (34 + pulse * 10) * scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Bottom defender bracing to push off / deny!
+      drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 20 * scale * dir, matY + 38 * scale, scale, {
+        torsoDeg: (-88 + lunge * 6) * dir,
+        headDeg: (-16) * dir,
+        frontShinDeg: (-16 - lunge * 10) * dir,
+        backShinDeg: (-8) * dir,
+        frontUpDelta: (-48 - lunge * 16) * dir,
+        frontFoDelta: (-22) * dir,
+        backUpDelta: (-42 - lunge * 14) * dir,
+        backFoDelta: (-18) * dir,
+        tint: pulse > 0.55 ? "block" : null
+      });
+      // Top attacker lunging down/forward reaching for arm or neck!
+      drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - (26 - lunge * 18) * scale * dir, matY + (20 + lunge * 12) * scale, scale, {
+        torsoDeg: (26 + lunge * 30) * dir,
+        headDeg: (14 + lunge * 10) * dir,
+        frontShinDeg: (-42 - lunge * 12) * dir,
+        backShinDeg: (-24) * dir,
+        frontUpDelta: (20 + lunge * 54) * dir,
+        frontFoDelta: (-28 - lunge * 22) * dir,
+        backUpDelta: (16 + lunge * 46) * dir,
+        backFoDelta: (-24 - lunge * 18) * dir
+      });
     } else if (gState.phase === "sub") {
       // Distinct, dynamic MMA submission animations per submission type!
       var squeeze = 0.5 + 0.5 * Math.sin(now * 0.018);
@@ -1398,7 +1503,7 @@
           gState.aiNextActionAt = now + (440 + Math.random() * 260) / diffMult;
           var p1HpNow = Number(h.P1HP || 50);
           if (now - gState.gnpStartedAt > 2600 && (p1HpNow < 32 || Math.random() < 0.24)) {
-            enterSubmission();
+            enterSubmissionAttempt();
           } else {
             doTopStrike(Math.random() < 0.5 ? 1 : 2);
           }
@@ -1410,6 +1515,16 @@
       }
       if (gState.escapeMeter >= 100) {
         releaseToStanding("SCRAMBLE!", 0);
+      }
+    } else if (gState.phase === "sub_deny") {
+      if (gState.subDenyAiAt > 0 && now >= gState.subDenyAiAt) {
+        gState.subDenyAiAt = 0;
+        doDenySubmission();
+        return;
+      }
+      if (now >= gState.subDenyEndsAt) {
+        enterSubmission();
+        return;
       }
     } else if (gState.phase === "sub") {
       var topIsP1Sub = (gState.attacker === 1);
@@ -1573,7 +1688,7 @@
       }
     } else if (gState.phase === "gnp") {
       if (amITop) {
-        addMobBtn("slot-uppercut", "gold", "SUBMIT", function () { if (isGuest) sendGuestInput("sub"); else enterSubmission(); });
+        addMobBtn("slot-uppercut", "gold", "SUBMIT", function () { if (isGuest) sendGuestInput("sub"); else enterSubmissionAttempt(); });
         addMobBtn("slot-cross", "gold", "L PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 1 }); else doTopStrike(1); });
         addMobBtn("slot-jab", "navy", "R PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 2 }); else doTopStrike(2); });
       } else {
@@ -1583,6 +1698,14 @@
         var escFn = function () { if (isGuest) sendGuestInput("escape"); else doBottomScrambleTap(); };
         addMobBtn("slot-cross", "gold", "ESCAPE", escFn);
         addMobBtn("slot-jab", "navy", "ESCAPE", escFn);
+      }
+    } else if (gState.phase === "sub_deny") {
+      if (!amITop) {
+        var denyFn = function () { if (isGuest) sendGuestInput("deny"); else doDenySubmission(); };
+        addMobBtn("slot-block", "gold", "DENY!", denyFn);
+        addMobBtn("slot-uppercut", "gold", "DENY!", denyFn);
+        addMobBtn("slot-cross", "gold", "DENY!", denyFn);
+        addMobBtn("slot-jab", "gold", "DENY!", denyFn);
       }
     } else if (gState.phase === "sub") {
       var setDir = function (d) {
@@ -1641,7 +1764,7 @@
           } else if (code === 39 || code === 68 || code === 67) {
             if (isGuest) sendGuestInput("strike", { kind: 2 }); else doTopStrike(2);
           } else if (code === 71 || code === 38 || code === 83) {
-            if (isGuest) sendGuestInput("sub"); else enterSubmission();
+            if (isGuest) sendGuestInput("sub"); else enterSubmissionAttempt();
           }
         }
       } else {
@@ -1657,6 +1780,13 @@
         } else if (pressed && !isRepeat && (code === 32 || code === 13 || code === 38)) {
           if (isGuest) sendGuestInput("escape"); else doBottomScrambleTap();
         }
+      }
+      return true;
+    }
+
+    if (gState.phase === "sub_deny") {
+      if (!amITop && pressed && !isRepeat && (code === 32 || code === 40 || code === 90 || code === 13 || code === 38)) {
+        if (isGuest) sendGuestInput("deny"); else doDenySubmission();
       }
       return true;
     }
@@ -1687,7 +1817,9 @@
     } else if (msg.act === "strike" && gState.phase === "gnp" && gState.attacker === 2) {
       doTopStrike(msg.kind === 2 ? 2 : 1);
     } else if (msg.act === "sub" && gState.phase === "gnp" && gState.attacker === 2) {
-      enterSubmission();
+      enterSubmissionAttempt();
+    } else if (msg.act === "deny" && gState.phase === "sub_deny" && gState.attacker === 1) {
+      doDenySubmission();
     } else if (msg.act === "block" && gState.phase === "gnp" && gState.attacker === 1) {
       gState.keys.p2BlockHold = !!msg.val;
     } else if (msg.act === "escape" && gState.phase === "gnp" && gState.attacker === 1) {
@@ -1718,6 +1850,7 @@
       gState.topStrikeStartMs = now - Math.max(0, 230 - msg.stkRem);
     }
     if (msg.subN) gState.subName = msg.subN;
+    if (typeof msg.sdRem === "number") gState.subDenyEndsAt = now + msg.sdRem;
     if (typeof msg.subT === "number") gState.subTapMeter = msg.subT;
     if (typeof msg.subE === "number") gState.subEscapeMeter = msg.subE;
     if (typeof msg.subZ === "number") gState.subZoneDeg = msg.subZ;
@@ -1741,7 +1874,7 @@
         gState.lastGuestWheelSent = 0;
       } else {
         if (b) b.setFightersVisible(false);
-        if (gState.phase === "gnp") mountTopPill();
+        if (gState.phase === "gnp" || gState.phase === "sub_deny") mountTopPill();
         else clearTopPill();
       }
     }
@@ -1888,6 +2021,16 @@
         prompt: amITop
           ? "OPPONENT ESCAPING..."
           : (isMob ? "TAP TO ESCAPE!" : "MASH SPACE TO ESCAPE!")
+      };
+    }
+    if (gState.phase === "sub_deny") {
+      var remFrac = Math.max(0, Math.min(1, (gState.subDenyEndsAt - Date.now()) / gState.subDenyDurMs));
+      return {
+        pct: remFrac,
+        isP2: (gState.attacker === 1),
+        prompt: amITop
+          ? "LOCKING SUBMISSION..."
+          : (isMob ? "SUB ATTEMPT! TAP DENY!" : "SUB ATTEMPT! PRESS SPACE TO DENY!")
       };
     }
     return null;
