@@ -419,13 +419,15 @@
     var defHp = shooter === 1 ? Number(h.P2HP || 0) : Number(h.P1HP || 0);
     var defMax = shooter === 1 ? Math.max(75, Number(h.P2MaxHP || 80)) : Math.max(75, Number(h.P1MaxHP || 75));
     var defRocked = shooter === 1 ? !!h.P2Stuned : !!h.P1Stun;
-    var startBias = 48 + tdDiff * 2.4;
-    if (dist < 145) startBias += 8;
-    if (defRocked) startBias += 18;
-    if (defHp / defMax < 0.35) startBias += 10;
-    gState.sprawlMeter = Math.max(26, Math.min(86, startBias));
-    gState.sprawlEndsAt = now + 1500;
-    gState.aiNextActionAt = now + 220;
+    var defHpFrac = defHp / defMax;
+    var startBias = 36 + tdDiff * 2.6;
+    if (dist < 140) startBias += 5;
+    if (defRocked) startBias += 22;
+    if (defHpFrac < 0.35) startBias += 14;
+    else if (defHpFrac < 0.60) startBias += 6;
+    gState.sprawlMeter = Math.max(20, Math.min(82, startBias));
+    gState.sprawlEndsAt = now + 1650;
+    gState.aiNextActionAt = now + 140;
 
     if (b) {
       b.setFightersVisible(false);
@@ -482,18 +484,22 @@
     gState.keys.blockHold = false;
     gState.keys.p2BlockHold = false;
 
-    // Fair CPU reaction chance when CPU is on bottom (0% if rocked/low HP < 20)
+    // HP & stat-scaled CPU Submission Deny (fresh opponents stuff naked subs heavily; hurt opponents are vulnerable!)
     if (!gState.twoPlayer && !isOnline() && gState.attacker === 1) {
       var h = getGameAttrs();
       var p2HpNow = h ? Number(h.P2HP || 0) : 50;
-      if (p2HpNow >= 20) {
+      var p2MaxNow = h ? Math.max(75, Number(h.P2MaxHP || 80)) : 80;
+      var hpPct = p2HpNow / p2MaxNow;
+      if (hpPct >= 0.22) {
         var atkS = getFighterGrappleStats(1);
         var defS = getFighterGrappleStats(2);
-        var baseCh = gState.difficulty === 1 ? 0.18 : (gState.difficulty === 3 ? 0.42 : 0.28);
-        var statMod = (defS.submission - atkS.submission) * 0.025;
-        var denyCh = Math.max(0.08, Math.min(0.55, baseCh + statMod));
+        var hpBase = hpPct > 0.70 ? 0.76 : (hpPct > 0.45 ? 0.48 : 0.26);
+        var diffAdj = gState.difficulty === 1 ? -0.14 : (gState.difficulty === 3 ? 0.10 : 0);
+        var statMod = (defS.submission - atkS.submission) * 0.03;
+        var rushPenalty = (now - gState.gnpStartedAt < 1600) ? 0.14 : 0;
+        var denyCh = Math.max(0.12, Math.min(0.90, hpBase + diffAdj + statMod + rushPenalty));
         if (Math.random() < denyCh) {
-          gState.subDenyAiAt = now + 360 + Math.random() * 290;
+          gState.subDenyAiAt = now + 260 + Math.random() * 320;
         }
       }
     }
@@ -519,8 +525,12 @@
     gState.phase = "sub";
     gState.phaseStartMs = now;
     if (!gState.subName) gState.subName = SUB_NAMES[Math.floor(Math.random() * SUB_NAMES.length)];
-    gState.subTapMeter = 12;
-    gState.subEscapeMeter = 0;
+    var hSubInit = getGameAttrs();
+    var defHpInit = hSubInit ? Number(gState.attacker === 1 ? (hSubInit.P2HP || 50) : (hSubInit.P1HP || 50)) : 50;
+    var defMaxInit = hSubInit ? Math.max(75, Number(gState.attacker === 1 ? (hSubInit.P2MaxHP || 80) : (hSubInit.P1MaxHP || 75))) : 80;
+    var defFracInit = defHpInit / defMaxInit;
+    gState.subTapMeter = defFracInit < 0.35 ? 16 : (defFracInit < 0.65 ? 10 : 5);
+    gState.subEscapeMeter = defFracInit > 0.70 ? 10 : 0;
     var atkSubSt = getFighterGrappleStats(gState.attacker);
     gState.subZoneDeg = 270;
     gState.subMarkerDeg = normDeg(270 + (Math.random() < 0.5 ? -40 : 40));
@@ -691,7 +701,7 @@
   function doSprawlDrive() {
     if (gState.phase !== "sprawl") return;
     var atkS = getFighterGrappleStats(gState.attacker);
-    var driveGain = Math.max(8.5, Math.min(14, 11 + (atkS.takedown - 5) * 0.55));
+    var driveGain = Math.max(6.8, Math.min(10.8, 8.6 + (atkS.takedown - 5) * 0.42));
     gState.sprawlMeter = Math.min(100, gState.sprawlMeter + driveGain);
     if (gState.sprawlMeter >= 100) enterMatSlamToGnP();
   }
@@ -1468,18 +1478,29 @@
     }
 
     if (gState.phase === "sprawl") {
-      if (!gState.twoPlayer && now >= gState.aiNextActionAt) {
-        gState.aiNextActionAt = now + (220 + Math.random() * 160) / diffMult;
+      if (!gState.twoPlayer) {
+        var defSpGs = getFighterGrappleStats(gState.attacker === 1 ? 2 : 1);
+        var defSpHp = gState.attacker === 1 ? Number(h.P2HP || 50) : Number(h.P1HP || 50);
+        var defSpMax = gState.attacker === 1 ? Math.max(75, Number(h.P2MaxHP || 80)) : Math.max(75, Number(h.P1MaxHP || 75));
+        var freshMult = (defSpHp / defSpMax) > 0.65 ? 1.28 : ((defSpHp / defSpMax) < 0.32 ? 0.72 : 1.0);
+        // Steady base sprawl resistance from fresh defenders so naked takedowns require real mashing or setup
         if (gState.attacker === 1) {
-          gState.sprawlMeter = Math.max(0, gState.sprawlMeter - (7.5 * diffMult));
-        } else {
-          gState.sprawlMeter = Math.min(100, gState.sprawlMeter + (8.5 * diffMult));
+          gState.sprawlMeter = Math.max(0, gState.sprawlMeter - dt * (11 + (defSpGs.takedownDef - 5) * 1.4) * diffMult * freshMult);
+        }
+        if (now >= gState.aiNextActionAt) {
+          gState.aiNextActionAt = now + (135 + Math.random() * 105) / diffMult;
+          if (gState.attacker === 1) {
+            var cpuSprawlHit = (9.2 + (defSpGs.takedownDef - 5) * 0.85) * diffMult * freshMult;
+            gState.sprawlMeter = Math.max(0, gState.sprawlMeter - cpuSprawlHit);
+          } else {
+            gState.sprawlMeter = Math.min(100, gState.sprawlMeter + (9.5 * diffMult));
+          }
         }
       }
       if (gState.sprawlMeter >= 100) enterMatSlamToGnP();
       else if (gState.sprawlMeter <= 0) releaseToStanding("SPRAWL!", gState.attacker);
       else if (now >= gState.sprawlEndsAt) {
-        if (gState.sprawlMeter >= 50) enterMatSlamToGnP();
+        if (gState.sprawlMeter >= 58) enterMatSlamToGnP();
         else releaseToStanding("SPRAWL!", gState.attacker);
       }
     } else if (gState.phase === "gnp") {
@@ -1543,14 +1564,19 @@
         if (gState.twoPlayer) {
           gState.subMarkerDeg = normDeg(gState.subMarkerDeg + p2Dir * markerRotSpeed * dt);
         } else {
-          // CPU defender dodges at a fair, readable pace
+          // CPU defender dodges dynamically based on remaining HP & submission defense stat!
+          var cpuDefHp = Number(h.P2HP || 40);
+          var cpuDefMax = Math.max(75, Number(h.P2MaxHP || 80));
+          var cpuHpFrac = cpuDefHp / cpuDefMax;
+          var cpuDefSt = getFighterGrappleStats(2);
+          var cpuDodgeSpd = (cpuHpFrac > 0.65 ? 196 : (cpuHpFrac > 0.35 ? 176 : 150)) * diffMult + (cpuDefSt.submission - 5) * 4.5;
           if (now >= gState.subAiFlipAt) {
-            gState.subAiFlipAt = now + (420 + Math.random() * 500) / diffMult;
+            gState.subAiFlipAt = now + (260 + Math.random() * 240) / diffMult;
             var rel = normDeg(gState.subMarkerDeg - gState.subZoneDeg);
             gState.subAiDir = (rel < 180) ? 1 : -1;
-            if (Math.random() < 0.34) gState.subAiDir *= -1;
+            if (Math.random() < (cpuHpFrac > 0.6 ? 0.16 : 0.28)) gState.subAiDir *= -1;
           }
-          gState.subMarkerDeg = normDeg(gState.subMarkerDeg + gState.subAiDir * (158 * diffMult) * dt);
+          gState.subMarkerDeg = normDeg(gState.subMarkerDeg + gState.subAiDir * cpuDodgeSpd * dt);
         }
       } else {
         gState.subMarkerDeg = normDeg(gState.subMarkerDeg + p1Dir * markerRotSpeed * dt);
@@ -1568,16 +1594,18 @@
       var curMHalf = getSubMarkerHalfSpan();
       var locked = angleDiffDeg(gState.subMarkerDeg, gState.subZoneDeg) <= (gState.subZoneSpan * 0.5 + curMHalf - 2);
       var defHpSub = Number(topIsP1Sub ? (h.P2HP || 40) : (h.P1HP || 40));
-      var lowHpBonus = defHpSub < 25 ? 1.38 : (defHpSub < 45 ? 1.15 : 0.96);
+      var defMaxSub = Math.max(75, Number(topIsP1Sub ? (h.P2MaxHP || 80) : (h.P1MaxHP || 75)));
+      var defSubFrac = defHpSub / defMaxSub;
+      var lowHpBonus = defSubFrac < 0.32 ? 1.32 : (defSubFrac < 0.62 ? 0.94 : 0.62);
       var atkSubS = getFighterGrappleStats(gState.attacker);
       var defSubS = getFighterGrappleStats(gState.attacker === 1 ? 2 : 1);
       var subOffMult = Math.max(0.78, Math.min(1.25, 1 + (atkSubS.submission - defSubS.submission) * 0.045));
       var subDefMult = Math.max(0.80, Math.min(1.22, 1 + (defSubS.submission - atkSubS.submission) * 0.04));
 
       if (locked) {
-        gState.subTapMeter = Math.min(100, gState.subTapMeter + dt * 18.5 * lowHpBonus * subOffMult);
+        gState.subTapMeter = Math.min(100, gState.subTapMeter + dt * 17.5 * lowHpBonus * subOffMult);
       } else {
-        gState.subEscapeMeter = Math.min(100, gState.subEscapeMeter + dt * 19.5 * subDefMult);
+        gState.subEscapeMeter = Math.min(100, gState.subEscapeMeter + dt * (defSubFrac > 0.65 ? 23.0 : 19.5) * subDefMult);
       }
 
       if (gState.vignetteEl) {
