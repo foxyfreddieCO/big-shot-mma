@@ -1154,11 +1154,9 @@
       return '<span class="px-txt" data-font="80" data-scale="' + scale + '" data-text="' + escHtml(label) + '"></span>';
     }
     var hasJudgeCards = !!(isPost && d.method === "DECISION" && Array.isArray(d.judgeCards) && d.judgeCards.length > 0);
-    var finishBtnHtml = (isPost && d.koSnapshot)
-      ? '<div class="tot-finish-btn-wrap"><button id="tot-finish-btn" class="bsb-btn gold-btn tot-finish-btn" type="button">' + pxBtnSpan("* FINISH MOMENT *", 0.72) + '</button></div>'
-      : (hasJudgeCards
-          ? '<div class="tot-finish-btn-wrap"><button id="tot-judge-btn" class="bsb-btn blue-btn tot-finish-btn" type="button">' + pxBtnSpan("* JUDGE SCORECARDS *", 0.70) + '</button></div>'
-          : '');
+    var finishBtnHtml = hasJudgeCards
+      ? '<div class="tot-finish-btn-wrap"><button id="tot-judge-btn" class="bsb-btn blue-btn tot-finish-btn" type="button">' + pxBtnSpan("* JUDGE SCORECARDS *", 0.70) + '</button></div>'
+      : '';
     var stageBody = "";
 
     // ==================== 1. WHITE HOUSE — UFC FREEDOM 250 ====================
@@ -1453,18 +1451,7 @@
       ? '<div class="tot-hype-banner ' + escHtml(d.hypeBanner.cls || '') + '">' + escHtml(d.hypeBanner.text) + '</div>'
       : '';
 
-    var koModalHtml = (isPost && d.koSnapshot)
-      ? ('<div id="tot-ko-modal" class="tot-ko-modal">' +
-           '<div class="tot-ko-modal-card">' +
-             '<div class="tot-ko-modal-head">' +
-               '<div class="tot-ko-modal-title">&#9733; FINISH MOMENT</div>' +
-               '<div class="tot-ko-modal-sub">' + escHtml(d.towerSub || "KNOCKOUT") + '</div>' +
-             '</div>' +
-             '<img src="' + d.koSnapshot + '" alt="Finish Moment" />' +
-             '<button id="tot-ko-modal-close" class="bsb-btn tot-ko-modal-close" type="button">' + pxBtnSpan("CLOSE", 0.82) + '</button>' +
-           '</div>' +
-         '</div>')
-      : '';
+    var koModalHtml = '';
 
     var judgeModalHtml = "";
     if (hasJudgeCards) {

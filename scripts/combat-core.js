@@ -5565,7 +5565,7 @@
           methodLabel: methodLabel,
           judgeCards: resObj.judgeCards || [],
           judgeVerdict: jv || null,
-          koSnapshot: (resObj.method === "KO" && state.koSnapshotUrl) ? state.koSnapshotUrl : null,
+          koSnapshot: null,
           isBoxingMode: !!(window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.boxingMode),
           canRematch: !!(lastCfg && lastCfg.p1Char && !window.__GRAND_PRIX_FIGHT__ && !window.__EXTRA_MODE_FIGHT__ && !window.__STORY_FIGHT_ACTIVE__),
           stats: {
