@@ -3635,30 +3635,34 @@
         if (!keepHidden) this.setFightersVisible(true);
         var ga = Engine && Engine.engine;
         if (isSubmission && ga && ga.gameAttributes && ga.gameAttributes.h) {
-          // Instant Referee Wave-Off for Submission — NO 10-count!
+          // Instant Referee Wave-Off for Submission — DO NOT set p2out/P1out so Stencyl NEVER spawns a 10-count!
           state.lastDropKind = "submission";
           state.lastSubName = String(subName || "SUBMISSION").toUpperCase();
+          state.submissionWinner = (loserSide === 2 ? 1 : 2);
           state.lastKoWasKick = false;
           if (state.p1Kick) endP1Kick(Script, Engine);
           if (state.p2Kick) endP2Kick(Script, Engine);
           if (loserSide === 2) {
             ga.gameAttributes.h.P2HP = 0;
-            ga.gameAttributes.h.p2out = true;
             ga.gameAttributes.h.P2Stuned = false;
           } else {
             ga.gameAttributes.h.P1HP = 0;
-            ga.gameAttributes.h.P1out = true;
             ga.gameAttributes.h.P1Stun = false;
           }
           Script.startShakingScreen(0.008, 0.45);
           triggerKoSlowMo();
           Script.playSoundOnChannel(Script.getSound(107), 1);
-          var anchor = (loserSide === 2 ? state.p2Body : state.p1Body);
-          Script.runLater(1650, function () {
-            if (Engine && Engine.engine && Engine.engine.gameAttributes && Engine.engine.gameAttributes.h) {
-              Engine.engine.gameAttributes.h.fightOver = true;
-            }
-          }, anchor ? anchor.actor : null);
+          setTimeout(function () {
+            try {
+              if (Engine && Engine.engine && Engine.engine.gameAttributes && Engine.engine.gameAttributes.h) {
+                Engine.engine.gameAttributes.h.RoundOver = true;
+                Engine.engine.gameAttributes.h.fightOver = true;
+              }
+              if (typeof state.triggerSubmissionPostFight === "function") {
+                state.triggerSubmissionPostFight();
+              }
+            } catch (e) {}
+          }, 1650);
           return;
         }
         if (loserSide === 2) {
@@ -5422,6 +5426,8 @@
       if (SE11.prototype.init) {
         var origSE11Init = SE11.prototype.init;
         SE11.prototype.init = function () {
+          state.activeSE11 = this;
+          state.submissionWinner = 0;
           clearKoSlowMo();
           syncChampHud(false);
         clearKoSlowMo();
@@ -5463,10 +5469,14 @@
         var ga = Engine.engine;
         var p1Out = !!ga.getGameAttribute("P1out");
         var p2Out = !!ga.getGameAttribute("p2out");
-        var isKo = !!ga.getGameAttribute("KockoutWin") || p1Out || p2Out;
+        var isSubWin = (state.lastDropKind === "submission" && (state.submissionWinner === 1 || state.submissionWinner === 2));
+        var isKo = isSubWin || !!ga.getGameAttribute("KockoutWin") || p1Out || p2Out;
         var won = false;
         var draw = false;
-        if (isKo) {
+        if (isSubWin) {
+          won = (state.submissionWinner === 1);
+          draw = false;
+        } else if (isKo) {
           won = p2Out && !p1Out;
           draw = p1Out && p2Out;
         } else {
@@ -5637,6 +5647,10 @@
         }
         return false;
       }
+
+      state.triggerSubmissionPostFight = function () {
+        if (state.activeSE11) maybeDispatchModeComplete(state.activeSE11);
+      };
 
       function handleQuickFightContinue(se11Beh, origFn, args) {
         if (window.__POST_FIGHT_STATS_OPEN__) return;
