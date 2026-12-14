@@ -58,7 +58,7 @@ section("striking");
   ok(s.f[0].state === "attack" && s.f[0].move === "jab", "jab press starts jab");
   run(s, 12);
   ok(s.f[1].hp < 80, "jab connects and removes HP (hp=" + s.f[1].hp + ")");
-  ok(s.f[1].hp === 78, "jab does exactly 2 damage");
+  ok(Math.abs(s.f[1].hp - (80 - NS.moves.defs.jab.damage)) < 0.01, "jab removes exact move damage (" + NS.moves.defs.jab.damage + ")");
   ok(s.f[0].fight.landed === 1 && s.f[0].fight.thrown === 1, "stats: 1 thrown / 1 landed");
   var s2 = mkFight(); s2.f[0].x = 100; s2.f[1].x = 400; run(s2, 30, press(BTN.JAB, 0));
   ok(s2.f[1].hp === 80, "jab at long range whiffs");

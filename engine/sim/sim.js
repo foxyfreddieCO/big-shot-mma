@@ -579,8 +579,8 @@
       if (g.strikeCd <= 0 && (aPr & (BTN.JAB | BTN.CROSS | BTN.LEFT | BTN.RIGHT))) {
         var isRight = !!(aPr & (BTN.CROSS | BTN.RIGHT));
         g.strikeKind = isRight ? 2 : 1; g.strikeCd = isRight ? 16 : 14; g.strikeFrame = 14;
-        var base = (isRight ? 7.0 : 5.4) * (0.90 + (atk.stats.takedown - 1) * 0.025);
-        var dmg = g.bottomBlocking ? base * 0.25 : base;
+        var base = (isRight ? 2.6 : 1.9) * (0.90 + (atk.stats.takedown - 1) * 0.025);
+        var dmg = g.bottomBlocking ? base * 0.20 : base;
         if (s.cfg.rules.sparring) dmg = Math.min(dmg, Math.max(0, def.hp - 15));
         def.hp = Math.max(0, def.hp - dmg);
         atk.fight.thrown++;
