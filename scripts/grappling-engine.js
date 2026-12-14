@@ -1435,8 +1435,8 @@
       var loseFb = loserIsP2 ? gState.p2FallbackImg : gState.p1FallbackImg;
       var wDir = loserIsP2 ? 1 : -1;
 
-      // Tapped/TKO'd fighter stays flat on the canvas
-      drawArticulatedFighter(ctx, loseLimbs, loseFb, !loserIsP2, baseX + 26 * scale * wDir, matY + 40 * scale, scale, {
+      // Tapped/TKO'd fighter stays flat squarely ON TOP of the Octagon mat (never below the canvas!)
+      drawArticulatedFighter(ctx, loseLimbs, loseFb, !loserIsP2, baseX + 26 * scale * wDir, matY + 12 * scale, scale, {
         torsoDeg: -90 * wDir,
         headDeg: -14 * wDir,
         frontShinDeg: -12 * wDir,
@@ -1447,7 +1447,7 @@
         backFoDelta: 20 * wDir
       });
       // Winner steps back and raises BOTH arms in victory!
-      drawArticulatedFighter(ctx, winLimbs, winFb, loserIsP2, baseX - (24 + 48 * fp) * scale * wDir, matY + (22 * (1 - fp)) * scale, scale, {
+      drawArticulatedFighter(ctx, winLimbs, winFb, loserIsP2, baseX - (24 + 48 * fp) * scale * wDir, matY + (10 * (1 - fp)) * scale, scale, {
         torsoDeg: (24 * (1 - fp)) * wDir,
         headDeg: (-6 * fp) * wDir,
         frontUpDelta: (-88 * fp) * wDir,
