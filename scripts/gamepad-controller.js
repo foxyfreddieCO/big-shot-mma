@@ -160,6 +160,40 @@
     }
   }
 
+  function tapEdgeFn(st, actId, isDown, fn) {
+    var wasDown = !!st.prevBtns[actId];
+    st.prevBtns[actId] = !!isDown;
+    if (isDown && !wasDown && typeof fn === "function") {
+      try { fn(); } catch (e) {}
+    }
+  }
+
+  function clickElById(id) {
+    var el = document.getElementById(id);
+    if (el && !el.disabled && el.offsetParent !== null) el.click();
+  }
+
+  function isVisibleId(id) {
+    var el = document.getElementById(id);
+    return !!(el && !el.hidden);
+  }
+
+  function cycleFightNowDiff(dir) {
+    var cur = 2;
+    for (var d = 1; d <= 3; d++) {
+      var b = document.getElementById("btn-diff-" + d);
+      if (b && b.classList.contains("active")) { cur = d; break; }
+    }
+    var next = ((cur - 1 + dir + 3) % 3) + 1;
+    clickElById("btn-diff-" + next);
+  }
+
+  function toggleFightNowPlayers() {
+    var b1 = document.getElementById("btn-mode-1p");
+    if (b1 && b1.classList.contains("active")) clickElById("btn-mode-2p");
+    else clickElById("btn-mode-1p");
+  }
+
   function repeatMenuDir(st, keyCode, isDown, now) {
     if (!isDown) {
       delete st.navRepeat[keyCode];
@@ -246,6 +280,23 @@
         tapEdgeKey(st, "m_a", bA, 13);
         tapEdgeKey(st, "m_b", bB, 27);
         tapEdgeKey(st, "m_start", bStart, 13);
+
+        // Fight Now, Online Room & Post-Fight Stats controller shortcuts!
+        if (window.__POST_FIGHT_STATS_OPEN__) {
+          tapEdgeFn(st, "m_pf_y", bY, function () { clickElById("tot-rematch-btn"); });
+          tapEdgeFn(st, "m_pf_x", bX, function () { clickElById("tot-judge-btn"); });
+        } else if (isVisibleId("screen-fight-now")) {
+          tapEdgeFn(st, "m_fn_lb", bLB, function () { clickElById("btn-venue-prev"); });
+          tapEdgeFn(st, "m_fn_rb", bRB, function () { clickElById("btn-venue-next"); });
+          tapEdgeFn(st, "m_fn_lt", bLT, function () { cycleFightNowDiff(-1); });
+          tapEdgeFn(st, "m_fn_rt", bRT, function () { cycleFightNowDiff(1); });
+          tapEdgeFn(st, "m_fn_x",  bX,  function () { clickElById("btn-random"); });
+          tapEdgeFn(st, "m_fn_y",  bY,  function () { toggleFightNowPlayers(); });
+        } else if (isVisibleId("screen-online-room")) {
+          tapEdgeFn(st, "m_ol_lb", bLB, function () { clickElById("btn-ol-venue-prev"); });
+          tapEdgeFn(st, "m_ol_rb", bRB, function () { clickElById("btn-ol-venue-next"); });
+          tapEdgeFn(st, "m_ol_y",  bY,  function () { clickElById("btn-ol-rules"); });
+        }
         continue;
       }
 
