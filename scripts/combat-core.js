@@ -3635,25 +3635,29 @@
         if (!keepHidden) this.setFightersVisible(true);
         var ga = Engine && Engine.engine;
         if (ga && ga.gameAttributes && ga.gameAttributes.h) {
-          // Instant Referee Wave-Off for Submission & G&P TKO — DO NOT set p2out/P1out so Stencyl NEVER spawns a 10-count!
+          // Instant Referee Wave-Off for Submission & G&P TKO — set RoundOver immediately so Stencyl NEVER spawns a 10-count or counting audio!
           state.lastDropKind = isSubmission ? "submission" : "gnp";
           state.lastSubName = isSubmission ? String(subName || "SUBMISSION").toUpperCase() : null;
           state.submissionWinner = (loserSide === 2 ? 1 : 2);
           state.lastKoWasKick = false;
           if (state.p1Kick) endP1Kick(Script, Engine);
           if (state.p2Kick) endP2Kick(Script, Engine);
+          ga.gameAttributes.h.RoundOver = true;
           if (loserSide === 2) {
             ga.gameAttributes.h.P2HP = 0;
             ga.gameAttributes.h.P2Stuned = false;
+            ga.gameAttributes.h.p2out = false;
           } else {
             ga.gameAttributes.h.P1HP = 0;
             ga.gameAttributes.h.P1Stun = false;
+            ga.gameAttributes.h.P1out = false;
           }
           Script.startShakingScreen(0.008, 0.45);
           triggerKoSlowMo();
           Script.playSoundOnChannel(Script.getSound(107), 1);
           setTimeout(function () {
             try {
+              if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
               if (Engine && Engine.engine && Engine.engine.gameAttributes && Engine.engine.gameAttributes.h) {
                 Engine.engine.gameAttributes.h.RoundOver = true;
                 Engine.engine.gameAttributes.h.fightOver = true;
@@ -5586,6 +5590,7 @@
         }
         if (typeof window.showPostFightStats === "function" && !state.postFightShown) {
           state.postFightShown = true;
+          if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
           var summary = buildPostFightStatsSummary(se11Beh, resObj);
           var onRematch = summary.canRematch ? function () {
             var c = state.lastFightCfg;
