@@ -58,6 +58,12 @@
     var f = s.f[idx];
     var g = s.grp;
 
+    // Fight Over: Winner stands tall & raises both hands; Loser stays flat on the mat!
+    if (s.phase === "over" && s.result && s.result.winner >= 0) {
+      if (idx === s.result.winner) return sampleClip("victory_celebrate", s.phaseFrame);
+      return sampleClip("knockdown", 30);
+    }
+
     // Active grappling poses
     if (g && g.phase !== "idle") {
       var amTop = (g.attacker === idx);

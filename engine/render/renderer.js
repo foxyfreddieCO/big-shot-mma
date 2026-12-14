@@ -168,7 +168,12 @@
       if (g && g.phase !== "idle") {
         var amTop = (g.attacker === idx);
         var gDir = s.f[g.attacker].facing;
-        if (g.phase === "follow_mount") {
+        if (s.phase === "over" && s.result && s.result.winner >= 0) {
+          var isWin = (idx === s.result.winner);
+          var wp = Math.min(1, s.phaseFrame / 22);
+          worldX = isWin ? (g.midX - (20 + 44 * wp) * gDir) : (g.midX + 26 * gDir);
+          worldY = groundY - NS.rig.shared.groundOffset * sc + (isWin ? (pose["root.y"] || 0) : 16);
+        } else if (g.phase === "follow_mount") {
           var fp = Math.min(1, g.frame / 26);
           worldX = amTop ? (f.x + (g.midX - 18 * gDir - f.x) * fp) : g.midX;
           var jumpArc = amTop ? (-Math.sin(fp * Math.PI) * 34) : 0;
@@ -502,7 +507,7 @@
         var remF = Math.max(0, 1 - s.grp.subDenyFrames / Math.max(1, s.grp.subDenyMax));
         drawCapsuleBar(cap.x, cap.y, cap.w, cap.h, remF, s.grp.attacker === 0,
           amTopD ? "LOCKING SUBMISSION..." : ("SUB ATTEMPT! PRESS " + btnC + " TO DENY!"));
-      } else if (s.grp.phase === "sub") {
+      } else if (s.grp.phase === "sub" && s.phase !== "over") {
         drawSubmissionWheel(s.grp, L.subWheel);
       }
 
