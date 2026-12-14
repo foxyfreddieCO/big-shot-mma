@@ -2485,21 +2485,30 @@
 
     var dir = isP1 ? 1 : -1;
     if (kind === "pull") {
-      // Sharp UFC pull-back lean away from head strikes!
-      body.actor.setXVelocity(-16 * dir);
-      if (typeof body.actor.setAngularVelocity === "function") body.actor.setAngularVelocity(-8 * dir);
+      // Grounded UFC pull-back lean (NO torso angular velocity — keeps Box2D feet 100% planted!)
+      body.actor.setXVelocity(-5.5 * dir);
       if (head && actorAlive(head.actor)) {
-        if (typeof head.actor.setAngularVelocity === "function") head.actor.setAngularVelocity(-18 * dir);
-        spawnShockwave(head.actor.getXCenter(), head.actor.getYCenter(), 0x38bdf8, 28);
+        if (typeof head.actor.setAngularVelocity === "function") head.actor.setAngularVelocity(-1.1 * dir);
+        spawnShockwave(head.actor.getXCenter() - 10 * dir, head.actor.getYCenter(), 0x38bdf8, 30);
       }
     } else {
-      // Crisp weave/duck under jabs, crosses, and head kicks!
-      body.actor.setXVelocity(9 * dir);
-      if (typeof body.actor.setAngularVelocity === "function") body.actor.setAngularVelocity(12 * dir);
+      // Grounded weave/duck under jabs, crosses & head kicks (NO torso angular velocity!)
+      body.actor.setXVelocity(2.0 * dir);
       if (head && actorAlive(head.actor)) {
-        if (typeof head.actor.setAngularVelocity === "function") head.actor.setAngularVelocity(20 * dir);
-        spawnShockwave(head.actor.getXCenter(), head.actor.getYCenter() + 10, 0xfacc15, 28);
+        if (typeof head.actor.setAngularVelocity === "function") head.actor.setAngularVelocity(1.2 * dir);
+        spawnShockwave(head.actor.getXCenter(), head.actor.getYCenter() + 14, 0xfacc15, 30);
       }
+    }
+    // Brief crisp dodge-phase visual transparency on head (classic arcade slip frames)
+    if (head && actorAlive(head.actor) && typeof head.actor.set_alpha === "function") {
+      head.actor.set_alpha(0.58);
+      Script.runLater(350, function () {
+        try {
+          if (head && actorAlive(head.actor) && !(window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive())) {
+            head.actor.set_alpha(1);
+          }
+        } catch (e) {}
+      }, head.actor);
     }
     try {
       if (window.BSMMA_SFX && typeof window.BSMMA_SFX.playSelect === "function") window.BSMMA_SFX.playSelect();
@@ -2527,6 +2536,9 @@
     state.slipFlashUntil = now + 130;
 
     var defHead = isDefP1 ? state.p1HeadBeh : state.p2HeadBeh;
+    if (defHead && actorAlive(defHead.actor) && typeof defHead.actor.set_alpha === "function") {
+      defHead.actor.set_alpha(1);
+    }
     var defBody = isDefP1 ? state.p1Body : state.p2Body;
     var atkBody = isDefP1 ? state.p2Body : state.p1Body;
     var ax = (defHead && actorAlive(defHead.actor)) ? defHead.actor.getXCenter() : (defBody && actorAlive(defBody.actor) ? defBody.actor.getXCenter() : 280);
