@@ -1440,9 +1440,10 @@
         '</div>';
     }
 
+    var rematchLbl = window.__ONLINE_FIGHT_ACTIVE__ ? "REMATCH (0/2)" : "REMATCH";
     var actionControlsHtml = isPost
       ? ('<div class="tot-post-actions">' +
-           (d.canRematch ? '<button id="tot-rematch-btn" class="bsb-btn blue-btn tot-post-btn" type="button">' + pxBtnSpan("REMATCH", 0.88) + '</button>' : '') +
+           (d.canRematch ? '<button id="tot-rematch-btn" class="bsb-btn blue-btn tot-post-btn" type="button">' + pxBtnSpan(rematchLbl, 0.84) + '</button>' : '') +
            '<button id="tot-continue-btn" class="bsb-btn gold-btn tot-post-btn" type="button">' + pxBtnSpan("CONTINUE >", 0.88) + '</button>' +
          '</div>')
       : '<button id="tot-skip-btn" class="bsb-btn tot-skip-btn" type="button">' + pxBtnSpan("SKIP >", 0.86) + '</button>';
@@ -1616,6 +1617,7 @@
       if (contBtn) {
         contBtn.onclick = function (e) {
           e.preventDefault(); e.stopPropagation();
+          if (typeof window.BSMMA_ONLINE_CLEAR_REMATCH_VOTE === "function") window.BSMMA_ONLINE_CLEAR_REMATCH_VOTE();
           closePostFightStats(onDone);
         };
       }
@@ -1623,8 +1625,27 @@
       if (remBtn) {
         remBtn.onclick = function (e) {
           e.preventDefault(); e.stopPropagation();
+          if (window.__ONLINE_FIGHT_ACTIVE__) {
+            if (typeof onRematch === "function") onRematch();
+            return;
+          }
           closePostFightStats(onRematch);
         };
+      }
+      window.BSMMA_UPDATE_REMATCH_BTN = function (count, myVoted) {
+        var rb = document.getElementById("tot-rematch-btn");
+        if (!rb) return;
+        var lbl = count >= 2 ? "REMATCH (2/2)!" : ("REMATCH (" + count + "/2)");
+        rb.innerHTML = pxBtnSpan(lbl, 0.84);
+        if (typeof window.hydratePixelTexts === "function") window.hydratePixelTexts(rb);
+        rb.classList.toggle("gold-btn", !!myVoted || count >= 2);
+        rb.classList.toggle("blue-btn", !myVoted && count < 2);
+      };
+      window.BSMMA_CLOSE_POST_FIGHT_FOR_REMATCH = function (cb) {
+        closePostFightStats(cb);
+      };
+      if (window.__ONLINE_FIGHT_ACTIVE__ && typeof window.BSMMA_ONLINE_SYNC_REMATCH_BTN === "function") {
+        window.BSMMA_ONLINE_SYNC_REMATCH_BTN();
       }
     } else {
       var skipBtn = document.getElementById("tot-skip-btn");

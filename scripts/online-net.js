@@ -416,6 +416,12 @@
       }
       return;
     }
+    if (msg.t === "rematch_vote") {
+      if (typeof window.BSMMA_ONLINE_ON_REMATCH_VOTE === "function") {
+        window.BSMMA_ONLINE_ON_REMATCH_VOTE(msg.role, !!msg.voted);
+      }
+      return;
+    }
     if (msg.t === "grp_in" && state.role === "host") {
       if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.onOnlineGuestInput === "function") {
         window.BSMMA_GRAPPLING.onOnlineGuestInput(msg);

@@ -5632,7 +5632,7 @@
           judgeVerdict: jv || null,
           koSnapshot: null,
           isBoxingMode: !!(window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.boxingMode),
-          canRematch: !!(lastCfg && lastCfg.p1Char && !window.__GRAND_PRIX_FIGHT__ && !window.__EXTRA_MODE_FIGHT__ && !window.__STORY_FIGHT_ACTIVE__),
+          canRematch: !!(lastCfg && lastCfg.p1Char && !window.__GRAND_PRIX_FIGHT__ && !window.__STORY_FIGHT_ACTIVE__ && (!window.__EXTRA_MODE_FIGHT__ || !!window.__ONLINE_FIGHT_ACTIVE__)),
           stats: {
             p1Strikes: fs.p1Strikes || 0,
             p2Strikes: fs.p2Strikes || 0,
@@ -5659,6 +5659,10 @@
           if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
           var summary = buildPostFightStatsSummary(se11Beh, resObj);
           var onRematch = summary.canRematch ? function () {
+            if (window.__ONLINE_FIGHT_ACTIVE__ && typeof window.BSMMA_ONLINE_VOTE_REMATCH === "function") {
+              window.BSMMA_ONLINE_VOTE_REMATCH();
+              return;
+            }
             var c = state.lastFightCfg;
             if (c && typeof window.startCustomFight === "function") {
               window.startCustomFight(c.p1Char, c.p2Char, c.difficulty, c.venue, c.twoPlayer, Object.assign({}, c.opts || {}, { _skipTape: false }));

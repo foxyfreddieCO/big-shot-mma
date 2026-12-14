@@ -738,8 +738,85 @@
     });
   }
 
+  // ==================== ONLINE POST-FIGHT REMATCH VOTING (0/2 -> 1/2 -> 2/2) ====================
+  var rematchVotes = { host: false, guest: false };
+  var rematchLaunching = false;
+
+  function resetRematchVotes() {
+    rematchVotes.host = false;
+    rematchVotes.guest = false;
+    rematchLaunching = false;
+  }
+
+  function updateRematchVoteUI() {
+    var OL = window.BSMMA_ONLINE;
+    var st = OL ? OL.getState() : null;
+    var myRole = st && st.role === "guest" ? "guest" : "host";
+    var count = (rematchVotes.host ? 1 : 0) + (rematchVotes.guest ? 1 : 0);
+    if (typeof window.BSMMA_UPDATE_REMATCH_BTN === "function") {
+      window.BSMMA_UPDATE_REMATCH_BTN(count, !!rematchVotes[myRole]);
+    }
+    if (count >= 2 && !rematchLaunching && st && st.room) {
+      rematchLaunching = true;
+      setTimeout(function () {
+        resetRematchVotes();
+        if (st.role === "host") {
+          st.inOnlineFight = false;
+          if (typeof window.BSMMA_CLOSE_POST_FIGHT_FOR_REMATCH === "function") {
+            window.BSMMA_CLOSE_POST_FIGHT_FOR_REMATCH(function () {
+              launchOnlineFight();
+            });
+          } else {
+            launchOnlineFight();
+          }
+        } else {
+          // Guest closes Post-Fight Stats and prepares to receive Host's match_start!
+          st.inOnlineFight = false;
+          if (typeof window.BSMMA_CLOSE_POST_FIGHT_FOR_REMATCH === "function") {
+            window.BSMMA_CLOSE_POST_FIGHT_FOR_REMATCH();
+          }
+        }
+      }, 420);
+    }
+  }
+
+  window.BSMMA_ONLINE_VOTE_REMATCH = function () {
+    var OL = window.BSMMA_ONLINE;
+    if (!OL) return;
+    var st = OL.getState();
+    var myRole = st && st.role === "guest" ? "guest" : "host";
+    if (rematchVotes[myRole]) return;
+    rematchVotes[myRole] = true;
+    OL.sendData({ t: "rematch_vote", role: myRole, voted: true });
+    updateRematchVoteUI();
+  };
+
+  window.BSMMA_ONLINE_ON_REMATCH_VOTE = function (role, voted) {
+    if (role === "host" || role === "guest") {
+      rematchVotes[role] = !!voted;
+      updateRematchVoteUI();
+    }
+  };
+
+  window.BSMMA_ONLINE_CLEAR_REMATCH_VOTE = function () {
+    var OL = window.BSMMA_ONLINE;
+    if (OL) {
+      var st = OL.getState();
+      var myRole = st && st.role === "guest" ? "guest" : "host";
+      if (rematchVotes[myRole]) {
+        OL.sendData({ t: "rematch_vote", role: myRole, voted: false });
+      }
+    }
+    resetRematchVotes();
+  };
+
+  window.BSMMA_ONLINE_SYNC_REMATCH_BTN = function () {
+    updateRematchVoteUI();
+  };
+
   // Record Online Win/Loss + Win Streak + Room Series Scoreboard on Match End!
   window.BSMMA_ONLINE_ON_MATCH_END = function (winnerRole) {
+    resetRematchVotes();
     var OL = window.BSMMA_ONLINE;
     if (!OL || !winnerRole) return;
     var st = OL.getState();
