@@ -360,12 +360,21 @@
       "callout:blocked": [112, 50],
       "callout:down": [100, 50],
       "callout:counter": [116, 50],
-      "callout:guardbroken": [138, 50]
+      "callout:guardbroken": [138, 50],
+      "callout:takedown": [134, 50],
+      "callout:sprawl": [114, 50],
+      "callout:submission": [144, 50],
+      "callout:scramble": [130, 50]
     };
     Object.keys(fx).forEach(function (k) {
       var sz = sizes[k] || [116, 50];
       loadPngBitmap(BitmapData, k, "./" + fx[k], sz[0], sz[1]);
     });
+    // Grappling Lab arcadey 16-bit callouts
+    loadPngBitmap(BitmapData, "callout:takedown",   "./assets/effects/callout_takedown.png",   134, 50);
+    loadPngBitmap(BitmapData, "callout:sprawl",     "./assets/effects/callout_sprawl.png",     114, 50);
+    loadPngBitmap(BitmapData, "callout:submission", "./assets/effects/callout_submission.png", 144, 50);
+    loadPngBitmap(BitmapData, "callout:scramble",   "./assets/effects/callout_scramble.png",   130, 50);
   }
 
   function applyBitmapToActor(actor, bmp, cacheKey) {
@@ -2429,7 +2438,11 @@
     "BLOCKED!":      "callout:blocked",
     "DOWN!":         "callout:down",
     "COUNTER!":      "callout:counter",
-    "GUARD BROKEN!": "callout:guardbroken"
+    "GUARD BROKEN!": "callout:guardbroken",
+    "TAKEDOWN!":     "callout:takedown",
+    "SPRAWL!":       "callout:sprawl",
+    "SUBMISSION!":   "callout:submission",
+    "SCRAMBLE!":     "callout:scramble"
   };
 
   function pushCallout(text, x, y) {
@@ -3618,18 +3631,41 @@
       shake: function (mag, dur) {
         try { Script.startShakingScreen(mag || 0.007, dur || 0.22); } catch (e) {}
       },
-      finishFight: function (loserSide, methodLabel, keepHidden) {
+      finishFight: function (loserSide, methodLabel, keepHidden, isSubmission, subName) {
         if (!keepHidden) this.setFightersVisible(true);
+        var ga = Engine && Engine.engine;
+        if (isSubmission && ga && ga.gameAttributes && ga.gameAttributes.h) {
+          // Instant Referee Wave-Off for Submission — NO 10-count!
+          state.lastDropKind = "submission";
+          state.lastSubName = String(subName || "SUBMISSION").toUpperCase();
+          state.lastKoWasKick = false;
+          if (state.p1Kick) endP1Kick(Script, Engine);
+          if (state.p2Kick) endP2Kick(Script, Engine);
+          if (loserSide === 2) {
+            ga.gameAttributes.h.P2HP = 0;
+            ga.gameAttributes.h.p2out = true;
+            ga.gameAttributes.h.P2Stuned = false;
+          } else {
+            ga.gameAttributes.h.P1HP = 0;
+            ga.gameAttributes.h.P1out = true;
+            ga.gameAttributes.h.P1Stun = false;
+          }
+          Script.startShakingScreen(0.008, 0.45);
+          triggerKoSlowMo();
+          Script.playSoundOnChannel(Script.getSound(107), 1);
+          var anchor = (loserSide === 2 ? state.p2Body : state.p1Body);
+          Script.runLater(1650, function () {
+            if (Engine && Engine.engine && Engine.engine.gameAttributes && Engine.engine.gameAttributes.h) {
+              Engine.engine.gameAttributes.h.fightOver = true;
+            }
+          }, anchor ? anchor.actor : null);
+          return;
+        }
         if (loserSide === 2) {
-          dropFighterP2(Script, Engine, state.p2HeadBeh, "submission");
-          if (state.p2HeadBeh && actorAlive(state.p2HeadBeh.actor) && methodLabel) {
-            pushCallout(methodLabel, state.p2HeadBeh.actor.getXCenter() - 54, state.p2HeadBeh.actor.getY() - 36);
-          }
+          dropFighterP2(Script, Engine, state.p2HeadBeh, "gnp");
         } else {
+          state.lastDropKind = "gnp";
           dropFighterP1(Script, Engine, state.p1HeadBeh);
-          if (state.p1HeadBeh && actorAlive(state.p1HeadBeh.actor) && methodLabel) {
-            pushCallout(methodLabel, state.p1HeadBeh.actor.getXCenter() - 54, state.p1HeadBeh.actor.getY() - 36);
-          }
         }
       }
     };
@@ -5463,7 +5499,9 @@
         var resObj = {
           won: won,
           draw: draw,
-          method: isKo ? "KO" : "DECISION",
+          method: isKo ? (state.lastDropKind === "submission" ? "SUBMISSION" : "KO") : "DECISION",
+          subName: (isKo && state.lastDropKind === "submission") ? (state.lastSubName || "SUBMISSION") : null,
+          gnpTko: isKo && state.lastDropKind === "gnp",
           round: Number(ga.getGameAttribute("Round") || 1),
           kickFinish: isKo && !!state.lastKoWasKick,
           koKickKind: (isKo && state.lastKoWasKick) ? state.lastDropKind : null,
@@ -5496,11 +5534,14 @@
         var venueKey = getActiveVenue(Engine, Script) || lastCfg.venue || "ufc";
         var jv = resObj.judgeVerdict;
         var methodLabel = resObj.draw ? (jv ? jv.type : "MAJORITY DRAW")
-          : (resObj.method === "KO"
-              ? (resObj.koKickKind === "high" ? ("HEAD KICK KO • R" + resObj.round)
-                 : resObj.koKickKind === "low" ? ("LEG KICK TKO • R" + resObj.round)
-                 : ("KNOCKOUT • ROUND " + resObj.round))
-              : (jv ? (jv.type + " (" + jv.shortScores + ")") : ("DECISION (" + resObj.p1Score + "-" + resObj.p2Score + ")")));
+          : (resObj.method === "SUBMISSION"
+              ? ("SUBMISSION (" + (resObj.subName || "TAP OUT") + ") • R" + resObj.round)
+              : (resObj.method === "KO"
+                  ? (resObj.gnpTko ? ("GROUND & POUND TKO • R" + resObj.round)
+                     : resObj.koKickKind === "high" ? ("HEAD KICK KO • R" + resObj.round)
+                     : resObj.koKickKind === "low" ? ("LEG KICK TKO • R" + resObj.round)
+                     : ("KNOCKOUT • ROUND " + resObj.round))
+                  : (jv ? (jv.type + " (" + jv.shortScores + ")") : ("DECISION (" + resObj.p1Score + "-" + resObj.p2Score + ")"))));
         return {
           venue: venueKey,
           p1Char: p1Id,

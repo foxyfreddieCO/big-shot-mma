@@ -64,10 +64,13 @@
     subTapMeter: 0,
     subEscapeMeter: 0,
     subZoneDeg: 270,       // Attacker crimson arc center (deg)
-    subZoneSpan: 76,       // Attacker crimson arc width (deg)
+    subZoneSpan: 60,       // Tighter attacker crimson arc (harder to submit!)
     subMarkerDeg: 270,     // Defender gold escape arc center (deg)
     subAiDir: 1,
     subAiFlipAt: 0,
+    subWheelCanvas: null,
+    subWheelCtx: null,
+    calloutImgs: {},
     // Impact sparks drawn on live canvas
     sparks: [],
     // Input holds
@@ -240,14 +243,35 @@
     if (gState.vignetteEl) gState.vignetteEl.style.boxShadow = "inset 0 0 90px rgba(225, 14, 45, 0)";
   }
 
-  function spawnSpark(x, y, color, text) {
+  function ensureCalloutSpritesLoaded() {
+    var map = {
+      "TAKEDOWN!":   "./assets/effects/callout_takedown.png",
+      "SPRAWL!":     "./assets/effects/callout_sprawl.png",
+      "SUBMISSION!": "./assets/effects/callout_submission.png",
+      "SCRAMBLE!":   "./assets/effects/callout_scramble.png",
+      "BLOCKED!":    "./assets/effects/callout_blocked.png",
+      "COUNTER!":    "./assets/effects/callout_counter.png"
+    };
+    Object.keys(map).forEach(function (k) {
+      if (gState.calloutImgs[k]) return;
+      var im = new Image();
+      var rel = map[k];
+      var key = rel.replace(/^\.\//, "");
+      im.src = (window.__FILE_ASSETS__ && window.__FILE_ASSETS__[key]) ? window.__FILE_ASSETS__[key] : rel;
+      gState.calloutImgs[k] = im;
+    });
+  }
+
+  function spawnSpark(x, y, color, text, calloutKey) {
+    ensureCalloutSpritesLoaded();
     gState.sparks.push({
       x: x,
       y: y,
-      color: color || "#ffee00",
+      color: color || "#ff9900",
       text: text || "",
+      calloutKey: calloutKey || (gState.calloutImgs[text] ? text : null),
       born: Date.now(),
-      life: 440
+      life: 620
     });
   }
 
@@ -294,7 +318,7 @@
       b.shake(0.005, 0.16);
     }
     playSfx("select");
-    spawnSpark(gState.midPct, 0.38, "#ffee00", dist < 130 ? "DOUBLE LEG!" : "SINGLE LEG!");
+    spawnSpark(gState.midPct, 0.36, "#ff9900", "TAKEDOWN!", "TAKEDOWN!");
     clearTopPill();
     clearMobileMorphButtons();
     return true;
@@ -337,15 +361,15 @@
     gState.subTapMeter = 12;
     gState.subEscapeMeter = 0;
     gState.subZoneDeg = 270;
-    gState.subMarkerDeg = normDeg(270 + (Math.random() < 0.5 ? -36 : 36));
-    gState.subZoneSpan = 78;
+    gState.subMarkerDeg = normDeg(270 + (Math.random() < 0.5 ? -44 : 44));
+    gState.subZoneSpan = 60;
     gState.subAiDir = Math.random() < 0.5 ? 1 : -1;
-    gState.subAiFlipAt = now + 520;
+    gState.subAiFlipAt = now + 440;
     gState.touchDir = 0;
 
     playSfx("slam");
     if (b) b.shake(0.006, 0.22);
-    spawnSpark(gState.midPct, 0.44, "#ffee00", gState.subName + "!");
+    spawnSpark(gState.midPct, 0.40, "#ff9900", "SUBMISSION!", "SUBMISSION!");
     clearTopPill();
     clearMobileMorphButtons();
   }
@@ -389,7 +413,7 @@
     }
   }
 
-  function finishByStoppage(loserSide, methodLabel) {
+  function finishByStoppage(loserSide, methodLabel, isSubmission, subName) {
     var b = getBridge();
     // Stay in finish_hold so the tapped/KO'd fighter stays flat on the mat
     // while the winner rises in victory — NEVER popping the loser back upright!
@@ -406,10 +430,9 @@
     clearTopPill();
     clearMobileMorphButtons();
     playSfx("ko");
-    spawnSpark(gState.midPct, 0.44, "#ffee00", methodLabel);
+    spawnSpark(gState.midPct, 0.40, "#ff9900", isSubmission ? "SUBMISSION!" : methodLabel, isSubmission ? "SUBMISSION!" : null);
     if (b && typeof b.finishFight === "function") {
-      // keepHidden = true so standing Box2D actors don't snap upright!
-      b.finishFight(loserSide, methodLabel, true);
+      b.finishFight(loserSide, methodLabel, true, !!isSubmission, subName || gState.subName);
     }
   }
 
@@ -437,19 +460,19 @@
 
     if (blocked) {
       playSfx("block");
-      spawnSpark(gState.midPct, 0.56, "#38bdf8", "BLOCKED!");
+      spawnSpark(gState.midPct, 0.50, "#ff9900", "BLOCKED!", "BLOCKED!");
       gState.escapeMeter = Math.min(100, gState.escapeMeter + 4.5);
     } else {
       playSfx("hit");
       gState.bottomHurtUntil = now + 185;
       if (b) b.shake(isRight ? 0.007 : 0.0055, 0.16);
-      spawnSpark(gState.midPct, 0.56, "#e10e2d", isRight ? "RIGHT!" : "LEFT!");
+      spawnSpark(gState.midPct, 0.54, "#ff9900", "", null);
       gState.escapeMeter = Math.max(0, gState.escapeMeter - 3.4);
     }
 
     var remHp = defSide === 2 ? Number(h.P2HP || 0) : Number(h.P1HP || 0);
     if (remHp <= 0) {
-      finishByStoppage(defSide, "G&P TKO!");
+      finishByStoppage(defSide, "G&P TKO!", false, null);
     }
   }
 
@@ -473,7 +496,7 @@
     gState.sprawlMeter = Math.max(0, gState.sprawlMeter - 14);
     playSfx("block");
     if (gState.sprawlMeter <= 0) {
-      releaseToStanding("SPRAWL! STUFFED!", gState.attacker);
+      releaseToStanding("SPRAWL!", gState.attacker);
     }
   }
 
@@ -504,8 +527,8 @@
         if (kl === "g" || k === " " || k === "Enter" || k === "ArrowLeft" || k === "ArrowRight") doSprawlDrive();
         if (gState.twoPlayer && (kl === "l" || k === "Shift" || k === "ArrowDown")) doSprawlStuff();
       } else {
-        // P1 defends with ArrowDown / Z / Shift / Space
-        if (k === "ArrowDown" || kl === "z" || k === "Shift" || k === " ") doSprawlStuff();
+        // P1 defends takedown with SPACE (or ArrowDown)
+        if (k === " " || k === "ArrowDown") doSprawlStuff();
         if (gState.twoPlayer && (kl === "l" || k === "Enter")) doSprawlDrive();
       }
       return;
@@ -705,116 +728,128 @@
     ctx.restore();
   }
 
-  // ==================== 16-BIT CIRCULAR SUBMISSION WHEEL (KNOCKDOWN BAR STYLE!) ====================
+  // ==================== TRUE 16-BIT PIXEL-ART CIRCULAR SUBMISSION WHEEL ====================
   function drawSubmissionWheel(ctx, vw, vh, now) {
-    var cx = Math.round(vw * 0.5);
-    var cy = Math.round(vh * 0.82);
-    var r = Math.round(Math.min(vh * 0.135, 92));
-    var ringW = Math.round(Math.max(16, r * 0.28));
+    var W = 96;
+    if (!gState.subWheelCanvas) {
+      var wc = document.createElement("canvas");
+      wc.width = W;
+      wc.height = W;
+      gState.subWheelCanvas = wc;
+      gState.subWheelCtx = wc.getContext("2d");
+    }
+    var wctx = gState.subWheelCtx;
+    var imgData = wctx.createImageData(W, W);
+    var d = imgData.data;
 
+    var half = W * 0.5;
     var tapPct = Math.max(0, Math.min(1, gState.subTapMeter / 100));
     var escPct = Math.max(0, Math.min(1, gState.subEscapeMeter / 100));
     var halfSpan = gState.subZoneSpan * 0.5;
-    var locked = angleDiffDeg(gState.subMarkerDeg, gState.subZoneDeg) <= (halfSpan + 8);
+    var locked = angleDiffDeg(gState.subMarkerDeg, gState.subZoneDeg) <= (halfSpan + 7);
+    var pulse = (Math.floor(now / 140) % 2 === 0);
 
+    // Pixel-exact radial ring rasterizer (ZERO anti-aliasing — pure chunky 16-bit pixel art!)
+    function setPx(idx, r, g, b, a) {
+      d[idx] = r; d[idx + 1] = g; d[idx + 2] = b; d[idx + 3] = a;
+    }
+    for (var py = 0; py < W; py++) {
+      var dy = py + 0.5 - half;
+      for (var px = 0; px < W; px++) {
+        var dx = px + 0.5 - half;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > 46.5) continue;
+        var idx = (py * W + px) * 4;
+        var deg = normDeg(Math.atan2(dy, dx) * 180 / Math.PI);
+
+        // Outer black pixel border (44.5..46.5)
+        if (dist >= 44.5) {
+          setPx(idx, 0, 0, 0, 255);
+          continue;
+        }
+        // Metallic bevel rim matching Knockdown Get-Up Bar (#5b677a or gold when locked!)
+        if (dist >= 42.5) {
+          if (locked) setPx(idx, 254, 240, 138, 255);
+          else setPx(idx, 91, 103, 122, 255);
+          continue;
+        }
+        // Main Chase Track Ring (31.5..42.5)
+        if (dist >= 31.5) {
+          var inMarker = angleDiffDeg(deg, gState.subMarkerDeg) <= 10;
+          var inZone = angleDiffDeg(deg, gState.subZoneDeg) <= halfSpan;
+          if (inMarker) {
+            if (dist >= 41 || dist <= 33) setPx(idx, 0, 0, 0, 255);
+            else setPx(idx, 254, 240, 138, 255); // Bright Gold Escape Marker
+          } else if (inZone) {
+            if (locked && (dist >= 41 || dist <= 33)) setPx(idx, 254, 240, 138, 255);
+            else if (locked) setPx(idx, 255, 41, 71, 255); // Bright Crimson when locked
+            else setPx(idx, 185, 28, 28, 255);             // Deep Crimson
+          } else {
+            // Dark track groove (#161f30) with subtle 16-bit tick marks every 45 deg
+            var onTick = (Math.abs((deg % 45)) < 2.2);
+            if (onTick) setPx(idx, 45, 58, 82, 255);
+            else setPx(idx, 22, 31, 48, 255);
+          }
+          continue;
+        }
+        // Inner ring divider (29.5..31.5)
+        if (dist >= 29.5) {
+          setPx(idx, 0, 0, 0, 255);
+          continue;
+        }
+        // Inner TAP OUT Progress Ring (25.5..29.5 — Crimson -> Amber -> Emerald!)
+        if (dist >= 25.5) {
+          var progDeg = normDeg(deg + 90); // start at 12 o'clock
+          if (progDeg <= tapPct * 360) {
+            if (tapPct >= 0.70) setPx(idx, 34, 197, 94, 255);
+            else if (tapPct >= 0.35) setPx(idx, 245, 158, 11, 255);
+            else setPx(idx, pulse ? 255 : 220, 41, 71, 255);
+          } else {
+            setPx(idx, 18, 24, 38, 255);
+          }
+          continue;
+        }
+        // Center Dark Capsule Plate (#0b101a)
+        setPx(idx, 11, 16, 26, 240);
+      }
+    }
+    wctx.putImageData(imgData, 0, 0);
+
+    // Blit chunky 16-bit wheel onto main canvas with nearest-neighbor scaling!
+    var drawSize = Math.round(Math.min(vh * 0.30, 212));
+    var cx = Math.round(vw * 0.5);
+    var cy = Math.round(vh * 0.80);
     ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(gState.subWheelCanvas, Math.round(cx - drawSize * 0.5), Math.round(cy - drawSize * 0.5), drawSize, drawSize);
 
-    // 1. Dark 16-bit broadcast wheel plate (#0b101a + black outline + #5b677a inner rim)
-    ctx.beginPath();
-    ctx.arc(cx, cy, r + ringW * 0.62, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(11, 16, 26, 0.94)";
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = "#000000";
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, r + ringW * 0.52, 0, Math.PI * 2);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = locked ? "#fef08a" : "#5b677a";
-    ctx.stroke();
-
-    // 2. Track groove
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.lineWidth = ringW;
-    ctx.strokeStyle = "#161f30";
-    ctx.stroke();
-
-    // 3. Attacker Crimson Choke Zone Arc (exact Knockdown Bar crimson/gold)
-    var zStart = (gState.subZoneDeg - halfSpan) * Math.PI / 180;
-    var zEnd = (gState.subZoneDeg + halfSpan) * Math.PI / 180;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, zStart, zEnd);
-    ctx.lineWidth = ringW - 3;
-    ctx.strokeStyle = locked ? "#ff2947" : "#b91c1c";
-    ctx.stroke();
-    if (locked) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, zStart, zEnd);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "#fef08a";
-      ctx.stroke();
-    }
-
-    // 4. Defender Gold Escape Marker Arc
-    var mHalf = 11;
-    var mStart = (gState.subMarkerDeg - mHalf) * Math.PI / 180;
-    var mEnd = (gState.subMarkerDeg + mHalf) * Math.PI / 180;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, mStart, mEnd);
-    ctx.lineWidth = ringW + 2;
-    ctx.strokeStyle = "#000000";
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, mStart + 0.03, mEnd - 0.03);
-    ctx.lineWidth = ringW - 4;
-    ctx.strokeStyle = "#fef08a";
-    ctx.stroke();
-
-    // 5. Inner TAP OUT progress ring (Crimson -> Amber -> Emerald, matching Knockdown Bar!)
-    var innerR = r - ringW * 0.72;
-    ctx.beginPath();
-    ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = "rgba(255,255,255,0.12)";
-    ctx.stroke();
-
-    var tapCol = tapPct >= 0.70 ? "#22c55e" : (tapPct >= 0.35 ? "#f59e0b" : "#ff2947");
-    if (tapPct > 0.01) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, innerR, -Math.PI * 0.5, -Math.PI * 0.5 + tapPct * Math.PI * 2);
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = tapCol;
-      ctx.stroke();
-    }
-
-    // 6. Crisp outlined center readout (Submission Name + TAP % / ESC % + A/D hint)
+    // Crisp outlined readout inside the pixel wheel
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    var fsSmall = Math.max(10, Math.round(r * 0.17));
-    var fsBig = Math.max(13, Math.round(r * 0.24));
+    var fsSmall = Math.max(10, Math.round(drawSize * 0.068));
+    var fsBig = Math.max(13, Math.round(drawSize * 0.105));
+    var tapCol = tapPct >= 0.70 ? "#22c55e" : (tapPct >= 0.35 ? "#f59e0b" : "#ff2947");
 
+    var shortSub = gState.subName.replace(" CHOKE", "").replace(" LOCK", "");
     ctx.font = "900 " + fsSmall + "px Calibri, Segoe UI, sans-serif";
     ctx.fillStyle = "#000000";
-    ctx.fillText(gState.subName, cx + 1, cy - fsBig * 0.95 + 1);
+    ctx.fillText(shortSub, cx + 1, cy - fsBig * 0.92 + 1);
     ctx.fillStyle = "#fef08a";
-    ctx.fillText(gState.subName, cx, cy - fsBig * 0.95);
+    ctx.fillText(shortSub, cx, cy - fsBig * 0.92);
 
     ctx.font = "900 " + fsBig + "px Calibri, Segoe UI, sans-serif";
-    var tapTxt = "TAP " + Math.round(tapPct * 100) + "%";
+    var tapTxt = Math.round(tapPct * 100) + "%";
     ctx.fillStyle = "#000000";
-    ctx.fillText(tapTxt, cx + 1, cy + 2);
+    ctx.fillText(tapTxt, cx + 2, cy + 2);
     ctx.fillStyle = tapCol;
-    ctx.fillText(tapTxt, cx, cy + 1);
+    ctx.fillText(tapTxt, cx, cy);
 
     ctx.font = "800 " + fsSmall + "px Calibri, Segoe UI, sans-serif";
-    var escTxt = "ESC " + Math.round(escPct * 100) + "%  •  A/D";
+    var escTxt = "ESC " + Math.round(escPct * 100) + "%";
     ctx.fillStyle = "#000000";
-    ctx.fillText(escTxt, cx + 1, cy + fsBig * 0.95 + 1);
+    ctx.fillText(escTxt, cx + 1, cy + fsBig * 0.92 + 1);
     ctx.fillStyle = "#38bdf8";
-    ctx.fillText(escTxt, cx, cy + fsBig * 0.95);
-
+    ctx.fillText(escTxt, cx, cy + fsBig * 0.92);
     ctx.restore();
   }
 
@@ -990,35 +1025,87 @@
       }
       drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, topX, topY, scale, topPose);
     } else if (gState.phase === "sub") {
-      var strain = 2 + (gState.subTapMeter / 100) * 6;
+      // Distinct, dynamic MMA submission animations per submission type!
+      var squeeze = 0.5 + 0.5 * Math.sin(now * 0.018);
+      var strain = 2.5 + (gState.subTapMeter / 100) * 6.5;
       var sx = Math.sin(now * 0.065) * strain;
-      var sy = Math.cos(now * 0.085) * (strain * 0.5);
-      var thrash = Math.sin(now * 0.045) * 16;
+      var sy = Math.cos(now * 0.085) * (strain * 0.45);
+      var thrash = Math.sin(now * 0.045) * 20;
+      var subType = gState.subName;
 
-      drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 20 * scale * dir + sx, matY + 38 * scale + sy, scale, {
-        torsoDeg: -88 * dir,
-        headDeg: (-8 + thrash * 0.35) * dir,
-        frontShinDeg: (-32 + thrash) * dir,
-        backShinDeg: (-18 - thrash) * dir,
-        frontUpDelta: (-24 + thrash) * dir,
-        frontFoDelta: (-32 - thrash * 0.5) * dir,
-        backUpDelta: (-20 - thrash) * dir,
-        backFoDelta: (-28 + thrash * 0.5) * dir,
-        tint: gState.subTapMeter > 55 ? "hurt" : null
-      });
+      if (subType === "ARM BAR") {
+        // ARM BAR: Attacker falls BACK onto the mat throwing BOTH legs across defender's chest,
+        // hyperextending defender's arm straight back toward attacker's chest!
+        drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 32 * scale * dir + sx * 0.5, matY + 38 * scale, scale, {
+          torsoDeg: -86 * dir,
+          headDeg: (-18 - squeeze * 12) * dir,
+          frontShinDeg: (-24 + thrash) * dir,
+          backShinDeg: (-12 - thrash) * dir,
+          frontUpDelta: (-82 - squeeze * 14) * dir, // Arm trapped & hyperextended straight toward attacker!
+          frontFoDelta: (26 + squeeze * 8) * dir,
+          backUpDelta: (20 + thrash) * dir,
+          backFoDelta: (-35) * dir,
+          tint: gState.subTapMeter > 55 ? "hurt" : null
+        });
+        drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 28 * scale * dir - squeeze * 8 * scale * dir, matY + 34 * scale + sy, scale, {
+          torsoDeg: (-58 - squeeze * 14) * dir,     // Leaning far BACK cranking the armbar!
+          headDeg: (22 + squeeze * 8) * dir,
+          frontShinDeg: (-78 + squeeze * 10) * dir, // Legs clamped straight across opponent's chest!
+          backShinDeg: (-66 - squeeze * 8) * dir,
+          frontUpDelta: (46 + squeeze * 14) * dir,  // Pulling opponent's wrist tight to chest!
+          frontFoDelta: (-58) * dir,
+          backUpDelta: (40 + squeeze * 12) * dir,
+          backFoDelta: (-52) * dir
+        });
+      } else if (subType === "REAR NAKED CHOKE") {
+        // REAR NAKED CHOKE: Attacker takes the BACK with hooks in, choking arm wrapped tightly around neck!
+        drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 26 * scale * dir - sx * 0.3, matY + 26 * scale + sy, scale, {
+          torsoDeg: (38 - squeeze * 12) * dir,      // Arching back to tighten the choke!
+          headDeg: (10 + squeeze * 6) * dir,
+          frontShinDeg: (-58) * dir,                // Hooks wrapped around waist!
+          backShinDeg: (-44) * dir,
+          frontUpDelta: (24 + squeeze * 18) * dir,  // Choking forearm squeezing across neck!
+          frontFoDelta: (-68 - squeeze * 14) * dir,
+          backUpDelta: (16 + squeeze * 12) * dir,
+          backFoDelta: (-74) * dir
+        });
+        drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 12 * scale * dir + sx * 0.6, matY + 30 * scale, scale, {
+          torsoDeg: (48 - squeeze * 10) * dir,      // Pulled backward into attacker's chest!
+          headDeg: (-32 - squeeze * 14) * dir,      // Chin pulled up by the choke!
+          frontShinDeg: (-26 + thrash) * dir,
+          backShinDeg: (-14 - thrash) * dir,
+          frontUpDelta: (-52 + thrash * 0.6) * dir, // Hands clawing desperately at the choking arm!
+          frontFoDelta: (-64) * dir,
+          backUpDelta: (-46 - thrash * 0.6) * dir,
+          backFoDelta: (-58) * dir,
+          tint: gState.subTapMeter > 55 ? "hurt" : null
+        });
+      } else {
+        // GUILLOTINE / TRIANGLE / KIMURA: Attacker drops into high-guard crank pulling opponent's head/arm down!
+        drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 22 * scale * dir + sx, matY + 32 * scale + sy, scale, {
+          torsoDeg: (-62 - squeeze * 12) * dir,
+          headDeg: (26 + squeeze * 14) * dir,       // Head trapped tight in front headlock/triangle!
+          frontShinDeg: (-28 + thrash) * dir,
+          backShinDeg: (-16 - thrash) * dir,
+          frontUpDelta: (-36 + thrash) * dir,
+          frontFoDelta: (-42) * dir,
+          backUpDelta: (-28 - thrash) * dir,
+          backFoDelta: (-38) * dir,
+          tint: gState.subTapMeter > 55 ? "hurt" : null
+        });
+        drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 24 * scale * dir - sx * 0.4, matY + 34 * scale - sy * 0.4, scale, {
+          torsoDeg: (-44 - squeeze * 14) * dir,     // Arching hips & pulling guard tight!
+          headDeg: (18) * dir,
+          frontShinDeg: (-74 - squeeze * 10) * dir, // High guard legs locked around torso/neck!
+          backShinDeg: (-62 + squeeze * 8) * dir,
+          frontUpDelta: (42 + squeeze * 16) * dir,  // Squeezing arms around neck/shoulder!
+          frontFoDelta: (-64 - squeeze * 12) * dir,
+          backUpDelta: (36 + squeeze * 14) * dir,
+          backFoDelta: (-58 - squeeze * 10) * dir
+        });
+      }
 
-      drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 6 * scale * dir - sx * 0.5, matY + 24 * scale - sy * 0.5, scale, {
-        torsoDeg: 48 * dir,
-        headDeg: 14 * dir,
-        frontShinDeg: -24 * dir,
-        backShinDeg: 34 * dir,
-        frontUpDelta: (28 + sx * 1.5) * dir,
-        frontFoDelta: (-24 - sx * 1.5) * dir,
-        backUpDelta: (24 - sx * 1.5) * dir,
-        backFoDelta: (-20 + sx * 1.5) * dir
-      });
-
-      // Draw the 16-bit Circular Submission Wheel!
+      // Draw the chunky 16-bit Pixel-Art Circular Submission Wheel!
       drawSubmissionWheel(ctx, vw, vh, now);
     } else if (gState.phase === "finish_hold") {
       // Winner rises up in victory while loser STAYS flat/tapped-out on the Octagon mat!
@@ -1065,7 +1152,7 @@
       });
     }
 
-    // Impact burst rings & callouts
+    // Impact burst rings & bold arcadey 16-bit callout sprites!
     for (var i = gState.sparks.length - 1; i >= 0; i--) {
       var s = gState.sparks[i];
       var age = (now - s.born) / s.life;
@@ -1074,20 +1161,28 @@
         continue;
       }
       var px = vw * s.x;
-      var py = vh * s.y - age * 38;
+      var py = vh * s.y - age * 40;
       ctx.save();
-      ctx.globalAlpha = 1 - age;
+      ctx.globalAlpha = age < 0.72 ? 1 : (1 - (age - 0.72) / 0.28);
       ctx.strokeStyle = s.color;
       ctx.lineWidth = 4 * (1 - age);
       ctx.beginPath();
       ctx.arc(px, py + 24, 16 + age * 48, 0, Math.PI * 2);
       ctx.stroke();
-      if (s.text) {
+
+      var cImg = s.calloutKey ? gState.calloutImgs[s.calloutKey] : null;
+      if (cImg && cImg.complete && cImg.naturalWidth > 0) {
+        var pop = age < 0.16 ? (0.7 + (age / 0.16) * 0.45) : (age < 0.30 ? (1.15 - ((age - 0.16) / 0.14) * 0.15) : 1.0);
+        var ch = Math.round(Math.max(46, vh * 0.095) * pop);
+        var cw = Math.round(ch * (cImg.naturalWidth / cImg.naturalHeight));
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(cImg, Math.round(px - cw * 0.5), Math.round(py - ch * 0.5), cw, ch);
+      } else if (s.text) {
         ctx.font = "900 " + Math.round(Math.max(22, vh * 0.038)) + "px Calibri, Segoe UI, sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = "#000000";
         ctx.fillText(s.text, px + 2, py + 2);
-        ctx.fillStyle = s.color;
+        ctx.fillStyle = "#ff9900";
         ctx.fillText(s.text, px, py);
       }
       ctx.restore();
@@ -1120,10 +1215,10 @@
         }
       }
       if (gState.sprawlMeter >= 100) enterMatSlamToGnP();
-      else if (gState.sprawlMeter <= 0) releaseToStanding("SPRAWL! STUFFED!", gState.attacker);
+      else if (gState.sprawlMeter <= 0) releaseToStanding("SPRAWL!", gState.attacker);
       else if (now >= gState.sprawlEndsAt) {
         if (gState.sprawlMeter >= 50) enterMatSlamToGnP();
-        else releaseToStanding("SPRAWL! STUFFED!", gState.attacker);
+        else releaseToStanding("SPRAWL!", gState.attacker);
       }
     } else if (gState.phase === "gnp") {
       var topIsP1 = (gState.attacker === 1);
@@ -1163,43 +1258,46 @@
       if (p1Dir === 0) p1Dir = gState.touchDir;
       var p2Dir = (gState.keys.p2Right ? 1 : 0) - (gState.keys.p2Left ? 1 : 0);
 
-      var zoneRotSpeed = 195;   // deg/sec
-      var markerRotSpeed = 215; // deg/sec
+      // Bottom defender gets a clear speed advantage on the wheel so submissions are hard & earned!
+      var zoneRotSpeed = 165;   // Attacker deg/sec (slower)
+      var markerRotSpeed = 255; // Bottom defender deg/sec (faster!)
 
       if (topIsP1Sub) {
         gState.subZoneDeg = normDeg(gState.subZoneDeg + p1Dir * zoneRotSpeed * dt);
         if (gState.twoPlayer) {
           gState.subMarkerDeg = normDeg(gState.subMarkerDeg + p2Dir * markerRotSpeed * dt);
         } else {
-          // CPU defender rotates around the 360-degree wheel dodging the crimson zone!
+          // CPU defender actively escapes at high speed & jukes direction!
           if (now >= gState.subAiFlipAt) {
-            gState.subAiFlipAt = now + (420 + Math.random() * 520) / diffMult;
-            gState.subAiDir = Math.random() < 0.5 ? 1 : -1;
+            gState.subAiFlipAt = now + (320 + Math.random() * 440) / diffMult;
+            var rel = normDeg(gState.subMarkerDeg - gState.subZoneDeg);
+            // Bias away from attacker's crimson zone
+            gState.subAiDir = (rel < 180) ? 1 : -1;
+            if (Math.random() < 0.28) gState.subAiDir *= -1;
           }
-          gState.subMarkerDeg = normDeg(gState.subMarkerDeg + gState.subAiDir * (145 * diffMult) * dt);
+          gState.subMarkerDeg = normDeg(gState.subMarkerDeg + gState.subAiDir * (195 * diffMult) * dt);
         }
       } else {
         gState.subMarkerDeg = normDeg(gState.subMarkerDeg + p1Dir * markerRotSpeed * dt);
         if (gState.twoPlayer) {
           gState.subZoneDeg = normDeg(gState.subZoneDeg + p2Dir * zoneRotSpeed * dt);
         } else {
-          // CPU attacker chases P1 around the wheel via shortest circular direction!
           var diff = normDeg(gState.subMarkerDeg - gState.subZoneDeg);
           var chaseDir = (diff <= 180) ? 1 : -1;
           if (angleDiffDeg(gState.subMarkerDeg, gState.subZoneDeg) > 6) {
-            gState.subZoneDeg = normDeg(gState.subZoneDeg + chaseDir * (140 * diffMult) * dt);
+            gState.subZoneDeg = normDeg(gState.subZoneDeg + chaseDir * (145 * diffMult) * dt);
           }
         }
       }
 
-      var locked = angleDiffDeg(gState.subMarkerDeg, gState.subZoneDeg) <= (gState.subZoneSpan * 0.5 + 8);
+      var locked = angleDiffDeg(gState.subMarkerDeg, gState.subZoneDeg) <= (gState.subZoneSpan * 0.5 + 7);
       var defHpSub = Number(topIsP1Sub ? (h.P2HP || 40) : (h.P1HP || 40));
-      var lowHpBonus = defHpSub < 30 ? 1.32 : (defHpSub < 50 ? 1.12 : 1.0);
+      var lowHpBonus = defHpSub < 25 ? 1.40 : (defHpSub < 45 ? 1.15 : 0.90);
 
       if (locked) {
-        gState.subTapMeter = Math.min(100, gState.subTapMeter + dt * 21.5 * lowHpBonus);
+        gState.subTapMeter = Math.min(100, gState.subTapMeter + dt * 15.5 * lowHpBonus);
       } else {
-        gState.subEscapeMeter = Math.min(100, gState.subEscapeMeter + dt * 20.5);
+        gState.subEscapeMeter = Math.min(100, gState.subEscapeMeter + dt * 23.0);
       }
 
       if (gState.vignetteEl) {
@@ -1208,9 +1306,9 @@
       }
 
       if (gState.subTapMeter >= 100) {
-        finishByStoppage(topIsP1Sub ? 2 : 1, "SUBMISSION! TAP OUT!");
+        finishByStoppage(topIsP1Sub ? 2 : 1, "SUBMISSION!", true, gState.subName);
       } else if (gState.subEscapeMeter >= 100) {
-        releaseToStanding("ESCAPED!", 0);
+        releaseToStanding("SCRAMBLE!", 0);
       }
     }
   }
@@ -1399,7 +1497,7 @@
         isP2: !topIsP1,
         prompt: topIsP1
           ? (isMob ? "TAP TO DRIVE TAKEDOWN!" : "MASH G TO DRIVE!")
-          : (isMob ? "TAP TO SPRAWL!" : "MASH Z TO SPRAWL!")
+          : (isMob ? "TAP TO SPRAWL!" : "MASH SPACE TO SPRAWL!")
       };
     }
     if (gState.phase === "gnp") {
