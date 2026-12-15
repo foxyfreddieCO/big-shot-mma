@@ -38,8 +38,14 @@
   var keysDown = {};
   var touchBits = 0;
   var remoteGuestBits = 0;
+  var remoteGuestEdges = 0;
+  var prevGuestBits = 0;
+  var pendingGuestEdges = 0;
   var lastSentGuestBits = -1;
   var lastNetBroadcastMs = 0;
+  var lastNetStateFrame = -1;
+  var pendingHostEvents = [];
+  var pendingGuestRenderEvents = [];
   var lastTouchModeKey = "";
 
   // Audio tracking
@@ -532,21 +538,39 @@
     var isHost = isOnline && window.__ONLINE_ROLE__ === "host";
     var isGuest = isOnline && window.__ONLINE_ROLE__ === "guest";
 
+    if (isGuest) {
+      // Guest: capture local inputs + rising edges and stream to Host immediately (zero dropped taps!).
+      // Rendering follows Host's authoritative v2_state snapshots -> 100% synced HP/stuns/KDs/grappling/cards!
+      accumMs = 0;
+      var gBits = readSinglePlayerMask();
+      pendingGuestEdges |= (gBits & ~prevGuestBits);
+      prevGuestBits = gBits;
+      if (gBits !== lastSentGuestBits || pendingGuestEdges !== 0 || (nowMs - lastNetBroadcastMs) >= 40) {
+        lastSentGuestBits = gBits;
+        lastNetBroadcastMs = nowMs;
+        if (window.BSMMA_ONLINE && typeof window.BSMMA_ONLINE.sendData === "function") {
+          window.BSMMA_ONLINE.sendData({ t: "v2_in", mask: gBits, edge: pendingGuestEdges });
+        }
+        pendingGuestEdges = 0;
+      }
+      if (pendingGuestRenderEvents.length) {
+        simState.events = pendingGuestRenderEvents.slice();
+        pendingGuestRenderEvents = [];
+      } else {
+        simState.events = [];
+      }
+      syncTouchOverlay();
+      if (renderer) renderer.render(simState, rigs, fightMeta);
+      simState.events = [];
+      return;
+    }
+
     while (accumMs >= STEP_MS) {
       accumMs -= STEP_MS;
       var inputs;
-      if (isGuest) {
-        var gBits = readSinglePlayerMask();
-        if (gBits !== lastSentGuestBits || (nowMs - lastNetBroadcastMs) >= 40) {
-          lastSentGuestBits = gBits;
-          lastNetBroadcastMs = nowMs;
-          if (window.BSMMA_ONLINE && typeof window.BSMMA_ONLINE.sendData === "function") {
-            window.BSMMA_ONLINE.sendData({ t: "v2_in", mask: gBits });
-          }
-        }
-        inputs = [0, gBits];
-      } else if (isHost) {
-        inputs = [readSinglePlayerMask(), remoteGuestBits];
+      if (isHost) {
+        inputs = [readSinglePlayerMask(), remoteGuestBits | remoteGuestEdges];
+        remoteGuestEdges = 0;
       } else if (simState.cfg.twoPlayer) {
         inputs = read2PMasks();
       } else {
@@ -556,11 +580,20 @@
       NS.sim.step(simState, inputs);
       playEventAudio(simState);
 
+      if (isHost && simState.events && simState.events.length) {
+        for (var ei = 0; ei < simState.events.length; ei++) pendingHostEvents.push(simState.events[ei]);
+      }
+
       if (isHost && window.BSMMA_ONLINE && typeof window.BSMMA_ONLINE.sendData === "function") {
-        var important = simState.events.length > 0;
-        if (important || (nowMs - lastNetBroadcastMs) >= 33) {
+        var olSt = window.BSMMA_ONLINE.getState ? window.BSMMA_ONLINE.getState() : null;
+        var netInterval = (olSt && olSt.transport === "CLOUD") ? 100 : 33;
+        var important = pendingHostEvents.length > 0 || !!simState.result;
+        if (important || (nowMs - lastNetBroadcastMs) >= netInterval) {
           lastNetBroadcastMs = nowMs;
-          window.BSMMA_ONLINE.sendData({ t: "v2_state", snap: NS.sim.snapshot(simState) });
+          var snap = NS.sim.snapshot(simState);
+          snap.events = pendingHostEvents.slice();
+          pendingHostEvents = [];
+          window.BSMMA_ONLINE.sendData({ t: "v2_state", snap: snap });
         }
       }
 
@@ -587,6 +620,13 @@
     keysDown = {};
     touchBits = 0;
     remoteGuestBits = 0;
+    remoteGuestEdges = 0;
+    prevGuestBits = 0;
+    pendingGuestEdges = 0;
+    lastSentGuestBits = -1;
+    lastNetStateFrame = -1;
+    pendingHostEvents = [];
+    pendingGuestRenderEvents = [];
     window.stopAllFightAudio();
     hideStage();
   };
@@ -689,13 +729,27 @@
   window.BSMMA_ENGINE_V2 = {
     isActive: function () { return active; },
     getState: function () { return simState; },
-    onNetInput: function (mask) {
+    onNetInput: function (mask, edge) {
       remoteGuestBits = mask | 0;
+      if (edge) remoteGuestEdges |= (edge | 0);
     },
     onNetState: function (snap) {
       if (!active || !simState || !snap || window.__ONLINE_ROLE__ !== "guest") return;
+      if (typeof snap.frame === "number" && snap.frame < lastNetStateFrame) return;
+      lastNetStateFrame = typeof snap.frame === "number" ? snap.frame : lastNetStateFrame;
+      var evs = Array.isArray(snap.events) ? snap.events.slice() : [];
       NS.sim.restore(simState, snap);
-      playEventAudio(simState);
+      if (evs.length) {
+        simState.events = evs;
+        playEventAudio(simState);
+        for (var i = 0; i < evs.length; i++) pendingGuestRenderEvents.push(evs[i]);
+      }
+      if (simState.result && !finishHoldTimer && !postFightOpened) {
+        finishHoldTimer = setTimeout(function () {
+          finishHoldTimer = null;
+          openPostFight();
+        }, 1450);
+      }
     }
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -180,5 +180,28 @@ section("stance switching & custom animation overrides");
   ok(NS.animations.clips.jab.frames === 16, "resetToDefaults restores default clip");
 })();
 
+section("online host <-> guest authoritative sync");
+(function () {
+  var host = mkFight({ twoPlayer: true, rounds: 1, roundSeconds: 20 });
+  var guest = mkFight({ twoPlayer: true, rounds: 1, roundSeconds: 20 });
+  host.f[0].x = 260; host.f[1].x = 320;
+  var evCount = 0;
+  for (var i = 0; i < 180; i++) {
+    var hIn = (i === 5) ? BTN.JAB : (i === 12 ? BTN.CROSS : (i === 40 ? BTN.TAKEDOWN : 0));
+    var gIn = (i === 2) ? BTN.STANCE : (i === 30 ? BTN.HIGH : (i % 6 === 0 ? BTN.GETUP : 0));
+    NS.sim.step(host, [hIn, gIn]);
+    if (host.events.length || i % 2 === 0 || i === 179) {
+      var snap = NS.sim.snapshot(host);
+      snap.events = host.events.slice();
+      NS.sim.restore(guest, snap);
+      evCount += snap.events.length;
+    }
+  }
+  ok(NS.sim.checksum(host) === NS.sim.checksum(guest), "host and guest state checksums match 100% after 180 frames");
+  ok(host.f[0].hp === guest.f[0].hp && host.f[1].hp === guest.f[1].hp, "host & guest HP match identically");
+  ok(host.f[1].stance === guest.f[1].stance && guest.f[1].stance === "southpaw", "guest stance switch synced cleanly");
+  ok(evCount > 0, "combat & grappling events relayed to guest (" + evCount + " events)");
+})();
+
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

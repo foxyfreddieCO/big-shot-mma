@@ -426,7 +426,7 @@
     }
     if (msg.t === "v2_in" && state.role === "host") {
       if (window.BSMMA_ENGINE_V2 && typeof window.BSMMA_ENGINE_V2.onNetInput === "function") {
-        window.BSMMA_ENGINE_V2.onNetInput(msg.mask | 0);
+        window.BSMMA_ENGINE_V2.onNetInput(msg.mask | 0, msg.edge | 0);
       }
       return;
     }
