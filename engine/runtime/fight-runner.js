@@ -163,15 +163,18 @@
         }
         var lx = ((e.clientX - ox) / cw) * 640;
         var ly = ((e.clientY - oy) / ch) * 360;
-        // Bottom-center 16-bit Pause/Resume button (x: 306..334, y: 332..356)
-        if (lx >= 302 && lx <= 338 && ly >= 326 && ly <= 360) {
+        var Wd = (NS.hudLayout && NS.hudLayout.current && NS.hudLayout.current.widgets) || {};
+        var pb = Wd.pauseBtn || { x: 306, y: 332, w: 28, h: 24 };
+        var hb = Wd.homeBtn  || { x: 270, y: 332, w: 28, h: 24 };
+        // Dynamic 16-bit Pause/Resume button hitbox (follows HUD Editor placement!)
+        if (lx >= pb.x - 4 && lx <= pb.x + pb.w + 4 && ly >= pb.y - 4 && ly <= pb.y + pb.h + 4) {
           e.preventDefault();
           e.stopPropagation();
           setPaused(!paused);
           return;
         }
-        // When paused: 16-bit Home button (x: 270..298, y: 332..356) -> return to Main Menu!
-        if (paused && lx >= 266 && lx <= 302 && ly >= 326 && ly <= 360) {
+        // When paused: dynamic 16-bit Home button hitbox -> return to Main Menu!
+        if (paused && lx >= hb.x - 4 && lx <= hb.x + hb.w + 4 && ly >= hb.y - 4 && ly <= hb.y + hb.h + 4) {
           e.preventDefault();
           e.stopPropagation();
           setPaused(false);

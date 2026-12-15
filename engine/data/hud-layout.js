@@ -23,8 +23,11 @@
       p2Combo:  { x: 554, y: 58, w: 72,  h: 16, alignRight: true,  visible: true },
       capsule:  { x: 160, y: 312, w: 320, h: 24, visible: true },
       subWheel: { cx: 320, cy: 142, size: 116, visible: true },
+      pauseBtn: { x: 306, y: 332, w: 28, h: 24, visible: true },
+      homeBtn:  { x: 270, y: 332, w: 28, h: 24, visible: true },
       chyron:   { x: 10,  y: 338, visible: true }
-    }
+    },
+    images: {}
   };
 
   NS.hudLayout = {
@@ -37,6 +40,9 @@
       NS.hudLayout.current = NS.util.clone(DEFAULT_LAYOUT);
     }
   };
+  if (typeof window !== "undefined" && window.BSMMA_HUD_OVERRIDES) {
+    NS.hudLayout.applyOverride(window.BSMMA_HUD_OVERRIDES);
+  }
 
   if (typeof module !== "undefined" && module.exports) module.exports = NS;
 })(typeof window !== "undefined" ? window : globalThis);

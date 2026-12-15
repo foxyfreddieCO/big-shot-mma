@@ -508,11 +508,25 @@
       }
     }
 
+    function getHudImg(slotKey) {
+      var imgs = NS.hudLayout && NS.hudLayout.current && NS.hudLayout.current.images;
+      var rel = imgs && imgs[slotKey];
+      if (!rel) return null;
+      var im = getImg(rel);
+      return isReady(im) ? im : null;
+    }
+
     function drawOgHealthBar(c, x, y, w, h, pct, trailPct, isP2, name) {
       pct = Math.max(0, Math.min(1, pct));
       trailPct = Math.max(pct, Math.min(1, trailPct || pct));
       var r = 14; // Crisp 16-bit rounded pill corners (7 logical px)
-      drawPixelPillFrame(c, x, y, w, h, r, "#5b677a", "#0b101a");
+      var customFrame = getHudImg(isP2 ? "p2HealthFrame" : "p1HealthFrame");
+      if (customFrame) {
+        c.imageSmoothingEnabled = false;
+        c.drawImage(customFrame, x, y, w, h);
+      } else {
+        drawPixelPillFrame(c, x, y, w, h, r, "#5b677a", "#0b101a");
+      }
 
       var ix = x + 4, iy = y + 4, iw = w - 8, ih = h - 8;
       var ir = Math.max(4, r - 4);
@@ -592,7 +606,9 @@
     function drawCapsuleBar(c, x, y, w, h, pct, isP2, promptStr) {
       pct = Math.max(0, Math.min(1, pct));
       var r = Math.floor(h * 0.5);
-      drawPixelPillFrame(c, x, y, w, h, r, "#5b677a", "#0b101a");
+      var capImg = getHudImg("capsuleFrame");
+      if (capImg) { c.imageSmoothingEnabled = false; c.drawImage(capImg, x, y, w, h); }
+      else drawPixelPillFrame(c, x, y, w, h, r, "#5b677a", "#0b101a");
 
       var ix = x + 4, iy = y + 4, iw = w - 8, ih = h - 8;
       c.save();
@@ -707,8 +723,8 @@
       // OG 16-Bit Rounded-Pill UFC Broadcast Health Bars
       var p1N = ((meta && meta.p1Name) || "PLAYER 1") + (s.f[0].stance === "southpaw" ? " (SP)" : "");
       var p2N = (s.f[1].stance === "southpaw" ? "(SP) " : "") + ((meta && meta.p2Name) || "PLAYER 2");
-      drawOgHealthBar(c, L.p1Health.x * SC, L.p1Health.y * SC, L.p1Health.w * SC, L.p1Health.h * SC, s.f[0].hp / s.f[0].maxHp, fx.trailHp[0] / s.f[0].maxHp, false, p1N);
-      drawOgHealthBar(c, L.p2Health.x * SC, L.p2Health.y * SC, L.p2Health.w * SC, L.p2Health.h * SC, s.f[1].hp / s.f[1].maxHp, fx.trailHp[1] / s.f[1].maxHp, true,  p2N);
+      if (L.p1Health.visible !== false) drawOgHealthBar(c, L.p1Health.x * SC, L.p1Health.y * SC, L.p1Health.w * SC, L.p1Health.h * SC, s.f[0].hp / s.f[0].maxHp, fx.trailHp[0] / s.f[0].maxHp, false, p1N);
+      if (L.p2Health.visible !== false) drawOgHealthBar(c, L.p2Health.x * SC, L.p2Health.y * SC, L.p2Health.w * SC, L.p2Health.h * SC, s.f[1].hp / s.f[1].maxHp, fx.trailHp[1] / s.f[1].maxHp, true,  p2N);
 
       // Row 2: Cyan Kick Stamina Pill & Guard Integrity Pill
       if (!s.cfg.rules.noKicks) {
@@ -743,89 +759,94 @@
         }
       }
 
-      // OG 16-Bit UFC Broadcast Clock: pixel-stepped rounded dark box, red R1 badge, venue tag, crisp 2x bitmap timer, crimson bottom stripe
-      var clx = L.clock.x * SC, cly = L.clock.y * SC, clw = L.clock.w * SC, clh = L.clock.h * SC;
-      var clR = 12;
-      drawPixelPillFrame(c, clx, cly, clw, clh, clR, "#5b677a", "#0b101a");
+      // OG 16-Bit UFC Broadcast Clock: pixel-stepped rounded dark box (or custom HUD image), red R1 badge, venue tag, crisp 2x bitmap timer, crimson bottom stripe
+      if (L.clock.visible !== false) {
+        var clx = L.clock.x * SC, cly = L.clock.y * SC, clw = L.clock.w * SC, clh = L.clock.h * SC;
+        var clR = 12;
+        var customClk = getHudImg("clockBg");
+        if (customClk) { c.imageSmoothingEnabled = false; c.drawImage(customClk, clx, cly, clw, clh); }
+        else drawPixelPillFrame(c, clx, cly, clw, clh, clR, "#5b677a", "#0b101a");
 
-      c.save();
-      clipPixelPill(c, clx + 4, cly + 4, clw - 8, clh - 8, Math.max(4, clR - 4));
-      // Subtle 16-bit top slate band inside clock
-      c.fillStyle = "#161e2e";
-      c.fillRect(clx + 4, cly + 4, clw - 8, 22);
-      // Red stepped R1 badge top-left
-      fillPixelPill(c, clx + 8, cly + 7, 46, 18, 4, "#e10e2d");
-      drawBitmapText(c, "143", "R" + s.round, clx + 31, cly + 16, 1, "center", "#ffffff", 1);
-      // Venue tag top-right ("UFC", "PRIDE", "TUF", etc.)
-      var vTag = (meta && meta.venueObj && meta.venueObj.id) ? String(meta.venueObj.id).toUpperCase().slice(0, 6) : "UFC";
-      drawBitmapText(c, "143", vTag, clx + clw - 10, cly + 16, 1, "right", "#e2e8f0", 1);
-      // Big 2x crisp 16-bit bitmap timer
-      var remSec = Math.max(0, Math.ceil((s.cfg.roundFrames - s.roundFrame) / 60));
-      var mm = Math.floor(remSec / 60), ss = remSec % 60;
-      var timerCol = remSec <= 10 ? (flash ? "#ff4d6d" : "#ffee00") : "#ffffff";
-      drawBitmapText(c, "80", mm + ":" + (ss < 10 ? "0" : "") + ss, clx + clw * 0.5, cly + 46, 2, "center", timerCol, 1);
-      // Crimson bottom accent stripe
-      c.fillStyle = "#e10e2d";
-      c.fillRect(clx, cly + clh - 8, clw, 4);
-      c.restore();
+        c.save();
+        if (!customClk) {
+          clipPixelPill(c, clx + 4, cly + 4, clw - 8, clh - 8, Math.max(4, clR - 4));
+          c.fillStyle = "#161e2e";
+          c.fillRect(clx + 4, cly + 4, clw - 8, 22);
+          c.fillStyle = "#e10e2d";
+          c.fillRect(clx, cly + clh - 8, clw, 4);
+        }
+        // Red stepped R1 badge top-left
+        fillPixelPill(c, clx + 8, cly + 7, 46, 18, 4, "#e10e2d");
+        drawBitmapText(c, "143", "R" + s.round, clx + 31, cly + 16, 1, "center", "#ffffff", 1);
+        // Venue tag top-right ("UFC", "PRIDE", "TUF", etc.)
+        var vTag = (meta && meta.venueObj && meta.venueObj.id) ? String(meta.venueObj.id).toUpperCase().slice(0, 6) : "UFC";
+        drawBitmapText(c, "143", vTag, clx + clw - 10, cly + 16, 1, "right", "#e2e8f0", 1);
+        // Big 2x crisp 16-bit bitmap timer
+        var remSec = Math.max(0, Math.ceil((s.cfg.roundFrames - s.roundFrame) / 60));
+        var mm = Math.floor(remSec / 60), ss = remSec % 60;
+        var timerCol = remSec <= 10 ? (flash ? "#ff4d6d" : "#ffee00") : "#ffffff";
+        drawBitmapText(c, "80", mm + ":" + (ss < 10 ? "0" : "") + ss, clx + clw * 0.5, cly + 46, 2, "center", timerCol, 1);
+        c.restore();
+      }
 
-      // OG 16-Bit Pixel-Art Bottom-Center Pause/Play & Home Buttons (offline fights, zero gray overlay!)
+      // OG 16-Bit Pixel-Art Pause/Play & Home Buttons (offline fights, NO PAUSED text & NO gray overlay!)
       if (!window.__ONLINE_FIGHT_ACTIVE__ && s.phase === "fighting" && s.grp.phase === "idle") {
         var isPaused = !!(meta && meta.paused);
-        var py0 = (H - 28) * SC; // 664px on 1280x720
+        var pb = L.pauseBtn || { x: 306, y: 332, w: 28, h: 24, visible: true };
+        var hb = L.homeBtn  || { x: 270, y: 332, w: 28, h: 24, visible: true };
 
-        // 16-bit pixel-art Pause (||) or Resume (▶) button at bottom-center (x: 306..334 logical)
-        var px0 = (W / 2 - 14) * SC;
-        var bw = 28 * SC, bh = 24 * SC;
-        // Chunky 16-bit beveled pixel button box
-        c.fillStyle = "#000000"; c.fillRect(px0 + 4, py0 + 4, bw, bh); // drop shadow
-        c.fillStyle = "#000000"; c.fillRect(px0, py0, bw, bh);
-        c.fillStyle = isPaused ? "#22c55e" : "#475569"; c.fillRect(px0 + 4, py0 + 4, bw - 8, bh - 8);
-        c.fillStyle = isPaused ? "#86efac" : "#94a3b8"; c.fillRect(px0 + 4, py0 + 4, bw - 8, 6);
-        c.fillStyle = isPaused ? "#15803d" : "#1e293b"; c.fillRect(px0 + 4, py0 + bh - 10, bw - 8, 6);
-
-        if (!isPaused) {
-          // Crisp 16-bit || Pause bars
-          c.fillStyle = "#000000";
-          c.fillRect(px0 + 14, py0 + 12, 10, 26);
-          c.fillRect(px0 + 32, py0 + 12, 10, 26);
-          c.fillStyle = "#ffffff";
-          c.fillRect(px0 + 16, py0 + 14, 6, 22);
-          c.fillRect(px0 + 34, py0 + 14, 6, 22);
-        } else {
-          // Crisp 16-bit ▶ Play/Resume pixel triangle
-          var triX = px0 + 18, triY = py0 + 12;
-          for (var row = 0; row < 12; row++) {
-            var span = (row < 6 ? (row + 1) : (12 - row)) * 4;
-            c.fillStyle = "#000000";
-            c.fillRect(triX - 2, triY + row * 2, span + 4, 2);
-            c.fillStyle = "#ffffff";
-            c.fillRect(triX, triY + row * 2, span, 2);
+        if (pb.visible !== false) {
+          var px0 = pb.x * SC, py0 = pb.y * SC, bw = pb.w * SC, bh = pb.h * SC;
+          var pImg = getHudImg(isPaused ? "resumeBtn" : "pauseBtn");
+          if (pImg) {
+            c.imageSmoothingEnabled = false;
+            c.drawImage(pImg, px0, py0, bw, bh);
+          } else {
+            c.fillStyle = "#000000"; c.fillRect(px0 + 4, py0 + 4, bw, bh);
+            c.fillStyle = "#000000"; c.fillRect(px0, py0, bw, bh);
+            c.fillStyle = isPaused ? "#22c55e" : "#475569"; c.fillRect(px0 + 4, py0 + 4, bw - 8, bh - 8);
+            c.fillStyle = isPaused ? "#86efac" : "#94a3b8"; c.fillRect(px0 + 4, py0 + 4, bw - 8, 6);
+            c.fillStyle = isPaused ? "#15803d" : "#1e293b"; c.fillRect(px0 + 4, py0 + bh - 10, bw - 8, 6);
+            if (!isPaused) {
+              c.fillStyle = "#000000";
+              c.fillRect(px0 + Math.round(bw * 0.25), py0 + 12, 10, Math.max(12, bh - 22));
+              c.fillRect(px0 + Math.round(bw * 0.57), py0 + 12, 10, Math.max(12, bh - 22));
+              c.fillStyle = "#ffffff";
+              c.fillRect(px0 + Math.round(bw * 0.25) + 2, py0 + 14, 6, Math.max(8, bh - 26));
+              c.fillRect(px0 + Math.round(bw * 0.57) + 2, py0 + 14, 6, Math.max(8, bh - 26));
+            } else {
+              var triX = px0 + Math.round(bw * 0.32), triY = py0 + 12;
+              for (var row = 0; row < 12; row++) {
+                var span = (row < 6 ? (row + 1) : (12 - row)) * 4;
+                c.fillStyle = "#000000"; c.fillRect(triX - 2, triY + row * 2, span + 4, 2);
+                c.fillStyle = "#ffffff"; c.fillRect(triX, triY + row * 2, span, 2);
+              }
+            }
           }
+        }
 
-          // 16-bit Home Button right beside Resume (x: 270..298 logical) -> click to go to Main Menu!
-          var hx0 = (W / 2 - 50) * SC;
-          c.fillStyle = "#000000"; c.fillRect(hx0 + 4, py0 + 4, bw, bh);
-          c.fillStyle = "#000000"; c.fillRect(hx0, py0, bw, bh);
-          c.fillStyle = "#e11d38"; c.fillRect(hx0 + 4, py0 + 4, bw - 8, bh - 8);
-          c.fillStyle = "#ff4d6d"; c.fillRect(hx0 + 4, py0 + 4, bw - 8, 6);
-          c.fillStyle = "#9f1239"; c.fillRect(hx0 + 4, py0 + bh - 10, bw - 8, 6);
-
-          // Crisp 16-bit pixel house icon
-          var cxH = hx0 + bw / 2;
-          // Stepped pixel roof
-          for (var rr = 0; rr < 6; rr++) {
-            var rw = (rr + 1) * 6;
-            c.fillStyle = "#000000"; c.fillRect(cxH - rw / 2 - 2, py0 + 10 + rr * 2, rw + 4, 2);
-            c.fillStyle = "#ffffff"; c.fillRect(cxH - rw / 2, py0 + 10 + rr * 2, rw, 2);
+        if (isPaused && hb.visible !== false) {
+          var hx0 = hb.x * SC, hy0 = hb.y * SC, hbw = hb.w * SC, hbh = hb.h * SC;
+          var hImg = getHudImg("homeBtn");
+          if (hImg) {
+            c.imageSmoothingEnabled = false;
+            c.drawImage(hImg, hx0, hy0, hbw, hbh);
+          } else {
+            c.fillStyle = "#000000"; c.fillRect(hx0 + 4, hy0 + 4, hbw, hbh);
+            c.fillStyle = "#000000"; c.fillRect(hx0, hy0, hbw, hbh);
+            c.fillStyle = "#e11d38"; c.fillRect(hx0 + 4, hy0 + 4, hbw - 8, hbh - 8);
+            c.fillStyle = "#ff4d6d"; c.fillRect(hx0 + 4, hy0 + 4, hbw - 8, 6);
+            c.fillStyle = "#9f1239"; c.fillRect(hx0 + 4, hy0 + hbh - 10, hbw - 8, 6);
+            var cxH = hx0 + hbw / 2;
+            for (var rr = 0; rr < 6; rr++) {
+              var rw = (rr + 1) * 6;
+              c.fillStyle = "#000000"; c.fillRect(cxH - rw / 2 - 2, hy0 + 10 + rr * 2, rw + 4, 2);
+              c.fillStyle = "#ffffff"; c.fillRect(cxH - rw / 2, hy0 + 10 + rr * 2, rw, 2);
+            }
+            c.fillStyle = "#000000"; c.fillRect(cxH - 14, hy0 + 22, 28, 16);
+            c.fillStyle = "#ffffff"; c.fillRect(cxH - 12, hy0 + 22, 24, 14);
+            c.fillStyle = "#000000"; c.fillRect(cxH - 4, hy0 + 28, 8, 8);
           }
-          // House body + dark door cutout
-          c.fillStyle = "#000000"; c.fillRect(cxH - 14, py0 + 22, 28, 16);
-          c.fillStyle = "#ffffff"; c.fillRect(cxH - 12, py0 + 22, 24, 14);
-          c.fillStyle = "#000000"; c.fillRect(cxH - 4, py0 + 28, 8, 8);
-
-          // Crisp 16-bit PAUSED banner (no gray backdrop!)
-          drawBitmapText(c, "80", "PAUSED", (W / 2) * SC, 130 * SC, 3, "center", "#ffee00", 1);
         }
       }
 
