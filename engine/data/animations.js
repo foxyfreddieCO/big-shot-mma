@@ -265,6 +265,35 @@
         "rear_leg.rot": [[0, 44], [20, 44]]
       }
     },
+    grp_slam_top: {
+      id: "grp_slam_top", frames: 20, loop: false,
+      tracks: {
+        "root.y": [[0, 18], [8, 2, "out"], [15, 22, "in"], [20, 18, "out"]],
+        "torso": [[0, 42], [8, 12, "out"], [15, 36, "in"], [20, 26, "out"]],
+        "head": [[0, -24], [8, -6], [20, 14, "out"]],
+        "lead_arm.up": [[0, -48], [8, -32], [20, -16, "out"]],
+        "lead_arm.fo": [[0, 56], [8, 40], [20, 22, "out"]],
+        "rear_arm.up": [[0, -40], [8, -26], [20, -12, "out"]],
+        "rear_arm.fo": [[0, 48], [8, 34], [20, 18, "out"]],
+        "lead_leg.rot": [[0, -56], [20, -56]],
+        "rear_leg.rot": [[0, 22], [12, 10], [20, 32, "out"]]
+      }
+    },
+    grp_slam_bottom: {
+      id: "grp_slam_bottom", frames: 20, loop: false,
+      tracks: {
+        "root.rot": [[0, 0], [8, -42, "out"], [15, -90, "in"], [20, -90]],
+        "root.y": [[0, 10], [8, -8, "out"], [15, 68, "in"], [20, 68]],
+        "torso": [[0, 26], [8, 10], [15, 0, "out"], [20, 0]],
+        "head": [[0, -14], [15, -24, "out"], [20, -14]],
+        "lead_arm.up": [[0, -14], [10, 22], [20, -32, "out"]],
+        "lead_arm.fo": [[0, 44], [10, 12], [20, -34, "out"]],
+        "rear_arm.up": [[0, -8], [10, 18], [20, -26, "out"]],
+        "rear_arm.fo": [[0, 38], [10, 8], [20, -30, "out"]],
+        "lead_leg.rot": [[0, 26], [10, -16], [20, -28, "out"]],
+        "rear_leg.rot": [[0, 44], [10, 4], [20, -12, "out"]]
+      }
+    },
     grp_gnp_top: {
       id: "grp_gnp_top", frames: 28, loop: true,
       tracks: {

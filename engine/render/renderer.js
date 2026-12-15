@@ -187,7 +187,13 @@
           worldX = amTop ? (f.x + (g.midX - 8 * gDir - f.x) * fp) : (g.midX + 8 * gDir);
           var jumpArc = amTop ? (-Math.sin(fp * Math.PI) * 34) : 0;
           worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0) + jumpArc;
-        } else if (g.phase === "gnp" || g.phase === "slam") {
+        } else if (g.phase === "slam") {
+          // Smoothly glide from takedown/sprawl spacing (-44/+44) into Full Mount (-8/+8)
+          var sp = Math.min(1, g.frame / 20);
+          var offX = amTop ? (-44 + 36 * sp) : (44 - 36 * sp);
+          worldX = g.midX + offX * gDir;
+          worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0);
+        } else if (g.phase === "gnp") {
           // Accurate Full Mount: top fighter sits directly over bottom fighter's chest/hips!
           worldX = g.midX + (amTop ? -8 : 8) * gDir;
           worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0);

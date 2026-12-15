@@ -97,7 +97,12 @@
         var fmClip = NS.animations.clips.grp_shoot_entry ? "grp_shoot_entry" : "grp_shoot_loop";
         return sampleClip(amTop ? fmClip : "knockdown", Math.min(26, g.frame));
       }
-      if (g.phase === "slam") return sampleClip(amTop ? "grp_gnp_top" : "grp_gnp_bottom", g.frame);
+      if (g.phase === "slam") {
+        var slamClip = amTop
+          ? (NS.animations.clips.grp_slam_top ? "grp_slam_top" : "grp_gnp_top")
+          : (NS.animations.clips.grp_slam_bottom ? "grp_slam_bottom" : "grp_gnp_bottom");
+        return sampleClip(slamClip, g.frame);
+      }
       if (g.phase === "gnp") {
         if (amTop) {
           if (g.strikeFrame > 0) {
