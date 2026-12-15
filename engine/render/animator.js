@@ -75,7 +75,11 @@
           var loopId = NS.animations.clips.grp_shoot_loop ? "grp_shoot_loop" : "grp_shoot";
           return sampleClip(loopId, g.frame - entryLen);
         }
-        return sampleClip("grp_sprawl", g.frame);
+        var spEntry = NS.animations.clips.grp_sprawl_entry;
+        var spLen = spEntry ? (spEntry.frames || 12) : 0;
+        if (spEntry && g.frame < spLen) return sampleClip("grp_sprawl_entry", g.frame);
+        var spLoop = NS.animations.clips.grp_sprawl_loop ? "grp_sprawl_loop" : "grp_sprawl";
+        return sampleClip(spLoop, g.frame - spLen);
       }
       if (g.phase === "follow_mount") {
         var fmClip = NS.animations.clips.grp_shoot_entry ? "grp_shoot_entry" : "grp_shoot_loop";

@@ -236,8 +236,23 @@
         "rear_leg.rot": [[0, 22], [20, 22]]
       }
     },
-    grp_sprawl: {
-      id: "grp_sprawl", frames: 20, loop: true,
+    grp_sprawl_entry: {
+      id: "grp_sprawl_entry", frames: 12, loop: false,
+      tracks: {
+        "root.x": [[0, 0], [12, 6, "out"]],
+        "root.y": [[0, 0], [6, 6, "out"], [12, 10, "out"]],
+        "torso": [[0, 0], [12, 26, "out"]],
+        "head": [[0, 0], [12, -14, "out"]],
+        "lead_arm.up": [[0, 0], [12, -14, "out"]],
+        "lead_arm.fo": [[0, 0], [12, 44, "out"]],
+        "rear_arm.up": [[0, 0], [12, -8, "out"]],
+        "rear_arm.fo": [[0, 0], [12, 38, "out"]],
+        "lead_leg.rot": [[0, 0], [12, 26, "out"]],
+        "rear_leg.rot": [[0, 0], [12, 44, "out"]]
+      }
+    },
+    grp_sprawl_loop: {
+      id: "grp_sprawl_loop", frames: 20, loop: true,
       tracks: {
         "root.y": [[0, 10], [10, 13], [20, 10]],
         "torso": [[0, 26], [10, 30], [20, 26]],
