@@ -345,6 +345,21 @@
         "rear_leg.rot": [[0, -14], [12, -32], [24, -14]]
       }
     },
+    unconscious_entry: {
+      id: "unconscious_entry", frames: 18, loop: false,
+      tracks: {
+        "root.rot": [[0, -68], [10, -86, "out"], [18, -90, "out"]],
+        "root.y": [[0, 22], [10, 28, "in"], [18, 29, "out"]],
+        "torso": [[0, 6], [18, 0, "out"]],
+        "head": [[0, -18], [10, -12], [18, -10, "out"]],
+        "lead_arm.up": [[0, -12], [10, 14, "out"], [18, 26, "out"]],
+        "lead_arm.fo": [[0, 20], [10, 68, "out"], [18, 92, "out"]],
+        "rear_arm.up": [[0, -16], [10, 4, "out"], [18, 10, "out"]],
+        "rear_arm.fo": [[0, 24], [10, 78, "out"], [18, 106, "out"]],
+        "lead_leg.rot": [[0, -18], [18, -6, "out"]],
+        "rear_leg.rot": [[0, 10], [18, 4, "out"]]
+      }
+    },
     unconscious: {
       id: "unconscious", frames: 48, loop: true,
       tracks: {
@@ -358,6 +373,20 @@
         "rear_arm.fo": [[0, 106], [24, 109, "inOut"], [48, 106, "inOut"]],
         "lead_leg.rot": [[0, -6], [48, -6]],
         "rear_leg.rot": [[0, 4], [48, 4]]
+      }
+    },
+    victory_celebrate_entry: {
+      id: "victory_celebrate_entry", frames: 16, loop: false,
+      tracks: {
+        "root.y": [[0, 8], [8, 2, "out"], [16, 2, "out"]],
+        "torso": [[0, 8], [8, -2, "out"], [16, -3, "out"]],
+        "lead_leg.rot": [[0, -8], [16, 3, "out"]],
+        "rear_leg.rot": [[0, -8], [16, 3, "out"]],
+        "head": [[0, 4], [16, -6, "out"]],
+        "lead_arm.up": [[0, 0], [8, -74, "out"], [16, -126, "out"]],
+        "lead_arm.fo": [[0, 0], [8, 36, "out"], [16, 66, "out"]],
+        "rear_arm.up": [[0, 0], [8, -78, "out"], [16, -132, "out"]],
+        "rear_arm.fo": [[0, 0], [8, 38, "out"], [16, 68, "out"]]
       }
     },
     victory_celebrate: {

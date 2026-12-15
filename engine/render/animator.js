@@ -58,12 +58,20 @@
     var f = s.f[idx];
     var g = s.grp;
 
-    // Fight Over: Winner celebrates; Loser lies flat breathing in 'unconscious' for KO / TKO / Submission!
+    // Fight Over: Winner plays victory_celebrate_entry -> victory_celebrate; Loser plays unconscious_entry -> unconscious!
     if (s.phase === "over" && s.result && s.result.winner >= 0) {
-      if (idx === s.result.winner) return sampleClip("victory_celebrate", s.phaseFrame);
+      if (idx === s.result.winner) {
+        var vEntry = NS.animations.clips.victory_celebrate_entry;
+        var vLen = vEntry ? (vEntry.frames || 16) : 0;
+        if (vEntry && s.phaseFrame < vLen) return sampleClip("victory_celebrate_entry", s.phaseFrame);
+        return sampleClip("victory_celebrate", s.phaseFrame - vLen);
+      }
       if (s.result.method !== "DECISION") {
+        var uEntry = NS.animations.clips.unconscious_entry;
+        var uLen = uEntry ? (uEntry.frames || 18) : 0;
+        if (uEntry && s.phaseFrame < uLen) return sampleClip("unconscious_entry", s.phaseFrame);
         var koClip = NS.animations.clips.unconscious ? "unconscious" : "knockdown";
-        return sampleClip(koClip, koClip === "unconscious" ? s.phaseFrame : 30);
+        return sampleClip(koClip, koClip === "unconscious" ? (s.phaseFrame - uLen) : 30);
       }
       return sampleClip("idle", s.frame);
     }

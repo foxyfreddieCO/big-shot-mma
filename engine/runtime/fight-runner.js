@@ -146,7 +146,7 @@
         "width:100%;height:100%;max-width:100vw;max-height:100vh;aspect-ratio:16/9;" +
         "object-fit:contain;image-rendering:pixelated;display:block;cursor:pointer;";
       canvasEl.addEventListener("pointerdown", function (e) {
-        if (!active || paused || window.__ONLINE_FIGHT_ACTIVE__) return;
+        if (!active || window.__ONLINE_FIGHT_ACTIVE__) return;
         if (!simState || simState.phase !== "fighting" || (simState.grp && simState.grp.phase !== "idle")) return;
         var rect = canvasEl.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
@@ -163,11 +163,22 @@
         }
         var lx = ((e.clientX - ox) / cw) * 640;
         var ly = ((e.clientY - oy) / ch) * 360;
-        // Bottom-center || Pause button hitbox (drawn at x: 310..330, y: 336..355)
-        if (lx >= 294 && lx <= 346 && ly >= 324 && ly <= 360) {
+        // Bottom-center 16-bit Pause/Resume button (x: 306..334, y: 332..356)
+        if (lx >= 302 && lx <= 338 && ly >= 326 && ly <= 360) {
           e.preventDefault();
           e.stopPropagation();
-          setPaused(true);
+          setPaused(!paused);
+          return;
+        }
+        // When paused: 16-bit Home button (x: 270..298, y: 332..356) -> return to Main Menu!
+        if (paused && lx >= 266 && lx <= 302 && ly >= 326 && ly <= 360) {
+          e.preventDefault();
+          e.stopPropagation();
+          setPaused(false);
+          window.exitFightToMenuScene();
+          if (window.BSMMA_MENU && typeof window.BSMMA_MENU.showMainMenuImmediate === "function") {
+            window.BSMMA_MENU.showMainMenuImmediate();
+          }
         }
       });
       stageEl.appendChild(canvasEl);
@@ -231,7 +242,9 @@
   function setPaused(val) {
     if (!active || window.__ONLINE_FIGHT_ACTIVE__) return;
     paused = !!val;
-    if (pauseEl) pauseEl.style.display = paused ? "flex" : "none";
+    if (pauseEl) pauseEl.style.display = "none";
+    if (fightMeta) fightMeta.paused = paused;
+    if (renderer && simState) renderer.render(simState, rigs, fightMeta);
   }
 
   // ==================== INPUT MAPPING (1P, 2P LOCAL, ONLINE, MOBILE) ====================

@@ -24,7 +24,7 @@
     seed: 12345, rounds: 3, roundSeconds: 90, breakSeconds: 4, introFrames: 150,
     difficulty: 2, twoPlayer: false,
     rules: { noKicks: false, kicksOnly: false, oneShot: false, sparring: false, noGrappling: false },
-    stage: { minX: 68, maxX: 572, groundY: 326, startX: [232, 408] },
+    stage: { minX: 68, maxX: 572, groundY: 326, startX: [128, 512] },
     maxKdPerRound: 3
   };
   var BODY_RADIUS = 44;

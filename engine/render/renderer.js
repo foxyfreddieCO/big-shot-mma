@@ -202,6 +202,12 @@
         }
       }
 
+      // Keep knocked-down / unconscious fighters safely inside the octagon cage walls (no fence overlap!)
+      var isLyingFlat = (f.state === "down" || f.state === "ko" || (s.phase === "over" && s.result && s.result.winner >= 0 && idx !== s.result.winner && s.result.method !== "DECISION"));
+      if (isLyingFlat) {
+        worldX = Math.max(134, Math.min(W - 134, worldX));
+      }
+
       // Ground shadow
       ctx.save();
       ctx.fillStyle = "rgba(0,0,0,0.34)";
@@ -763,12 +769,63 @@
       c.fillRect(clx, cly + clh - 8, clw, 4);
       c.restore();
 
-      // OG Bottom-Center 16-Bit Rounded Pause || Icon (offline fights)
+      // OG 16-Bit Pixel-Art Bottom-Center Pause/Play & Home Buttons (offline fights, zero gray overlay!)
       if (!window.__ONLINE_FIGHT_ACTIVE__ && s.phase === "fighting" && s.grp.phase === "idle") {
-        var bars = [(W / 2 - 10) * SC, (W / 2 + 3) * SC];
-        for (var bi = 0; bi < 2; bi++) {
-          fillPixelPill(c, bars[bi], (H - 24) * SC, 14, 38, 4, "#000000");
-          fillPixelPill(c, bars[bi] + 2, (H - 24) * SC + 2, 10, 34, 2, "#f1f5f9");
+        var isPaused = !!(meta && meta.paused);
+        var py0 = (H - 28) * SC; // 664px on 1280x720
+
+        // 16-bit pixel-art Pause (||) or Resume (▶) button at bottom-center (x: 306..334 logical)
+        var px0 = (W / 2 - 14) * SC;
+        var bw = 28 * SC, bh = 24 * SC;
+        // Chunky 16-bit beveled pixel button box
+        c.fillStyle = "#000000"; c.fillRect(px0 + 4, py0 + 4, bw, bh); // drop shadow
+        c.fillStyle = "#000000"; c.fillRect(px0, py0, bw, bh);
+        c.fillStyle = isPaused ? "#22c55e" : "#475569"; c.fillRect(px0 + 4, py0 + 4, bw - 8, bh - 8);
+        c.fillStyle = isPaused ? "#86efac" : "#94a3b8"; c.fillRect(px0 + 4, py0 + 4, bw - 8, 6);
+        c.fillStyle = isPaused ? "#15803d" : "#1e293b"; c.fillRect(px0 + 4, py0 + bh - 10, bw - 8, 6);
+
+        if (!isPaused) {
+          // Crisp 16-bit || Pause bars
+          c.fillStyle = "#000000";
+          c.fillRect(px0 + 14, py0 + 12, 10, 26);
+          c.fillRect(px0 + 32, py0 + 12, 10, 26);
+          c.fillStyle = "#ffffff";
+          c.fillRect(px0 + 16, py0 + 14, 6, 22);
+          c.fillRect(px0 + 34, py0 + 14, 6, 22);
+        } else {
+          // Crisp 16-bit ▶ Play/Resume pixel triangle
+          var triX = px0 + 18, triY = py0 + 12;
+          for (var row = 0; row < 12; row++) {
+            var span = (row < 6 ? (row + 1) : (12 - row)) * 4;
+            c.fillStyle = "#000000";
+            c.fillRect(triX - 2, triY + row * 2, span + 4, 2);
+            c.fillStyle = "#ffffff";
+            c.fillRect(triX, triY + row * 2, span, 2);
+          }
+
+          // 16-bit Home Button right beside Resume (x: 270..298 logical) -> click to go to Main Menu!
+          var hx0 = (W / 2 - 50) * SC;
+          c.fillStyle = "#000000"; c.fillRect(hx0 + 4, py0 + 4, bw, bh);
+          c.fillStyle = "#000000"; c.fillRect(hx0, py0, bw, bh);
+          c.fillStyle = "#e11d38"; c.fillRect(hx0 + 4, py0 + 4, bw - 8, bh - 8);
+          c.fillStyle = "#ff4d6d"; c.fillRect(hx0 + 4, py0 + 4, bw - 8, 6);
+          c.fillStyle = "#9f1239"; c.fillRect(hx0 + 4, py0 + bh - 10, bw - 8, 6);
+
+          // Crisp 16-bit pixel house icon
+          var cxH = hx0 + bw / 2;
+          // Stepped pixel roof
+          for (var rr = 0; rr < 6; rr++) {
+            var rw = (rr + 1) * 6;
+            c.fillStyle = "#000000"; c.fillRect(cxH - rw / 2 - 2, py0 + 10 + rr * 2, rw + 4, 2);
+            c.fillStyle = "#ffffff"; c.fillRect(cxH - rw / 2, py0 + 10 + rr * 2, rw, 2);
+          }
+          // House body + dark door cutout
+          c.fillStyle = "#000000"; c.fillRect(cxH - 14, py0 + 22, 28, 16);
+          c.fillStyle = "#ffffff"; c.fillRect(cxH - 12, py0 + 22, 24, 14);
+          c.fillStyle = "#000000"; c.fillRect(cxH - 4, py0 + 28, 8, 8);
+
+          // Crisp 16-bit PAUSED banner (no gray backdrop!)
+          drawBitmapText(c, "80", "PAUSED", (W / 2) * SC, 130 * SC, 3, "center", "#ffee00", 1);
         }
       }
 
