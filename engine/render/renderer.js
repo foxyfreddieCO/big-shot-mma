@@ -180,24 +180,24 @@
         if (s.phase === "over" && s.result && s.result.winner >= 0) {
           var isWin = (idx === s.result.winner);
           var wp = Math.min(1, s.phaseFrame / 22);
-          worldX = isWin ? (g.midX - (20 + 44 * wp) * gDir) : (g.midX + 26 * gDir);
-          worldY = groundY - NS.rig.shared.groundOffset * sc + (isWin ? (pose["root.y"] || 0) : 16);
+          worldX = isWin ? (g.midX - (24 + 48 * wp) * gDir) : (g.midX + 26 * gDir);
+          worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0);
         } else if (g.phase === "follow_mount") {
           var fp = Math.min(1, g.frame / 26);
-          worldX = amTop ? (f.x + (g.midX - 6 * gDir - f.x) * fp) : (g.midX + 6 * gDir);
+          worldX = amTop ? (f.x + (g.midX - 8 * gDir - f.x) * fp) : (g.midX + 8 * gDir);
           var jumpArc = amTop ? (-Math.sin(fp * Math.PI) * 34) : 0;
           worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0) + jumpArc;
         } else if (g.phase === "gnp" || g.phase === "slam") {
           // Accurate Full Mount: top fighter sits directly over bottom fighter's chest/hips!
-          worldX = g.midX + (amTop ? -6 : 6) * gDir;
+          worldX = g.midX + (amTop ? -8 : 8) * gDir;
           worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0);
         } else if (g.phase === "sub" || g.phase === "sub_deny") {
           // Accurate Submission Lock: attacker tightly wrapped on opponent's neck/arm!
-          worldX = g.midX + (amTop ? -10 : 8) * gDir;
+          worldX = g.midX + (amTop ? -14 : 10) * gDir;
           worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0);
         } else {
-          // Double-leg shoot vs sprawl: tight hip-to-shoulder contact
-          worldX = g.midX + (amTop ? -15 : 17) * gDir;
+          // Double-leg shoot vs sprawl: clean 88px separation so fighters NEVER overlap!
+          worldX = g.midX + (amTop ? -44 : 44) * gDir;
           worldY = groundY - NS.rig.shared.groundOffset * sc + (pose["root.y"] || 0);
         }
       }

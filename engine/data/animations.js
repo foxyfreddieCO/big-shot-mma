@@ -181,11 +181,11 @@
         "rear_leg.rot": [[0, 6], [20, -7], [40, 6]]
       }
     },
-    knockdown: {   // falls backward and ends LYING (last frame holds)
+    knockdown: {   // falls backward and ends LYING FLAT on the mat (last frame holds)
       id: "knockdown", frames: 30, loop: false,
       tracks: {
         "root.rot": [[0, 0], [10, -22, "in"], [24, -90, "in"], [30, -90]],
-        "root.y": [[0, 0], [24, 27, "in"], [30, 27]],
+        "root.y": [[0, 0], [24, 68, "in"], [30, 70]],
         "root.x": [[0, 0], [24, -18, "out"], [30, -18]],
         "lead_arm.up": [[0, 0], [14, 52], [30, 40]],
         "rear_arm.up": [[0, 0], [14, 44], [30, 34]],
@@ -198,7 +198,7 @@
       id: "getup", frames: 34, loop: false,
       tracks: {
         "root.rot": [[0, -90], [14, -58, "out"], [26, -12, "inOut"], [34, 0]],
-        "root.y": [[0, 27], [14, 18], [26, 6], [34, 0]],
+        "root.y": [[0, 70], [14, 42, "out"], [26, 12, "inOut"], [34, 0]],
         "root.x": [[0, -18], [34, 0]],
         "head": [[0, -12], [20, 6], [34, 0]],
         "lead_arm.up": [[0, 40], [20, 16], [34, 0]],
@@ -307,7 +307,7 @@
       id: "grp_gnp_bottom", frames: 30, loop: true,
       tracks: {
         "root.rot": [[0, -90], [30, -90]],
-        "root.y": [[0, 30], [30, 30]],
+        "root.y": [[0, 68], [30, 68]],
         "head": [[0, -14], [15, -20], [30, -14]],
         "lead_arm.up": [[0, -32], [15, -42], [30, -32]],
         "lead_arm.fo": [[0, -34], [30, -34]],
@@ -335,7 +335,7 @@
       id: "grp_sub_bottom", frames: 24, loop: true,
       tracks: {
         "root.rot": [[0, -84], [12, -92], [24, -84]],
-        "root.y": [[0, 28], [24, 28]],
+        "root.y": [[0, 66], [24, 66]],
         "head": [[0, -22], [12, -34], [24, -22]],
         "lead_arm.up": [[0, -58], [12, -74], [24, -58]],
         "lead_arm.fo": [[0, -32], [24, -32]],
@@ -349,7 +349,7 @@
       id: "unconscious_entry", frames: 18, loop: false,
       tracks: {
         "root.rot": [[0, -68], [10, -86, "out"], [18, -90, "out"]],
-        "root.y": [[0, 22], [10, 28, "in"], [18, 29, "out"]],
+        "root.y": [[0, 52], [10, 67, "in"], [18, 70, "out"]],
         "torso": [[0, 6], [18, 0, "out"]],
         "head": [[0, -18], [10, -12], [18, -10, "out"]],
         "lead_arm.up": [[0, -12], [10, 14, "out"], [18, 26, "out"]],
@@ -364,7 +364,7 @@
       id: "unconscious", frames: 48, loop: true,
       tracks: {
         "root.rot": [[0, -90], [48, -90]],
-        "root.y": [[0, 29], [24, 27.6, "inOut"], [48, 29, "inOut"]],
+        "root.y": [[0, 70], [24, 68.5, "inOut"], [48, 70, "inOut"]],
         "torso": [[0, 0], [24, 1.5, "inOut"], [48, 0, "inOut"]],
         "head": [[0, -10], [24, -8, "inOut"], [48, -10, "inOut"]],
         "lead_arm.up": [[0, 26], [24, 22, "inOut"], [48, 26, "inOut"]],
