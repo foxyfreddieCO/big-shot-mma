@@ -58,10 +58,14 @@
     var f = s.f[idx];
     var g = s.grp;
 
-    // Fight Over: Winner stands tall & raises both hands; Loser stays flat on the mat!
+    // Fight Over: Winner celebrates; Loser lies flat breathing in 'unconscious' for KO / TKO / Submission!
     if (s.phase === "over" && s.result && s.result.winner >= 0) {
       if (idx === s.result.winner) return sampleClip("victory_celebrate", s.phaseFrame);
-      return sampleClip("knockdown", 30);
+      if (s.result.method !== "DECISION") {
+        var koClip = NS.animations.clips.unconscious ? "unconscious" : "knockdown";
+        return sampleClip(koClip, koClip === "unconscious" ? s.phaseFrame : 30);
+      }
+      return sampleClip("idle", s.frame);
     }
 
     // Active grappling poses

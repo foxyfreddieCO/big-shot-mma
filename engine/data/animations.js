@@ -345,6 +345,21 @@
         "rear_leg.rot": [[0, -14], [12, -32], [24, -14]]
       }
     },
+    unconscious: {
+      id: "unconscious", frames: 48, loop: true,
+      tracks: {
+        "root.rot": [[0, -90], [48, -90]],
+        "root.y": [[0, 29], [24, 27.6, "inOut"], [48, 29, "inOut"]],
+        "torso": [[0, 0], [24, 1.5, "inOut"], [48, 0, "inOut"]],
+        "head": [[0, -10], [24, -8, "inOut"], [48, -10, "inOut"]],
+        "lead_arm.up": [[0, 26], [24, 22, "inOut"], [48, 26, "inOut"]],
+        "lead_arm.fo": [[0, 92], [24, 95, "inOut"], [48, 92, "inOut"]],
+        "rear_arm.up": [[0, 10], [24, 7, "inOut"], [48, 10, "inOut"]],
+        "rear_arm.fo": [[0, 106], [24, 109, "inOut"], [48, 106, "inOut"]],
+        "lead_leg.rot": [[0, -6], [48, -6]],
+        "rear_leg.rot": [[0, 4], [48, 4]]
+      }
+    },
     victory_celebrate: {
       id: "victory_celebrate", frames: 32, loop: true,
       tracks: {
