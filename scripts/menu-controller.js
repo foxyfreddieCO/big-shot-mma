@@ -1446,6 +1446,14 @@
         try { localStorage.setItem("bsmma_touch_mode", next); } catch (e) {}
         window.__SHOW_MOBILE_CONTROLS__ = (next === "on");
         window.__HIDE_MOBILE_CONTROLS__ = (next === "off");
+        try {
+          var HX = window.__SB_HX__;
+          var Eng = HX && HX["com.stencyl.Engine"];
+          if (Eng && Eng.engine && Eng.engine.gameAttributes && Eng.engine.gameAttributes.h) {
+            if (next === "on") Eng.engine.gameAttributes.h.RunningOnMobile = true;
+            else if (next === "off") Eng.engine.gameAttributes.h.RunningOnMobile = false;
+          }
+        } catch (e) {}
         if (typeof window.syncMobileKickControls === "function") window.syncMobileKickControls();
         renderSettings();
       };

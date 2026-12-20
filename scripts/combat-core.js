@@ -2022,7 +2022,8 @@
 
   function triggerHitStop(ms) {
     if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring) return;
-    var dur = Math.max(20, Math.min(110, Number(ms) || 45));
+    // Snappy 1-3 frame impact pop (18-55ms) so back-and-forth exchanges stay fluid and never feel sticky!
+    var dur = Math.max(18, Math.min(55, Math.round((Number(ms) || 34) * 0.72)));
     var until = Date.now() + dur;
     if (until > (state.hitStopUntil || 0)) {
       state.hitStopUntil = until;
@@ -2634,10 +2635,10 @@
     if (!p1 || !actorAlive(p1.actor)) return;
 
     var canPunch = ga.getGameAttribute("canPunch");
-    // 130ms Kick Input Buffer for butter-smooth punch-to-kick combos!
+    // 210ms Kick Input Buffer for butter-smooth punch-to-kick combos!
     if (state.p1Kick || now < state.p1KickReadyAt || canPunch === false || canPunch === 0) {
       if (!fromBuffer) {
-        state.p1BufferedKick = { kind: kind, expires: now + 135 };
+        state.p1BufferedKick = { kind: kind, expires: now + 210 };
       }
       return;
     }
@@ -4498,9 +4499,9 @@
 
       if (actorAlive(this.actor) && !p1Out) {
         if (state.p1Kick) {
-          this.actor.setAngle(state.p1Kick.kind === "high"
-            ? (state.p1Kick.frame === 2 ? -0.22 : -0.12)
-            : (state.p1Kick.frame === 2 ? 0.08 : 0.03));
+          var kProg1 = Math.max(0, Math.min(1, (Date.now() - (state.p1Kick.startMs || Date.now())) / Math.max(1, state.p1Kick.durMs || 320)));
+          var kEase1 = Math.sin(kProg1 * Math.PI);
+          this.actor.setAngle(state.p1Kick.kind === "high" ? (-0.23 * kEase1) : (0.08 * kEase1));
         } else if (state.p1BufferedKick) {
           // Execute buffered kick on first available frame for ultra-smooth combos!
           var nowB = Date.now();
@@ -4695,6 +4696,8 @@
               !ga.getGameAttribute("RoundOver") && Script.getCurrentSceneName() !== "Tutorial") {
             if (p1Blocking) {
               state.p1LastBlockMs = Date.now();
+              // Clean block resets kick readiness for instant counter-kick / counter-punch exchanges!
+              state.p1KickReadyAt = 0;
               var drainP1 = (ga.getGameAttribute("UppercutL2") || ga.getGameAttribute("UppercutR2")) ? 28
                           : (ga.getGameAttribute("Cross2") ? 20 : 14);
               applyGuardDrain(true, drainP1, Script, Engine);
@@ -4903,9 +4906,9 @@
 
       if (actorAlive(this.actor) && !p2Out) {
         if (state.p2Kick) {
-          this.actor.setAngle(state.p2Kick.kind === "high"
-            ? (state.p2Kick.frame === 2 ? 0.22 : 0.12)
-            : (state.p2Kick.frame === 2 ? -0.08 : -0.03));
+          var kProg2 = Math.max(0, Math.min(1, (Date.now() - (state.p2Kick.startMs || Date.now())) / Math.max(1, state.p2Kick.durMs || 320)));
+          var kEase2 = Math.sin(kProg2 * Math.PI);
+          this.actor.setAngle(state.p2Kick.kind === "high" ? (0.23 * kEase2) : (-0.08 * kEase2));
         }
 
         var is2P = !!ga.getGameAttribute("2player");
@@ -5013,10 +5016,10 @@
                 this.actor.setXVelocity(25);
                 state.p2CounterDueAt = now + 220;
               } else {
-                state.p2AiBlockUntil = now + (p1IsSpamming ? 420 : 320);
+                state.p2AiBlockUntil = now + (p1IsSpamming ? 320 : 240);
                 holdP2GuardUp(this, Script, Engine);
                 if (diffAI >= 2 || p1IsSpamming) {
-                  state.p2CounterDueAt = now + (diffAI >= 3 ? 155 : 195);
+                  state.p2CounterDueAt = now + (diffAI >= 3 ? 130 : 165);
                 }
               }
             }
@@ -5080,14 +5083,28 @@
             }, this.actor);
           }
 
-          // Counter Striker / Anti-Spam immediate punish after blocking P1's punch or kick!
+          // Counter Striker / Anti-Spam immediate back-and-forth punish after blocking P1's punch or kick!
           if (state.p2CounterDueAt && now >= state.p2CounterDueAt) {
             state.p2CounterDueAt = 0;
             state.p2AiBlockUntil = 0;
             releaseP2Guard(this, Engine);
             if (dxAI >= 26 && dxAI <= 155 && ga.getGameAttribute("canPunch2")) {
-              aiTapPunch(dxAI < 95 ? "Y" : "M", 180);
-              state.p2NextStyleActMs = now + 620;
+              aiTapPunch(dxAI < 95 ? "Y" : "M", 165);
+              // On Pro/Champ, follow up 40% of counters with a crisp 2-piece combo, then reset angle!
+              if (diffAI >= 2 && Math.random() < (diffAI >= 3 ? 0.45 : 0.30)) {
+                Script.runLater(195, function () {
+                  try {
+                    if (!actorAlive(selfP2.actor) || ga.getGameAttribute("p2out") || ga.getGameAttribute("P2Stuned") || ga.getGameAttribute("RoundOver")) return;
+                    aiTapPunch(dxAI < 95 ? "M" : "Y", 165);
+                    if (!selfP2._inCorner && Math.random() < 0.45) {
+                      Script.runLater(180, function () {
+                        try { if (actorAlive(selfP2.actor) && !ga.getGameAttribute("P2Stuned")) selfP2.actor.setXVelocity(15); } catch (e) {}
+                      }, selfP2.actor);
+                    }
+                  } catch (e) {}
+                }, this.actor);
+              }
+              state.p2NextStyleActMs = now + (diffAI >= 3 ? 480 : 560);
             }
           }
 

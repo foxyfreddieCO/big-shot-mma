@@ -19,7 +19,7 @@
 	<link rel="preload" as="image" href="./assets/UI/sprite-128-0.png" fetchpriority="high">
 	<link rel="preload" as="image" href="./assets/UI/font-80.png" fetchpriority="high">
 	<link rel="preload" as="image" href="./assets/backgrounds/fight_now_bg.jpg">
-	<link rel="stylesheet" href="./styles/grappling.css?v=6">
+	<link rel="stylesheet" href="./styles/grappling.css?v=8">
 	<link rel="stylesheet" href="./styles/soundtrack-player.css?v=31">
 	<link rel="stylesheet" href="./styles/mobile-touch.css">
 	<link rel="stylesheet" href="./styles/menu-polish.css?v=25">
@@ -60,8 +60,8 @@
 	<script defer src="./config/animations-overrides.js?v=2"></script>
 	<script defer src="./engine/data/animations.js?v=17"></script>
 	<script defer src="./engine/render/animator.js?v=10"></script>
-	<script defer src="./scripts/combat-core.js?v=70"></script>
-	<script defer src="./scripts/grappling-engine.js?v=31"></script>
+	<script defer src="./scripts/combat-core.js?v=72"></script>
+	<script defer src="./scripts/grappling-engine.js?v=36"></script>
 	<script defer src="./scripts/gamepad-controller.js?v=4"></script>
 	<script defer src="./scripts/sound-fx.js"></script>
 	<script defer src="./config/soundtrack.js"></script>
@@ -74,7 +74,7 @@
 	<script defer src="./scripts/story-mode.js?v=3"></script>
 	<script defer src="./scripts/online-net.js?v=36"></script>
 	<script defer src="./scripts/online-ui.js?v=37"></script>
-	<script defer src="./scripts/menu-controller.js?v=50"></script>
+	<script defer src="./scripts/menu-controller.js?v=51"></script>
 
 	<style>
 		* { box-sizing: border-box; }
@@ -2011,6 +2011,15 @@
 							<div class="set-pane-head">
 								<span id="set-pane-title-1" class="set-pane-title" data-px-title="CONTROLS"></span>
 							</div>
+							<div class="set-row-card" style="margin-bottom:6px;">
+								<div class="set-row-label">
+									<span class="set-row-name">On-Screen Buttons (PC / Touch)</span>
+									<span class="set-row-hint">Force all on-screen combat &amp; grappling buttons ON for PC mouse/touchscreen, AUTO for mobile, or OFF</span>
+								</div>
+								<button id="btn-toggle-touch" class="fn-pill-btn active" type="button" aria-label="ON-SCREEN BUTTONS AUTO">
+									<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="AUTO"></span></span>
+								</button>
+							</div>
 							<div class="set-controls-grid">
 								<div class="set-ctrl-card">
 									<div id="set-ctrl-head-1p" class="set-ctrl-heading"></div>
@@ -2040,15 +2049,6 @@
 									<span class="set-row-name">Controller (Xbox / PlayStation / USB)</span>
 									<span class="set-row-hint">X/□ Jab &bull; Y/△ Cross &bull; B/○ Uppercut &bull; LB/LT Block &bull; RB/RT Kicks &bull; D-Up/L3 Takedown &amp; Sub &bull; A/× Get-Up/Sprawl/Deny</span>
 								</div>
-							</div>
-							<div class="set-row-card" style="margin-top:4px;">
-								<div class="set-row-label">
-									<span class="set-row-name">Touch Kick Buttons</span>
-									<span class="set-row-hint">Show on-screen HI KICK / LO KICK buttons for phone &amp; tablet play</span>
-								</div>
-								<button id="btn-toggle-touch" class="fn-pill-btn active" type="button" aria-label="TOUCH AUTO">
-									<span class="fn-pill-frame"><span class="fn-pill-inner" data-px-label="AUTO"></span></span>
-								</button>
 							</div>
 							<div class="set-hint-footer">
 								<span>Up / Down: Switch Category</span>

@@ -395,7 +395,40 @@
   function clearTopPill() {
     if (gState.topPillEl && gState.topPillEl.parentNode) gState.topPillEl.parentNode.removeChild(gState.topPillEl);
     gState.topPillEl = null;
-    if (gState.vignetteEl) gState.vignetteEl.style.boxShadow = "inset 0 0 90px rgba(225, 14, 45, 0)";
+    if (gState.vignetteEl) {
+      gState.vignetteEl.style.boxShadow = "none";
+      gState.vignetteEl.style.background = "transparent";
+    }
+  }
+
+  function updateGnpBloodVignette(now) {
+    if (!gState.vignetteEl) return;
+    if (gState.phase !== "gnp") {
+      if (gState.phase !== "sub") {
+        gState.vignetteEl.style.boxShadow = "none";
+        gState.vignetteEl.style.background = "transparent";
+      }
+      return;
+    }
+    var h = getGameAttrs();
+    if (!h) return;
+    var defIsP2 = (gState.attacker === 1);
+    var defHp = Math.max(0, Number(defIsP2 ? (h.P2HP || 0) : (h.P1HP || 0)));
+    var defMax = Math.max(40, Number(defIsP2 ? (h.P2MaxHP || 80) : (h.P1MaxHP || 75)));
+    var hpFrac = defHp / defMax;
+    if (hpFrac >= 0.48) {
+      gState.vignetteEl.style.boxShadow = "none";
+      gState.vignetteEl.style.background = "transparent";
+      return;
+    }
+    var danger = Math.max(0, Math.min(1, (0.48 - hpFrac) / 0.48));
+    var pulse = 0.84 + 0.16 * Math.sin(now * (0.008 + danger * 0.012));
+    var hitBoost = (now < gState.bottomHurtUntil) ? 0.18 : 0;
+    var edgeAlpha = Math.min(0.92, (0.18 + danger * 0.68) * pulse + hitBoost);
+    var spread = Math.round(70 + danger * 95);
+    var tintAlpha = Math.min(0.32, danger * danger * 0.24 + hitBoost * 0.45);
+    gState.vignetteEl.style.boxShadow = "inset 0 0 " + spread + "px rgba(175, 6, 18, " + edgeAlpha.toFixed(2) + ")";
+    gState.vignetteEl.style.background = "radial-gradient(ellipse at center, rgba(160, 0, 12, 0) 42%, rgba(145, 0, 14, " + tintAlpha.toFixed(2) + ") 100%)";
   }
 
   function ensureCalloutSpritesLoaded() {
@@ -638,8 +671,9 @@
   function releaseToStanding(calloutText, stuffedShooter) {
     var now = Date.now();
     var prevPhase = gState.phase;
-    gState.releaseKind = (prevPhase === "gnp") ? "kickoff"
-      : ((prevPhase === "sub" || prevPhase === "sub_deny") ? "standup" : "stuffed");
+    gState.releaseKind = (calloutText === "STAND UP!") ? "standup"
+      : ((prevPhase === "gnp") ? "kickoff"
+      : ((prevPhase === "sub" || prevPhase === "sub_deny") ? "standup" : "stuffed"));
     gState.recoverDurMs = (gState.releaseKind === "stuffed") ? 270 : 460;
     gState.phase = "recover";
     gState.phaseStartMs = now;
@@ -662,7 +696,10 @@
     }
     gState.aiNextShootAt = now + 15000 + Math.random() * 9000;
     if (calloutText) spawnSpark(gState.midPct, 0.42, "#38bdf8", calloutText);
-    if (gState.vignetteEl) gState.vignetteEl.style.boxShadow = "none";
+    if (gState.vignetteEl) {
+      gState.vignetteEl.style.boxShadow = "none";
+      gState.vignetteEl.style.background = "transparent";
+    }
     clearTopPill();
     clearMobileMorphButtons();
     broadcastHostState(calloutText ? { k: calloutText, sfx: (calloutText === "DENIED!" || calloutText === "SPRAWL!") ? "block" : "select" } : null);
@@ -671,8 +708,12 @@
   function finishRecoveryToIdle() {
     var b = getBridge();
     gState.phase = "idle";
+    gState.poseBlend = { p1: null, p2: null };
     if (b) b.setFightersVisible(true);
-    if (gState.vignetteEl) gState.vignetteEl.style.boxShadow = "none";
+    if (gState.vignetteEl) {
+      gState.vignetteEl.style.boxShadow = "none";
+      gState.vignetteEl.style.background = "transparent";
+    }
     clearTopPill();
     clearMobileMorphButtons();
     if (gState.canvasEl) gState.canvasEl.style.display = "none";
@@ -753,9 +794,9 @@
     var defSide = gState.attacker === 1 ? 2 : 1;
     var blocked = !!gState.bottomBlocking;
     var atkGnpSt = getFighterGrappleStats(gState.attacker);
-    var rawBase = isSoccer ? 12.5 : (isStomp ? 11.5 : (isRight ? 7.4 : 5.8));
-    var baseDmg = rawBase * (0.90 + (atkGnpSt.takedown - 1) * 0.026);
-    var dmg = blocked ? (baseDmg * (isStomp || isSoccer ? 0.30 : 0.25)) : (baseDmg + Math.random() * 1.8);
+    var rawBase = isSoccer ? 8.2 : (isStomp ? 7.4 : (isRight ? 4.5 : 3.4));
+    var baseDmg = rawBase * (0.90 + (atkGnpSt.takedown - 1) * 0.022);
+    var dmg = blocked ? (baseDmg * (isStomp || isSoccer ? 0.22 : 0.18)) : (baseDmg + Math.random() * 1.0);
 
     if (defSide === 2) h.P2HP = Math.max(0, Number(h.P2HP || 0) - dmg);
     else h.P1HP = Math.max(0, Number(h.P1HP || 0) - dmg);
@@ -768,7 +809,7 @@
     if (blocked) {
       playSfx("block");
       spawnSpark(gState.midPct, 0.50, "#ff9900", "BLOCKED!", "BLOCKED!");
-      gState.escapeMeter = Math.min(100, gState.escapeMeter + (isStomp || isSoccer ? 5.2 : 4.5));
+      gState.escapeMeter = Math.min(100, gState.escapeMeter + (isStomp || isSoccer ? 6.2 : 5.6));
       broadcastHostState({ k: "BLOCKED!", sfx: "block" });
     } else {
       playSfx(isStomp || isSoccer ? "slam" : "hit");
@@ -783,7 +824,7 @@
       }
       var prideCall = isSoccer ? "SOCCER KICK!" : (isStomp ? "PRIDE STOMP!" : "");
       spawnSpark(gState.midPct, isStomp || isSoccer ? 0.44 : 0.54, isStomp || isSoccer ? "#ffee00" : "#ff9900", prideCall, null);
-      gState.escapeMeter = Math.max(0, gState.escapeMeter - (isSoccer ? 5.6 : (isStomp ? 5.2 : 3.4)));
+      gState.escapeMeter = Math.max(0, gState.escapeMeter - (isSoccer ? 3.8 : (isStomp ? 3.5 : 2.2)));
       broadcastHostState({ sfx: isStomp || isSoccer ? "slam" : "hit", k: prideCall || undefined });
     }
 
@@ -798,7 +839,7 @@
     if (gState.phase !== "gnp" || gState.bottomBlocking) return;
     var atkS = getFighterGrappleStats(gState.attacker);
     var defS = getFighterGrappleStats(gState.attacker === 1 ? 2 : 1);
-    var escGain = Math.max(7.5, Math.min(13.5, 10.5 + (defS.takedownDef - atkS.takedown) * 0.45));
+    var escGain = Math.max(8.5, Math.min(15.0, 12.0 + (defS.takedownDef - atkS.takedown) * 0.45));
     gState.escapeMeter = Math.min(100, gState.escapeMeter + escGain);
     playSfx("select");
     if (gState.escapeMeter >= 100) {
@@ -872,6 +913,7 @@
         if (!ev.repeat) {
           if (k === "ArrowLeft" || kl === "a" || kl === "x") doTopStrike(1);
           else if (k === "ArrowRight" || kl === "d" || kl === "c") doTopStrike(2);
+          else if (kl === "z") releaseToStanding("STAND UP!", 0);
           else if (prideGnp && (k === "ArrowUp" || kl === "w")) doTopStrike(3);
           else if (prideGnp && (k === "ArrowDown" || kl === "s")) doTopStrike(4);
           else if (kl === "g" || (!prideGnp && (k === "ArrowUp" || kl === "s"))) enterSubmissionAttempt();
@@ -887,6 +929,7 @@
         if (gState.twoPlayer && !ev.repeat) {
           if (kl === "j" || k === "ArrowLeft") doTopStrike(1);
           else if (kl === "k" || k === "ArrowRight") doTopStrike(2);
+          else if (kl === "o") releaseToStanding("STAND UP!", 0);
           else if (prideGnp && kl === "i") doTopStrike(3);
           else if (prideGnp && kl === "u") doTopStrike(4);
           else if (kl === "l") enterSubmissionAttempt();
@@ -934,6 +977,8 @@
   function mountTopPill() {
     ensureHud();
     clearTopPill();
+    // Keep the screen clean during Ground & Pound mount; only show the top alert pill during Submission Deny!
+    if (gState.phase !== "sub_deny") return;
     var amITop = (gState.attacker === mySide());
     var pill = document.createElement("div");
     pill.className = "grp-top-pill";
@@ -954,7 +999,7 @@
         : ("HOLD " + window.BSMMA_GAMEPAD.btnLabel("block") + ": BLOCK  •  " + window.BSMMA_GAMEPAD.btnLabel("confirm") + ": ESCAPE");
     } else {
       subTxt = amITop
-        ? (pridePill ? "← / →: PUNCH  •  ↑: STOMP  •  ↓: SOCCER KICK  •  G: SUB" : "← / →: GROUND PUNCHES  •  G: SUB")
+        ? (pridePill ? "← / →: PUNCH  •  ↑: STOMP  •  ↓: SOCCER  •  G: SUB  •  Z: STAND UP" : "← / →: GROUND PUNCHES  •  G: SUB  •  Z: STAND UP")
         : "HOLD ↓ / Z: BLOCK  •  SPACE: ESCAPE";
     }
     pill.innerHTML =
@@ -1134,7 +1179,41 @@
     function drawV2PoseFighter(ctx, limbs, fb, isP1, worldX, groundY, scale, clipId, frame, tint) {
       var E = window.BSMMA_ENGINE;
       if (!E || !E.animator || !E.rig || !E.animations || !E.animations.clips[clipId]) return false;
-      var pose = E.animator.sampleClip(clipId, frame);
+      var rawPose = E.animator.sampleClip(clipId, frame);
+      // Smooth per-fighter cross-fade blending between clips (zero visual pop/snap!)
+      if (!gState.poseBlend) gState.poseBlend = { p1: null, p2: null };
+      var bKey = isP1 ? "p1" : "p2";
+      var pb = gState.poseBlend[bKey];
+      var pose = rawPose;
+      if (!pb) {
+        pb = { clipId: clipId, lastPose: Object.assign({}, rawPose), fromPose: null, startMs: now, durMs: 0 };
+        gState.poseBlend[bKey] = pb;
+      } else {
+        if (pb.clipId !== clipId) {
+          pb.fromPose = Object.assign({}, pb.lastPose);
+          pb.clipId = clipId;
+          pb.startMs = now;
+          pb.durMs = (clipId.indexOf("gnp_punch") !== -1) ? 55 : 95;
+        }
+        if (pb.fromPose && pb.durMs > 0) {
+          var bt = Math.max(0, Math.min(1, (now - pb.startMs) / pb.durMs));
+          if (bt < 1) {
+            var be = 1 - Math.pow(1 - bt, 3); // smooth cubic ease-out
+            var blended = {};
+            var allCh = Object.keys(rawPose);
+            for (var bi = 0; bi < allCh.length; bi++) {
+              var ck = allCh[bi];
+              var fv = (pb.fromPose[ck] != null) ? pb.fromPose[ck] : ((ck.indexOf(".len") !== -1) ? 1 : 0);
+              var tv = rawPose[ck];
+              blended[ck] = fv + (tv - fv) * be;
+            }
+            pose = blended;
+          } else {
+            pb.fromPose = null;
+          }
+        }
+        pb.lastPose = Object.assign({}, pose);
+      }
       var dir = isP1 ? 1 : -1;
       var layout = isP1 ? E.rig.layout.right : E.rig.layout.left;
       var stance = E.rig.stances.orthodox;
@@ -1334,6 +1413,8 @@
       drawV2PoseFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - offR * scale * dir, standAnchorY, scale, topClip, rp * tFrames, null);
     }
 
+    updateGnpBloodVignette(now);
+
     // Impact burst rings & bold arcadey 16-bit callout sprites!
     for (var i = gState.sparks.length - 1; i >= 0; i--) {
       var s = gState.sparks[i];
@@ -1423,11 +1504,11 @@
           : (gState.twoPlayer ? gState.keys.blockHold : gState.bottomBlocking);
         if (!gState.twoPlayer && !isOnline() && now >= gState.aiNextActionAt) {
           gState.aiNextActionAt = now + (360 + Math.random() * 260) / diffMult;
-          if (Math.random() < 0.42) {
+          if (Math.random() < 0.44) {
             gState.bottomBlocking = true;
           } else {
             gState.bottomBlocking = false;
-            gState.escapeMeter = Math.min(100, gState.escapeMeter + (8.2 * diffMult));
+            gState.escapeMeter = Math.min(100, gState.escapeMeter + (10.4 * diffMult));
           }
         }
       } else {
@@ -1446,7 +1527,7 @@
       }
 
       if (!gState.bottomBlocking) {
-        gState.escapeMeter = Math.min(100, gState.escapeMeter + dt * 3.8);
+        gState.escapeMeter = Math.min(100, gState.escapeMeter + dt * 5.2);
       }
       if (gState.escapeMeter >= 100) {
         releaseToStanding("SCRAMBLE!", 0);
@@ -1524,6 +1605,7 @@
 
       if (gState.vignetteEl) {
         var alpha = Math.max(0, (gState.subTapMeter - 25) / 110);
+        gState.vignetteEl.style.background = "transparent";
         gState.vignetteEl.style.boxShadow = "inset 0 0 110px rgba(225, 14, 45, " + alpha.toFixed(2) + ")";
       }
 
@@ -1604,10 +1686,10 @@
       btn.className = "grp-mob-btn " + colorCls + " " + slotCls;
       if (window.BSMMA_FONT && typeof window.BSMMA_FONT.render === "function") {
         window.BSMMA_FONT.render(btn, label, {
-          color: colorCls === "gold" ? "#fff6b8" : "#bfe0ff",
-          scale: label.length > 7 ? 0.52 : 0.65,
+          color: colorCls === "gold" ? "#fff88a" : "#a8e6ff",
+          scale: 1,
           outline: false,
-          shadow: true,
+          shadow: false,
           letterSpacing: 1
         });
       } else {
@@ -1655,6 +1737,7 @@
           addMobBtn("slot-cross", "navy", "L PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 1 }); else doTopStrike(1); });
           addMobBtn("slot-jab", "navy", "R PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 2 }); else doTopStrike(2); });
         } else {
+          addMobBtn("slot-block", "navy", "STAND UP", function () { if (isGuest) sendGuestInput("standup"); else releaseToStanding("STAND UP!", 0); });
           addMobBtn("slot-uppercut", "gold", "SUBMIT", function () { if (isGuest) sendGuestInput("sub"); else enterSubmissionAttempt(); });
           addMobBtn("slot-cross", "gold", "L PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 1 }); else doTopStrike(1); });
           addMobBtn("slot-jab", "navy", "R PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 2 }); else doTopStrike(2); });
@@ -1732,6 +1815,8 @@
             if (isGuest) sendGuestInput("strike", { kind: 1 }); else doTopStrike(1);
           } else if (code === 39 || code === 68 || code === 67) {
             if (isGuest) sendGuestInput("strike", { kind: 2 }); else doTopStrike(2);
+          } else if (code === 90) {
+            if (isGuest) sendGuestInput("standup"); else releaseToStanding("STAND UP!", 0);
           } else if (prideOl && (code === 38 || code === 87)) {
             if (isGuest) sendGuestInput("strike", { kind: 3 }); else doTopStrike(3);
           } else if (prideOl && (code === 40 || code === 83)) {
@@ -1792,6 +1877,8 @@
       doTopStrike((gKind >= 1 && gKind <= 4) ? gKind : 1);
     } else if (msg.act === "sub" && gState.phase === "gnp" && gState.attacker === 2) {
       enterSubmissionAttempt();
+    } else if (msg.act === "standup" && gState.phase === "gnp" && gState.attacker === 2) {
+      releaseToStanding("STAND UP!", 0);
     } else if (msg.act === "deny" && gState.attacker === 1 &&
         (gState.phase === "sub_deny" || (gState.phase === "sub" && (Date.now() - gState.phaseStartMs) < 220))) {
       // Fair online latency grace: honor Guest's DENY even if ping delayed it up to 220ms past sub_deny!
@@ -2103,6 +2190,7 @@
     var b = getBridge();
     if (b && typeof b.setFightersVisible === "function") b.setFightersVisible(true);
     gState.phase = "idle";
+    gState.poseBlend = { p1: null, p2: null };
     gState.twoPlayer = false;
     gState.p1CooldownUntil = 0;
     gState.p2CooldownUntil = 0;
