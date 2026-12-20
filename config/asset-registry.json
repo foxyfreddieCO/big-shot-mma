@@ -444,29 +444,31 @@
       "bodyScale": {
         "x": 1,
         "y": 1
-      }
+      },
+      "heightScale": 1,
+      "stance": "orthodox"
     },
     {
       "id": "fighter_07",
       "index": 7,
       "slug": "carl_lewison",
       "folder": "assets/fighters/07_carl_lewison",
-      "name": "CARL LEWISON",
+      "name": "ISRAEL ADESANYA",
       "defaultName": "CARL LEWISON",
       "p1EngineId": 7,
       "p2EngineId": 9,
       "portrait": "assets/fighters/07_carl_lewison/portrait.png",
       "stats": {
-        "maxHp": 75,
+        "maxHp": 90,
         "power": 1,
-        "chin": 5,
-        "speed": 5,
-        "kickChance": 45,
+        "chin": 6,
+        "speed": 8,
+        "kickChance": 75,
         "aggressive": false,
-        "archetype": "",
-        "takedown": 5,
-        "takedownDef": 6,
-        "submission": 5
+        "archetype": "kickboxer",
+        "takedown": 3,
+        "takedownDef": 8,
+        "submission": 2
       },
       "palette": {
         "skinHex": "",
@@ -515,7 +517,11 @@
       "bodyScale": {
         "x": 1,
         "y": 1
-      }
+      },
+      "heightScale": 1,
+      "stance": "orthodox",
+      "rating": 4.5,
+      "record": "24-7"
     },
     {
       "id": "fighter_08",
@@ -588,7 +594,9 @@
       "bodyScale": {
         "x": 1,
         "y": 1
-      }
+      },
+      "heightScale": 1,
+      "stance": "orthodox"
     },
     {
       "id": "fighter_09",
@@ -648,7 +656,20 @@
           "back_shin": "assets/fighters/09_joseph_kotey/player2/back_shin.png",
           "select_card": "assets/fighters/09_joseph_kotey/player2/select_card.png"
         }
-      }
+      },
+      "limbOffsets": {
+        "head": {
+          "dx": 0,
+          "dy": 0,
+          "scale": 1
+        }
+      },
+      "bodyScale": {
+        "x": 1,
+        "y": 1
+      },
+      "heightScale": 1,
+      "stance": "orthodox"
     },
     {
       "id": "fighter_10",
@@ -1169,7 +1190,9 @@
       "bodyScale": {
         "x": 1,
         "y": 1
-      }
+      },
+      "heightScale": 1,
+      "stance": "orthodox"
     },
     {
       "id": "fighter_18",
