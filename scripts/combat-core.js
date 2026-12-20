@@ -688,7 +688,7 @@
   var v2KickLimbsCache = Object.create(null);
   var v2KickBmpCache = Object.create(null);
   var v2KickCanvas = null, v2KickCtx = null;
-  var V2_KICK_W = 220, V2_KICK_H = 220;
+  var V2_KICK_W = 280, V2_KICK_H = 260;
 
   function findRegistryFighterByChar(isP1, charIdx) {
     var list = (window.BSMMA_REGISTRY && Array.isArray(window.BSMMA_REGISTRY.fighters)) ? window.BSMMA_REGISTRY.fighters : [];
@@ -752,36 +752,81 @@
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, V2_KICK_W, V2_KICK_H);
 
-    var ox = isP1 ? 44 : 76;
-    var oy = 48;
+    var ox = 90;
+    var oy = 78;
     var dir = isP1 ? 1 : -1;
     var layout = isP1 ? E.rig.layout.right : E.rig.layout.left;
-    var L = layout.rear_leg;
+    var stance = E.rig.stances.orthodox;
     var pose = sampled.pose;
     var offs = limbs.offs || {};
-    var lo = offs.back_shin || {};
-    var loDx = (Number(lo.dx) || 0) * dir;
-    var loDy = Number(lo.dy) || 0;
-    var loSc = Math.max(0.5, Math.min(1.6, Number(lo.scale || 1)));
+    var clipDef = E.animations && E.animations.clips && E.animations.clips[(kind === "high") ? "high_kick" : "low_kick"];
+    var order = (clipDef && Array.isArray(clipDef.drawOrder) && clipDef.drawOrder.length) ? clipDef.drawOrder : E.rig.drawOrder;
 
-    // 1. Draw the fighter's AUTHENTIC back_shin kicking leg FIRST (so it sits cleanly UNDER the shorts!)
-    var rotDeg = (pose["rear_leg.rot"] || 0) * dir;
-    var lenSc = pose["rear_leg.len"] || 1;
-    var px = ox + L.pivot[0] + loDx + (pose["rear_leg.x"] || 0) * dir;
-    var py = oy + L.pivot[1] + loDy + (pose["rear_leg.y"] || 0);
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(rotDeg * Math.PI / 180);
-    ctx.scale(loSc, loSc * lenSc);
-    ctx.drawImage(limbs.back_shin, -L.anchor[0], -L.anchor[1]);
-    ctx.restore();
+    function getOff(k) {
+      var o = offs[k] || {};
+      return { dx: (Number(o.dx) || 0) * dir, dy: Number(o.dy) || 0, sc: Math.max(0.5, Math.min(1.6, Number(o.scale || 1))) };
+    }
+    function isOk(im) {
+      if (!im) return false;
+      var lw = im.naturalWidth || im.width || 0, lh = im.naturalHeight || im.height || 0;
+      if (!lw || !lh) return false;
+      if (im.tagName === "IMG" && !im.complete) return false;
+      return true;
+    }
+    function drawL(im, px, py, ax, ay, deg, scX, scY) {
+      if (!isOk(im)) return;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate((deg || 0) * Math.PI / 180);
+      if ((scX && scX !== 1) || (scY && scY !== 1)) ctx.scale(scX || 1, scY || 1);
+      ctx.drawImage(im, -ax, -ay);
+      ctx.restore();
+    }
 
-    // 2. Draw ONLY the lower shorts/hip portion of limbs.torso on top -> leg tucks cleanly UNDER shorts without EVER covering neck or head!
-    var to = offs.torso || {};
     var tw = limbs.torso.naturalWidth || limbs.torso.width || 100;
     var th = limbs.torso.naturalHeight || limbs.torso.height || 150;
-    var cutY = Math.floor(th * 0.48);
-    ctx.drawImage(limbs.torso, 0, cutY, tw, th - cutY, ox + (Number(to.dx) || 0) * dir, oy + cutY + (Number(to.dy) || 0), tw, th - cutY);
+    var hipX = ox + tw * 0.5 + (pose["root.x"] || 0) * dir;
+    var hipY = oy + th * 0.78 + (pose["root.y"] || 0);
+    var tx = -tw * 0.5, ty = -th * 0.78;
+    var bSx = Math.max(0.75, Math.min(1.35, Number((limbs.bScale && limbs.bScale.x) || 1)));
+    var bSy = Math.max(0.75, Math.min(1.35, Number((limbs.bScale && limbs.bScale.y) || 1)));
+
+    // Match Big Shot MMA Studio 1:1: body lean applies torso at 0.35x (exact same formula as studio_ui.html!)
+    ctx.save();
+    ctx.translate(hipX, hipY);
+    ctx.scale(bSx, bSy);
+    ctx.rotate(((pose["root.rot"] || 0) + (pose.torso || 0) * 0.35) * dir * Math.PI / 180);
+
+    for (var oi = 0; oi < order.length; oi++) {
+      var part = order[oi];
+      if (part === "rear_leg" || part === "lead_leg") {
+        var L = layout[part], setL = stance[part], sKey = setL + "_shin", lo = getOff(sKey);
+        drawL(limbs[sKey], tx + L.pivot[0] + lo.dx + (pose[part + ".x"] || 0) * dir, ty + L.pivot[1] + lo.dy + (pose[part + ".y"] || 0),
+          L.anchor[0], L.anchor[1], (pose[part + ".rot"] || 0) * dir, lo.sc, lo.sc * (L.baseLen || 1) * (pose[part + ".len"] || 1));
+      } else if (part === "lead_arm" || part === "rear_arm") {
+        var LA = layout[part], setA = stance[part], uKey = setA + "_upper_arm", fKey = setA + "_forearm";
+        var uo = getOff(uKey), fo = getOff(fKey);
+        var dUp = (pose[part + ".up"] || 0) * dir, dFo = (pose[part + ".fo"] || 0) * dir;
+        var rad = (dUp * Math.PI) / 180;
+        var shX = tx + LA.shoulder[0] + uo.dx, shY = ty + LA.shoulder[1] + uo.dy;
+        var elbX = shX + (LA.elbow[0] * Math.cos(rad) - LA.elbow[1] * Math.sin(rad));
+        var elbY = shY + (LA.elbow[0] * Math.sin(rad) + LA.elbow[1] * Math.cos(rad));
+        drawL(limbs[uKey], shX, shY, LA.upAnchor[0], LA.upAnchor[1], LA.upRest + dUp, uo.sc, uo.sc);
+        drawL(limbs[fKey], elbX, elbY, LA.foAnchor[0], LA.foAnchor[1], LA.foRest + dUp + dFo, fo.sc, fo.sc);
+      } else if (part === "torso") {
+        var to = getOff("torso");
+        ctx.drawImage(limbs.torso, tx + to.dx, ty + to.dy);
+      } else if (part === "head") {
+        var hImg = limbs.headClean || limbs.head;
+        if (isOk(hImg)) {
+          var hw = hImg.naturalWidth || hImg.width || 48, hh = hImg.naturalHeight || hImg.height || 48;
+          var ho = getOff("head"), HB = layout.head;
+          drawL(hImg, tx + HB.base[0] + hw * HB.anchorFrac[0] + ho.dx, ty + HB.base[1] + hh * HB.anchorFrac[1] + ho.dy,
+            hw * HB.anchorFrac[0], hh * HB.anchorFrac[1], (pose.head || 0) * dir, ho.sc, ho.sc);
+        }
+      }
+    }
+    ctx.restore();
 
     var idata = ctx.getImageData(0, 0, V2_KICK_W, V2_KICK_H).data;
     var u32 = new Uint32Array(idata.buffer);
@@ -2331,11 +2376,11 @@
 
   function setLegActorsVisible(Script, isP1, visible) {
     if (!USE_PROCEDURAL_KICK_OVERLAY) return;
-    // Hide the kicking rear leg (P1: thigh 18 + shin 20; P2: thigh 83 + shin 26) while keeping the planted front leg visible!
-    var legIds = isP1 ? [18, 20] : [83, 26];
-    for (var i = 0; i < legIds.length; i++) {
+    // Hide all standing limb actors (+ custom shorts actor 174 on P1) while full-body Engine v2 kick renders!
+    var limbIds = isP1 ? [6, 2, 14, 64, 76, 18, 20, 74, 72, 174] : [12, 10, 16, 66, 81, 24, 85, 83, 26];
+    for (var i = 0; i < limbIds.length; i++) {
       try {
-        var list = Script.getActorsOfType(Script.getActorType(legIds[i]));
+        var list = Script.getActorsOfType(Script.getActorType(limbIds[i]));
         if (list && list.length) {
           for (var j = 0; j < list.length; j++) {
             var act = list[j];
@@ -2346,6 +2391,17 @@
         }
       } catch (e) {}
     }
+    // Use Stencyl's disableActorDrawing/enableActorDrawing to hide ONLY the torso's own sprite while keeping whenDrawing visible!
+    try {
+      var torsoAct = getFirstActor(Script, isP1 ? 0 : 8);
+      if (torsoAct) {
+        if (visible) {
+          if (typeof torsoAct.enableActorDrawing === "function") torsoAct.enableActorDrawing();
+        } else {
+          if (typeof torsoAct.disableActorDrawing === "function") torsoAct.disableActorDrawing();
+        }
+      }
+    } catch (e) {}
   }
 
   function spawnHitParticles(Script, partTypeId, x, y, count, angMin, angMax) {
@@ -4499,9 +4555,8 @@
 
       if (actorAlive(this.actor) && !p1Out) {
         if (state.p1Kick) {
-          var kProg1 = Math.max(0, Math.min(1, (Date.now() - (state.p1Kick.startMs || Date.now())) / Math.max(1, state.p1Kick.durMs || 320)));
-          var kEase1 = Math.sin(kProg1 * Math.PI);
-          this.actor.setAngle(state.p1Kick.kind === "high" ? (-0.23 * kEase1) : (0.08 * kEase1));
+          // Full-body Engine v2 kick already bakes torso lean/rotation; keep Box2D torso actor upright so it doesn't double-rotate!
+          this.actor.setAngle(0);
         } else if (state.p1BufferedKick) {
           // Execute buffered kick on first available frame for ultra-smooth combos!
           var nowB = Date.now();
@@ -4906,9 +4961,8 @@
 
       if (actorAlive(this.actor) && !p2Out) {
         if (state.p2Kick) {
-          var kProg2 = Math.max(0, Math.min(1, (Date.now() - (state.p2Kick.startMs || Date.now())) / Math.max(1, state.p2Kick.durMs || 320)));
-          var kEase2 = Math.sin(kProg2 * Math.PI);
-          this.actor.setAngle(state.p2Kick.kind === "high" ? (0.23 * kEase2) : (-0.08 * kEase2));
+          // Full-body Engine v2 kick already bakes torso lean/rotation; keep Box2D torso actor upright so it doesn't double-rotate!
+          this.actor.setAngle(0);
         }
 
         var is2P = !!ga.getGameAttribute("2player");

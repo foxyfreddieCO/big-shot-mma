@@ -35,15 +35,15 @@
     right: {
       lead_arm: { shoulder: [68, 32], upAnchor: [56, 12], upRest: -26, elbow: [22, 30], foAnchor: [15, 14], foRest: -30 },
       rear_arm: { shoulder: [44, 34], upAnchor: [57, 12], upRest: -10, elbow: [10, 36], foAnchor: [15, 14], foRest: -26 },
-      lead_leg: { pivot: [58, 102], anchor: [14, 4] },
-      rear_leg: { pivot: [42, 102], anchor: [14, 4] },
+      lead_leg: { pivot: [58, 102], anchor: [14, 4], baseLen: 1.0 },
+      rear_leg: { pivot: [42, 99],  anchor: [14, 3], baseLen: 1.06 },
       head: { base: [21, -34], anchorFrac: [0.5, 0.86] }
     },
     left: {
       lead_arm: { shoulder: [32, 32], upAnchor: [64, 12], upRest: 26, elbow: [-22, 30], foAnchor: [64, 14], foRest: 30 },
       rear_arm: { shoulder: [56, 34], upAnchor: [63, 12], upRest: 10, elbow: [-10, 36], foAnchor: [64, 14], foRest: 26 },
-      lead_leg: { pivot: [32, 102], anchor: [14, 4] },
-      rear_leg: { pivot: [48, 102], anchor: [14, 4] },
+      lead_leg: { pivot: [32, 102], anchor: [14, 4], baseLen: 1.0 },
+      rear_leg: { pivot: [48, 99],  anchor: [14, 3], baseLen: 1.06 },
       head: { base: [-1, -34], anchorFrac: [0.5, 0.86] }
     }
   };

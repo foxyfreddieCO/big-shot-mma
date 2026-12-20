@@ -616,8 +616,9 @@
 
   function applyOverrides(map) {
     if (!map || typeof map !== "object") return;
-    Object.keys(map).forEach(function (id) {
-      var c = map[id];
+    var src = (map.kicks && typeof map.kicks === "object") ? map.kicks : map;
+    Object.keys(src).forEach(function (id) {
+      var c = src[id];
       if (c && typeof c === "object" && c.tracks) {
         c.id = id;
         CLIPS[id] = NS.util.clone(c);

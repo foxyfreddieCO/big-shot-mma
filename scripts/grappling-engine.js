@@ -1265,14 +1265,15 @@
       var tw = limbs.torso.naturalWidth || limbs.torso.width || 100;
       var th = limbs.torso.naturalHeight || limbs.torso.height || 150;
       var tx = -tw * 0.5, ty = -th * 0.78;
-      var order = E.rig.drawOrder;
+      var clipObj = E.animations.clips[clipId];
+      var order = (clipObj && Array.isArray(clipObj.drawOrder) && clipObj.drawOrder.length) ? clipObj.drawOrder : E.rig.drawOrder;
 
       for (var oi = 0; oi < order.length; oi++) {
         var part = order[oi];
         if (part === "rear_leg" || part === "lead_leg") {
           var L = layout[part], setL = stance[part], sKey = setL + "_shin", lo = getOff(sKey);
           drawL(limbs[sKey], tx + L.pivot[0] + lo.dx + (pose[part + ".x"] || 0) * dir, ty + L.pivot[1] + lo.dy + (pose[part + ".y"] || 0),
-            L.anchor[0], L.anchor[1], (pose[part + ".rot"] || 0) * dir, lo.sc, lo.sc * (pose[part + ".len"] || 1));
+            L.anchor[0], L.anchor[1], (pose[part + ".rot"] || 0) * dir, lo.sc, lo.sc * (L.baseLen || 1) * (pose[part + ".len"] || 1));
         } else if (part === "lead_arm" || part === "rear_arm") {
           var LA = layout[part], setA = stance[part], uKey = setA + "_upper_arm", fKey = setA + "_forearm";
           var uo = getOff(uKey), fo = getOff(fKey);
