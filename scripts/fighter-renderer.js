@@ -6,21 +6,35 @@
 (function () {
   "use strict";
 
-  var imageCache = {};
-  var compositeCache = {};
+  var imageCache = Object.create(null);
+  var imageInFlight = Object.create(null);
+  var compositeCache = Object.create(null);
 
   function loadImg(url, cb) {
     if (!url) { cb(null); return; }
-    if (imageCache[url] && imageCache[url].complete && imageCache[url].naturalWidth > 0) {
-      cb(imageCache[url]);
+    var cached = imageCache[url];
+    if (cached && cached.complete && cached.naturalWidth > 0) {
+      cb(cached);
       return;
     }
+    if (imageInFlight[url]) {
+      imageInFlight[url].push(cb);
+      return;
+    }
+    imageInFlight[url] = [cb];
     var im = new Image();
+    im.decoding = "async";
     im.onload = function () {
       imageCache[url] = im;
-      cb(im);
+      var q = imageInFlight[url] || [];
+      delete imageInFlight[url];
+      for (var i = 0; i < q.length; i++) q[i](im);
     };
-    im.onerror = function () { cb(null); };
+    im.onerror = function () {
+      var q = imageInFlight[url] || [];
+      delete imageInFlight[url];
+      for (var i = 0; i < q.length; i++) q[i](null);
+    };
     im.src = url;
   }
 

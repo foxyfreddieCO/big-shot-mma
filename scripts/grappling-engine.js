@@ -494,6 +494,39 @@
     return true;
   }
 
+  function enterKnockdownMount(attackerSide) {
+    if (!isGrapplingTestActive()) return false;
+    if (gState.phase !== "idle") return true;
+    var h = getGameAttrs();
+    if (!h || h.RoundOver || h.fightOver) return false;
+    var now = Date.now();
+    var b = getBridge();
+    ensureFighterRigsLoaded();
+
+    gState.twoPlayer = !!(h["2player"]) || isOnline();
+    gState.difficulty = Math.max(1, Math.min(3, Number(h.DifficultyLevel || 2)));
+    gState.attacker = (attackerSide === 2) ? 2 : 1;
+    gState.phase = "follow_mount";
+    gState.phaseStartMs = now;
+    gState.lastTickMs = now;
+    gState.followMountEndsAt = now + 540;
+    gState.midPct = b ? b.getFighterMidPct() : 0.5;
+    gState.sparks = [];
+    gState.keys.p2BlockHold = false;
+    gState.keys.p2WheelDir = 0;
+
+    if (b) {
+      b.setFightersVisible(false);
+      b.shake(0.008, 0.25);
+    }
+    playSfx("slam");
+    spawnSpark(gState.midPct, 0.42, "#ffee00", "DOWN!", "DOWN!");
+    clearTopPill();
+    clearMobileMorphButtons();
+    broadcastHostState({ k: "DOWN!", sfx: "slam" });
+    return true;
+  }
+
   function enterMatSlamToGnP() {
     var now = Date.now();
     var b = getBridge();
@@ -604,9 +637,13 @@
 
   function releaseToStanding(calloutText, stuffedShooter) {
     var now = Date.now();
+    var prevPhase = gState.phase;
+    gState.releaseKind = (prevPhase === "gnp") ? "kickoff"
+      : ((prevPhase === "sub" || prevPhase === "sub_deny") ? "standup" : "stuffed");
+    gState.recoverDurMs = (gState.releaseKind === "stuffed") ? 270 : 460;
     gState.phase = "recover";
     gState.phaseStartMs = now;
-    gState.recoverEndsAt = now + 240;
+    gState.recoverEndsAt = now + gState.recoverDurMs;
     gState.keys.p1Left = false;
     gState.keys.p1Right = false;
     gState.keys.p2Left = false;
@@ -686,16 +723,29 @@
     }
   }
 
+  function isPrideMode() {
+    if (window.__GRAND_PRIX_FIGHT__) return true;
+    var b = getBridge();
+    if (b && typeof b.getVenue === "function" && b.getVenue() === "pride") return true;
+    if (window.__LAST_FIGHT_CONFIG__ && window.__LAST_FIGHT_CONFIG__.venue === "pride") return true;
+    return false;
+  }
+
   function doTopStrike(kind) {
     if (gState.phase !== "gnp") return;
     var now = Date.now();
     if (now < gState.topStrikeCdUntil) return;
-    // kind: 1 = Left Ground Punch (ArrowLeft), 2 = Right Ground Punch (ArrowRight)
-    var isRight = (kind === 2);
-    gState.topStrikeCdUntil = now + (isRight ? 265 : 225);
-    gState.topStrikeKind = isRight ? 2 : 1;
+    // kind: 1 = Left Punch, 2 = Right Punch, 3 = PRIDE Stomp, 4 = PRIDE Soccer Kick
+    var prideOk = isPrideMode();
+    var k = (kind === 3 && prideOk) ? 3 : ((kind === 4 && prideOk) ? 4 : (kind === 2 ? 2 : 1));
+    var isStomp = (k === 3);
+    var isSoccer = (k === 4);
+    var isRight = (k === 2);
+    var animDur = isStomp ? 360 : (isSoccer ? 340 : 230);
+    gState.topStrikeCdUntil = now + (isStomp ? 430 : (isSoccer ? 410 : (isRight ? 265 : 225)));
+    gState.topStrikeKind = k;
     gState.topStrikeStartMs = now;
-    gState.topStrikeAnimUntil = now + 230;
+    gState.topStrikeAnimUntil = now + animDur;
 
     var h = getGameAttrs();
     var b = getBridge();
@@ -703,8 +753,9 @@
     var defSide = gState.attacker === 1 ? 2 : 1;
     var blocked = !!gState.bottomBlocking;
     var atkGnpSt = getFighterGrappleStats(gState.attacker);
-    var baseDmg = (isRight ? 7.4 : 5.8) * (0.90 + (atkGnpSt.takedown - 1) * 0.026);
-    var dmg = blocked ? (baseDmg * 0.25) : (baseDmg + Math.random() * 1.8);
+    var rawBase = isSoccer ? 12.5 : (isStomp ? 11.5 : (isRight ? 7.4 : 5.8));
+    var baseDmg = rawBase * (0.90 + (atkGnpSt.takedown - 1) * 0.026);
+    var dmg = blocked ? (baseDmg * (isStomp || isSoccer ? 0.30 : 0.25)) : (baseDmg + Math.random() * 1.8);
 
     if (defSide === 2) h.P2HP = Math.max(0, Number(h.P2HP || 0) - dmg);
     else h.P1HP = Math.max(0, Number(h.P1HP || 0) - dmg);
@@ -717,28 +768,29 @@
     if (blocked) {
       playSfx("block");
       spawnSpark(gState.midPct, 0.50, "#ff9900", "BLOCKED!", "BLOCKED!");
-      gState.escapeMeter = Math.min(100, gState.escapeMeter + 4.5);
+      gState.escapeMeter = Math.min(100, gState.escapeMeter + (isStomp || isSoccer ? 5.2 : 4.5));
       broadcastHostState({ k: "BLOCKED!", sfx: "block" });
     } else {
-      playSfx("hit");
-      gState.bottomHurtUntil = now + 185;
+      playSfx(isStomp || isSoccer ? "slam" : "hit");
+      gState.bottomHurtUntil = now + (isStomp || isSoccer ? 290 : 185);
       if (b) {
-        b.shake(isRight ? 0.007 : 0.0055, 0.16);
+        b.shake(isSoccer ? 0.012 : (isStomp ? 0.011 : (isRight ? 0.007 : 0.0055)), isStomp || isSoccer ? 0.25 : 0.16);
         if (typeof b.recordStrike === "function") b.recordStrike(gState.attacker);
-        // Crowd roars during Ground & Pound (louder as defender's HP gets low!)
         var remHpLive = defSide === 2 ? Number(h.P2HP || 0) : Number(h.P1HP || 0);
         if (typeof b.crowdRoar === "function") {
-          b.crowdRoar(remHpLive < 28 ? 0.92 : 0.62);
+          b.crowdRoar(isSoccer ? 1.0 : (isStomp ? 0.95 : (remHpLive < 28 ? 0.92 : 0.62)));
         }
       }
-      spawnSpark(gState.midPct, 0.54, "#ff9900", "", null);
-      gState.escapeMeter = Math.max(0, gState.escapeMeter - 3.4);
-      broadcastHostState({ sfx: "hit" });
+      var prideCall = isSoccer ? "SOCCER KICK!" : (isStomp ? "PRIDE STOMP!" : "");
+      spawnSpark(gState.midPct, isStomp || isSoccer ? 0.44 : 0.54, isStomp || isSoccer ? "#ffee00" : "#ff9900", prideCall, null);
+      gState.escapeMeter = Math.max(0, gState.escapeMeter - (isSoccer ? 5.6 : (isStomp ? 5.2 : 3.4)));
+      broadcastHostState({ sfx: isStomp || isSoccer ? "slam" : "hit", k: prideCall || undefined });
     }
 
     var remHp = defSide === 2 ? Number(h.P2HP || 0) : Number(h.P1HP || 0);
     if (remHp <= 0) {
-      finishByStoppage(defSide, "G&P TKO!", false, null);
+      var finLbl = isSoccer ? "SOCCER KICK KO!" : (isStomp ? "PRIDE STOMP TKO!" : "G&P TKO!");
+      finishByStoppage(defSide, finLbl, false, null);
     }
   }
 
@@ -815,12 +867,14 @@
 
     if (gState.phase === "gnp") {
       var topIsP1 = (gState.attacker === 1);
+      var prideGnp = isPrideMode();
       if (topIsP1) {
         if (!ev.repeat) {
-          // Arrow keys just like standing Jab & Cross: Left = Left Ground Punch, Right = Right Ground Punch, G/Up = Sub!
           if (k === "ArrowLeft" || kl === "a" || kl === "x") doTopStrike(1);
           else if (k === "ArrowRight" || kl === "d" || kl === "c") doTopStrike(2);
-          else if (kl === "g" || k === "ArrowUp" || kl === "s") enterSubmissionAttempt();
+          else if (prideGnp && (k === "ArrowUp" || kl === "w")) doTopStrike(3);
+          else if (prideGnp && (k === "ArrowDown" || kl === "s")) doTopStrike(4);
+          else if (kl === "g" || (!prideGnp && (k === "ArrowUp" || kl === "s"))) enterSubmissionAttempt();
         }
         if (gState.twoPlayer) {
           if (k === "Shift" || kl === "l") gState.keys.blockHold = true;
@@ -833,6 +887,8 @@
         if (gState.twoPlayer && !ev.repeat) {
           if (kl === "j" || k === "ArrowLeft") doTopStrike(1);
           else if (kl === "k" || k === "ArrowRight") doTopStrike(2);
+          else if (prideGnp && kl === "i") doTopStrike(3);
+          else if (prideGnp && kl === "u") doTopStrike(4);
           else if (kl === "l") enterSubmissionAttempt();
         }
       }
@@ -883,7 +939,8 @@
     pill.className = "grp-top-pill";
     var gpOn = !!(window.BSMMA_GAMEPAD && typeof window.BSMMA_GAMEPAD.isActive === "function" && window.BSMMA_GAMEPAD.isActive());
     var isDenyPhase = (gState.phase === "sub_deny");
-    var titleTxt = isDenyPhase ? ("SUB ATTEMPT: " + (gState.subName || "SUBMISSION")) : "GROUND &amp; POUND";
+    var pridePill = isPrideMode();
+    var titleTxt = isDenyPhase ? ("SUB ATTEMPT: " + (gState.subName || "SUBMISSION")) : (pridePill ? "PRIDE GROUND RULES" : "GROUND &amp; POUND");
     var subTxt;
     if (isDenyPhase) {
       subTxt = amITop
@@ -891,10 +948,14 @@
         : (gpOn ? ("PRESS " + window.BSMMA_GAMEPAD.btnLabel("confirm") + " NOW TO DENY!") : "PRESS SPACE OR ↓ NOW TO DENY!");
     } else if (gpOn) {
       subTxt = amITop
-        ? (window.BSMMA_GAMEPAD.btnLabel("punches") + ": GROUND PUNCHES  •  " + window.BSMMA_GAMEPAD.btnLabel("sub") + ": SUB")
+        ? (pridePill
+            ? (window.BSMMA_GAMEPAD.btnLabel("punches") + ": PUNCH  •  ↑/↓: STOMP/SOCCER  •  " + window.BSMMA_GAMEPAD.btnLabel("sub") + ": SUB")
+            : (window.BSMMA_GAMEPAD.btnLabel("punches") + ": GROUND PUNCHES  •  " + window.BSMMA_GAMEPAD.btnLabel("sub") + ": SUB"))
         : ("HOLD " + window.BSMMA_GAMEPAD.btnLabel("block") + ": BLOCK  •  " + window.BSMMA_GAMEPAD.btnLabel("confirm") + ": ESCAPE");
     } else {
-      subTxt = amITop ? "← / →: GROUND PUNCHES  •  G: SUB" : "HOLD ↓ / Z: BLOCK  •  SPACE: ESCAPE";
+      subTxt = amITop
+        ? (pridePill ? "← / →: PUNCH  •  ↑: STOMP  •  ↓: SOCCER KICK  •  G: SUB" : "← / →: GROUND PUNCHES  •  G: SUB")
+        : "HOLD ↓ / Z: BLOCK  •  SPACE: ESCAPE";
     }
     pill.innerHTML =
       '<div class="grp-top-pill-head">' +
@@ -903,134 +964,6 @@
       '</div>';
     gState.hudEl.appendChild(pill);
     gState.topPillEl = pill;
-  }
-
-  // ==================== EXACT 1:1 ARTICULATED LIMB RENDERER ====================
-  function drawArticulatedFighter(ctx, limbs, fallbackImg, isP1, x, y, scale, pose) {
-    var dir = isP1 ? 1 : -1;
-    ctx.save();
-    ctx.translate(x, y);
-
-    if (pose.tint === "hurt") {
-      ctx.filter = "brightness(1.75) saturate(1.6)";
-    } else if (pose.tint === "block") {
-      ctx.filter = "drop-shadow(0 0 12px rgba(56,189,248,0.92))";
-    }
-
-    if (!limbs || !limbs.torso) {
-      if (fallbackImg && fallbackImg.complete && fallbackImg.naturalWidth > 0) {
-        var h = 215 * scale;
-        var w = h * (fallbackImg.naturalWidth / fallbackImg.naturalHeight);
-        ctx.rotate((pose.torsoDeg || 0) * Math.PI / 180);
-        ctx.drawImage(fallbackImg, -w * 0.5, -h * 0.78, w, h);
-      }
-      ctx.restore();
-      return;
-    }
-
-    var sx = Math.max(0.75, Math.min(1.35, Number((limbs.bScale && limbs.bScale.x) || 1))) * scale;
-    var sy = Math.max(0.75, Math.min(1.35, Number((limbs.bScale && limbs.bScale.y) || 1))) * scale;
-    ctx.scale(sx, sy);
-    ctx.rotate((pose.torsoDeg || 0) * Math.PI / 180);
-
-    var offs = limbs.offs || {};
-    function getOff(k) {
-      var o = offs[k] || {};
-      return {
-        dx: (Number(o.dx) || 0) * dir,
-        dy: Number(o.dy) || 0,
-        sc: Math.max(0.5, Math.min(1.6, Number(o.scale || 1)))
-      };
-    }
-
-    var torso = limbs.torso;
-    var tw = torso.naturalWidth || torso.width || 100;
-    var th = torso.naturalHeight || torso.height || 100;
-    var tx = -tw * 0.5;
-    var ty = -th * 0.78;
-
-    function isDrawable(img) {
-      if (!img) return false;
-      var lw = img.naturalWidth || img.width || 0;
-      var lh = img.naturalHeight || img.height || 0;
-      if (!lw || !lh) return false;
-      if (img.tagName === "IMG" && !img.complete) return false;
-      return true;
-    }
-
-    function drawLimb(img, px, py, ax, ay, deg, sc) {
-      if (!isDrawable(img)) return;
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(deg * Math.PI / 180);
-      if (sc && sc !== 1) ctx.scale(sc, sc);
-      ctx.drawImage(img, -ax, -ay);
-      ctx.restore();
-    }
-
-    // Helper: draw upper arm + forearm with EXACT locked elbow socket from fighter-renderer.js!
-    function drawChainedArm(upImg, foImg, shX, shY, upAx, upAy, restUpDeg, restElbowDx, restElbowDy, foAx, foAy, restFoDeg, deltaUpDeg, deltaFoDeg, upKey, foKey) {
-      var uo = getOff(upKey);
-      var curUpDeg = restUpDeg + (deltaUpDeg || 0);
-      var radDelta = ((deltaUpDeg || 0) * Math.PI) / 180;
-      var cosD = Math.cos(radDelta);
-      var sinD = Math.sin(radDelta);
-      // Exact elbow position rotated by deltaUpDeg around shoulder pivot!
-      var elbX = shX + uo.dx + (restElbowDx * cosD - restElbowDy * sinD);
-      var elbY = shY + uo.dy + (restElbowDx * sinD + restElbowDy * cosD);
-
-      if (isDrawable(upImg)) {
-        drawLimb(upImg, shX + uo.dx, shY + uo.dy, upAx, upAy, curUpDeg, uo.sc);
-      }
-      if (isDrawable(foImg)) {
-        var foOff = getOff(foKey);
-        var curFoDeg = restFoDeg + (deltaUpDeg || 0) + (deltaFoDeg || 0);
-        drawLimb(foImg, elbX, elbY, foAx, foAy, curFoDeg, foOff.sc);
-      }
-    }
-
-    // 1. Back & front shins
-    if (isP1) {
-      drawLimb(limbs.back_shin,  tx + 62, ty + 102, 14, 4, pose.backShinDeg || 0, 1);
-      drawLimb(limbs.front_shin, tx + 34, ty + 102, 14, 4, pose.frontShinDeg || 0, 1);
-    } else {
-      drawLimb(limbs.back_shin,  tx + 28, ty + 102, 14, 4, pose.backShinDeg || 0, 1);
-      drawLimb(limbs.front_shin, tx + 56, ty + 102, 14, 4, pose.frontShinDeg || 0, 1);
-    }
-
-    // 2. Back arm (EXACT fighter-renderer.js pivots & locked elbow socket!)
-    if (isP1) {
-      drawChainedArm(limbs.back_upper_arm, limbs.back_forearm, tx + 68, ty + 32, 56, 12, -26, 22, 30, 15, 14, -30, pose.backUpDelta, pose.backFoDelta, "back_upper_arm", "back_forearm");
-    } else {
-      drawChainedArm(limbs.back_upper_arm, limbs.back_forearm, tx + 32, ty + 32, 64, 12, 26, -22, 30, 64, 14, 30, pose.backUpDelta, pose.backFoDelta, "back_upper_arm", "back_forearm");
-    }
-
-    // 3. Torso
-    var to = getOff("torso");
-    ctx.drawImage(torso, tx + to.dx, ty + to.dy);
-
-    // 4. Head (EXACT fighter-renderer.js neck placement: tx+21, ty-34 for P1; tx-1, ty-34 for P2!)
-    var headImg = limbs.headClean || limbs.head;
-    if (isDrawable(headImg)) {
-      var hw = headImg.naturalWidth || headImg.width || 48;
-      var hh = headImg.naturalHeight || headImg.height || 48;
-      var ho = getOff("head");
-      var baseLeft = isP1 ? (tx + 21) : (tx - 1);
-      var baseTop = ty - 34;
-      // Pivot right at the bottom-center of the neck so tilting the head stays glued to the shoulders!
-      var neckX = baseLeft + hw * 0.5 + ho.dx;
-      var neckY = baseTop + hh * 0.86 + ho.dy;
-      drawLimb(headImg, neckX, neckY, hw * 0.5, hh * 0.86, pose.headDeg || 0, ho.sc);
-    }
-
-    // 5. Front arm (EXACT fighter-renderer.js pivots & locked elbow socket!)
-    if (isP1) {
-      drawChainedArm(limbs.front_upper_arm, limbs.front_forearm, tx + 44, ty + 34, 57, 12, -10, 10, 36, 15, 14, -26, pose.frontUpDelta, pose.frontFoDelta, "front_upper_arm", "front_forearm");
-    } else {
-      drawChainedArm(limbs.front_upper_arm, limbs.front_forearm, tx + 56, ty + 34, 63, 12, 10, -10, 36, 64, 14, 26, pose.frontUpDelta, pose.frontFoDelta, "front_upper_arm", "front_forearm");
-    }
-
-    ctx.restore();
   }
 
   // Defender's gold area starts wider (42 deg -> half 21) so subs are catchable,
@@ -1197,309 +1130,208 @@
     var matY = vh * 0.65;
     var baseX = vw * gState.midPct;
 
-    // Subtle canvas mat shadow under both fighters
-    ctx.save();
-    ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
-    ctx.beginPath();
-    ctx.ellipse(baseX, matY + 26 * scale, 118 * scale, 18 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    // ==================== ENGINE v2 KEYFRAME GRAPPLING POSE RENDERER ====================
+    function drawV2PoseFighter(ctx, limbs, fb, isP1, worldX, groundY, scale, clipId, frame, tint) {
+      var E = window.BSMMA_ENGINE;
+      if (!E || !E.animator || !E.rig || !E.animations || !E.animations.clips[clipId]) return false;
+      var pose = E.animator.sampleClip(clipId, frame);
+      var dir = isP1 ? 1 : -1;
+      var layout = isP1 ? E.rig.layout.right : E.rig.layout.left;
+      var stance = E.rig.stances.orthodox;
+      var fx = worldX + (pose["root.x"] || 0) * dir * scale;
+      var fy = groundY + (pose["root.y"] || 0) * scale;
 
-    if (gState.phase === "sprawl") {
-      var pushPx = ((gState.sprawlMeter - 50) / 50) * (vw * 0.085) * dir;
-      var bob = Math.sin(now * 0.038) * 4;
-      var defX = baseX + 44 * scale * dir + pushPx;
-      var atkX = baseX - 36 * scale * dir + pushPx + bob;
+      ctx.save();
+      ctx.translate(fx, fy);
+      if (tint === "block") ctx.filter = "drop-shadow(0 0 12px rgba(56,189,248,0.92))";
 
-      // Defender sprawling legs back & framing down on shooter's back
-      drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, defX, matY - 6 * scale, scale, {
-        torsoDeg: -20 * dir,
-        headDeg: 14 * dir,
-        frontShinDeg: 34 * dir,
-        backShinDeg: 46 * dir,
-        frontUpDelta: 28 * dir,
-        frontFoDelta: 18 * dir,
-        backUpDelta: 24 * dir,
-        backFoDelta: 14 * dir
-      });
+      if (!limbs || !limbs.torso) {
+        if (fb && fb.complete && fb.naturalWidth > 0) {
+          var h = 215 * scale;
+          var w = h * (fb.naturalWidth / fb.naturalHeight);
+          ctx.rotate(((pose["root.rot"] || 0) + (pose.torso || 0)) * dir * Math.PI / 180);
+          ctx.drawImage(fb, -w * 0.5, -h * 0.78, w, h);
+        }
+        ctx.restore();
+        return true;
+      }
 
-      // Shooter ducking low with BOTH arms reaching straight forward wrapping legs!
-      drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, atkX, matY + 18 * scale, scale, {
-        torsoDeg: 34 * dir,
-        headDeg: -16 * dir,
-        frontShinDeg: -22 * dir,
-        backShinDeg: 38 * dir,
-        frontUpDelta: -28 * dir + bob,
-        frontFoDelta: 22 * dir,
-        backUpDelta: -22 * dir - bob,
-        backFoDelta: 20 * dir
-      });
-    } else if (gState.phase === "slam") {
-      var p = Math.min(1, (now - gState.phaseStartMs) / 320);
-      var e = p * p;
-      drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 26 * scale * dir, matY + (4 + 34 * e) * scale, scale, {
-        torsoDeg: (-20 - 66 * e) * dir,
-        headDeg: (-14 * e) * dir,
-        frontShinDeg: (34 - 64 * e) * dir,
-        backShinDeg: (46 - 72 * e) * dir,
-        frontUpDelta: (-30 * e) * dir,
-        frontFoDelta: (-20 * e) * dir,
-        backUpDelta: (-25 * e) * dir,
-        backFoDelta: (-15 * e) * dir
-      });
-      drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 18 * scale * dir, matY + (14 + 6 * e) * scale, scale, {
-        torsoDeg: (34 - 10 * e) * dir,
-        headDeg: -8 * dir,
-        frontShinDeg: -20 * dir,
-        backShinDeg: 28 * dir,
-        frontUpDelta: -18 * dir,
-        frontFoDelta: 14 * dir,
-        backUpDelta: -22 * dir,
-        backFoDelta: 16 * dir
-      });
-    } else if (gState.phase === "gnp") {
-      var hurtNow = (now < gState.bottomHurtUntil);
-      var jolt = hurtNow ? (Math.sin(now * 0.12) * 7 * dir) : 0;
-      var blk = !!gState.bottomBlocking;
-      var scram = Math.sin(now * 0.025) * (blk ? 2 : 10);
+      var sx = Math.max(0.75, Math.min(1.35, Number((limbs.bScale && limbs.bScale.x) || 1))) * scale;
+      var sy = Math.max(0.75, Math.min(1.35, Number((limbs.bScale && limbs.bScale.y) || 1))) * scale;
+      ctx.scale(sx, sy);
+      ctx.rotate(((pose["root.rot"] || 0) + (pose.torso || 0)) * dir * Math.PI / 180);
 
-      // Bottom fighter flat on Octagon mat: arms fold tightly across face when BLOCKING!
-      drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 28 * scale * dir + jolt, matY + 38 * scale, scale, {
-        torsoDeg: -86 * dir,
-        headDeg: (hurtNow ? -24 : (blk ? 6 : 0)) * dir,
-        frontShinDeg: -34 * dir + scram * 0.4,
-        backShinDeg: -22 * dir - scram * 0.4,
-        frontUpDelta: (blk ? -38 : 16 + scram) * dir,
-        frontFoDelta: (blk ? -52 : 12) * dir,
-        backUpDelta: (blk ? -32 : 22 - scram) * dir,
-        backFoDelta: (blk ? -48 : 14) * dir,
-        tint: hurtNow ? "hurt" : (blk ? "block" : null)
-      });
+      var offs = limbs.offs || {};
+      function getOff(k) {
+        var o = offs[k] || {};
+        return { dx: (Number(o.dx) || 0) * dir, dy: Number(o.dy) || 0, sc: Math.max(0.5, Math.min(1.6, Number(o.scale || 1))) };
+      }
+      function isOk(im) {
+        if (!im) return false;
+        var lw = im.naturalWidth || im.width || 0, lh = im.naturalHeight || im.height || 0;
+        if (!lw || !lh) return false;
+        if (im.tagName === "IMG" && !im.complete) return false;
+        return true;
+      }
+      function drawL(im, px, py, ax, ay, deg, scX, scY) {
+        if (!isOk(im)) return;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate((deg || 0) * Math.PI / 180);
+        if ((scX && scX !== 1) || (scY && scY !== 1)) ctx.scale(scX || 1, scY || 1);
+        ctx.drawImage(im, -ax, -ay);
+        ctx.restore();
+      }
 
-      // Top fighter in Full Mount: REAL Ground & Pound punch animation (chamber -> straight punch extension -> recoil)!
-      var breath = Math.sin(now * 0.01) * 2.5;
-      var topPose = {
-        torsoDeg: 24 * dir,
-        headDeg: 10 * dir,
-        frontShinDeg: -32 * dir,
-        backShinDeg: 30 * dir,
-        frontUpDelta: 0,
-        frontFoDelta: 0,
-        backUpDelta: 0,
-        backFoDelta: 0
-      };
-      var topX = baseX - 20 * scale * dir;
-      var topY = matY + (12 + breath) * scale;
+      var tw = limbs.torso.naturalWidth || limbs.torso.width || 100;
+      var th = limbs.torso.naturalHeight || limbs.torso.height || 150;
+      var tx = -tw * 0.5, ty = -th * 0.78;
+      var order = E.rig.drawOrder;
 
-      if (now < gState.topStrikeAnimUntil) {
-        var sp = Math.min(1, (now - gState.topStrikeStartMs) / 230);
-        var useBackArm = (gState.topStrikeKind === 1); // Left Ground Punch = back arm, Right Ground Punch = front arm
-
-        if (sp < 0.28) {
-          // 1) Chamber back: pull punching shoulder & elbow back/up
-          var wp = sp / 0.28;
-          topPose.torsoDeg = (24 - 12 * wp) * dir;
-          topY -= 5 * wp * scale;
-          if (useBackArm) {
-            topPose.backUpDelta = (-58 * wp) * dir;
-            topPose.backFoDelta = (-46 * wp) * dir;
-          } else {
-            topPose.frontUpDelta = (-64 * wp) * dir;
-            topPose.frontFoDelta = (-44 * wp) * dir;
-          }
-        } else if (sp < 0.66) {
-          // 2) Punch straight down & forward into opponent's face!
-          var ep = (sp - 0.28) / 0.38;
-          var punch = Math.sin(ep * Math.PI * 0.5);
-          topPose.torsoDeg = (24 + 20 * punch) * dir;
-          topX += 11 * punch * scale * dir;
-          topY += 8 * punch * scale;
-          if (useBackArm) {
-            topPose.backUpDelta = (-58 + 118 * punch) * dir;
-            topPose.backFoDelta = (-46 + 88 * punch) * dir;
-          } else {
-            topPose.frontUpDelta = (-64 + 126 * punch) * dir;
-            topPose.frontFoDelta = (-44 + 84 * punch) * dir;
-          }
-        } else {
-          // 3) Smooth recoil back to mount guard
-          var rc = 1 - ((sp - 0.66) / 0.34);
-          topPose.torsoDeg = (24 + 20 * rc) * dir;
-          topX += 11 * rc * scale * dir;
-          topY += 8 * rc * scale;
-          if (useBackArm) {
-            topPose.backUpDelta = (60 * rc) * dir;
-            topPose.backFoDelta = (42 * rc) * dir;
-          } else {
-            topPose.frontUpDelta = (62 * rc) * dir;
-            topPose.frontFoDelta = (40 * rc) * dir;
+      for (var oi = 0; oi < order.length; oi++) {
+        var part = order[oi];
+        if (part === "rear_leg" || part === "lead_leg") {
+          var L = layout[part], setL = stance[part], sKey = setL + "_shin", lo = getOff(sKey);
+          drawL(limbs[sKey], tx + L.pivot[0] + lo.dx + (pose[part + ".x"] || 0) * dir, ty + L.pivot[1] + lo.dy + (pose[part + ".y"] || 0),
+            L.anchor[0], L.anchor[1], (pose[part + ".rot"] || 0) * dir, lo.sc, lo.sc * (pose[part + ".len"] || 1));
+        } else if (part === "lead_arm" || part === "rear_arm") {
+          var LA = layout[part], setA = stance[part], uKey = setA + "_upper_arm", fKey = setA + "_forearm";
+          var uo = getOff(uKey), fo = getOff(fKey);
+          var dUp = (pose[part + ".up"] || 0) * dir, dFo = (pose[part + ".fo"] || 0) * dir;
+          var rad = (dUp * Math.PI) / 180;
+          var shX = tx + LA.shoulder[0] + uo.dx, shY = ty + LA.shoulder[1] + uo.dy;
+          var elbX = shX + (LA.elbow[0] * Math.cos(rad) - LA.elbow[1] * Math.sin(rad));
+          var elbY = shY + (LA.elbow[0] * Math.sin(rad) + LA.elbow[1] * Math.cos(rad));
+          drawL(limbs[uKey], shX, shY, LA.upAnchor[0], LA.upAnchor[1], LA.upRest + dUp, uo.sc, uo.sc);
+          drawL(limbs[fKey], elbX, elbY, LA.foAnchor[0], LA.foAnchor[1], LA.foRest + dUp + dFo, fo.sc, fo.sc);
+        } else if (part === "torso") {
+          var to = getOff("torso");
+          ctx.drawImage(limbs.torso, tx + to.dx, ty + to.dy);
+        } else if (part === "head") {
+          var hImg = limbs.headClean || limbs.head;
+          if (isOk(hImg)) {
+            var hw = hImg.naturalWidth || hImg.width || 48, hh = hImg.naturalHeight || hImg.height || 48;
+            var ho = getOff("head"), hl = layout.head;
+            drawL(hImg, tx + hl.base[0] + hw * hl.anchorFrac[0] + ho.dx, ty + hl.base[1] + hh * hl.anchorFrac[1] + ho.dy,
+              hw * hl.anchorFrac[0], hh * hl.anchorFrac[1], (pose.head || 0) * dir, ho.sc, ho.sc);
           }
         }
       }
-      drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, topX, topY, scale, topPose);
+      ctx.restore();
+      return true;
+    }
+
+    function drawV2EntryLoop(ctx, limbs, fb, isP1, worldX, groundY, scale, entryId, loopId, elapsedFrames, tint) {
+      var E = window.BSMMA_ENGINE;
+      var entryClip = E && E.animations && E.animations.clips[entryId];
+      var eLen = entryClip ? (entryClip.frames || 12) : 0;
+      if (entryClip && elapsedFrames < eLen) {
+        return drawV2PoseFighter(ctx, limbs, fb, isP1, worldX, groundY, scale, entryId, elapsedFrames, tint);
+      }
+      return drawV2PoseFighter(ctx, limbs, fb, isP1, worldX, groundY, scale, loopId, Math.max(0, elapsedFrames - eLen), tint);
+    }
+
+    var phaseFrames = Math.max(0, (now - (gState.phaseStartMs || now)) * 0.06);
+    var standAnchorY = matY - 12 * scale; // hip height when standing so root.y=70 lays flat right on matY!
+
+    if (gState.phase === "follow_mount") {
+      var fmp = Math.min(1, (now - gState.phaseStartMs) / 540);
+      // Defender actually falls backward onto the canvas using the editable 'knockdown' clip (0 -> 30)!
+      var kdFrame = Math.min(30, fmp * 42);
+      var defXfm = baseX + (14 - 6 * Math.min(1, fmp * 1.4)) * scale * dir;
+      drawV2PoseFighter(ctx, defLimbs, defFb, !atkIsP1, defXfm, standAnchorY, scale, "knockdown", kdFrame, null);
+      // Attacker reacts briefly, then leaps in an arc directly onto the downed opponent into Full Mount!
+      var lp = Math.max(0, Math.min(1, (fmp - 0.18) / 0.82));
+      var jumpArc = -Math.sin(lp * Math.PI) * 34 * scale;
+      var atkXfm = baseX + (-56 + 48 * lp) * scale * dir;
+      if (lp <= 0.02) {
+        drawV2PoseFighter(ctx, atkLimbs, atkFb, atkIsP1, atkXfm, standAnchorY, scale, "idle", phaseFrames, null);
+      } else {
+        drawV2PoseFighter(ctx, atkLimbs, atkFb, atkIsP1, atkXfm, standAnchorY + jumpArc, scale, "grp_shoot_entry", Math.min(12, lp * 12), null);
+      }
+    } else if (gState.phase === "sprawl") {
+      var pushPx = ((gState.sprawlMeter - 50) / 50) * (vw * 0.085) * dir;
+      var defX = baseX + 44 * scale * dir + pushPx;
+      var atkX = baseX - 44 * scale * dir + pushPx;
+      drawV2EntryLoop(ctx, defLimbs, defFb, !atkIsP1, defX, standAnchorY, scale, "grp_sprawl_entry", "grp_sprawl_loop", phaseFrames, null);
+      drawV2EntryLoop(ctx, atkLimbs, atkFb, atkIsP1, atkX, standAnchorY, scale, "grp_shoot_entry", "grp_shoot_loop", phaseFrames, null);
+    } else if (gState.phase === "slam") {
+      var sp = Math.min(1, (now - gState.phaseStartMs) / 333);
+      var slFrame = sp * 20;
+      var offX = 44 - 36 * sp;
+      drawV2PoseFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + offX * scale * dir, standAnchorY, scale, "grp_slam_bottom", slFrame, null);
+      drawV2PoseFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - offX * scale * dir, standAnchorY, scale, "grp_slam_top", slFrame, null);
+    } else if (gState.phase === "gnp") {
+      var hurtNow = (now < gState.bottomHurtUntil);
+      var jolt = hurtNow ? (Math.sin(now * 0.12) * 5 * dir) : 0;
+      var blk = !!gState.bottomBlocking;
+      var striking = (now < gState.topStrikeAnimUntil);
+      var sk = gState.topStrikeKind || 1;
+      var isStompAnim = striking && (sk === 3);
+      var isSoccerAnim = striking && (sk === 4);
+
+      if (isStompAnim || isSoccerAnim) {
+        var kDur = isStompAnim ? 360 : 340;
+        var kTot = isStompAnim ? 20 : 18;
+        var kProg = Math.max(0, Math.min(1, (now - gState.topStrikeStartMs) / kDur));
+        var kFrame = kProg * kTot;
+        var botClip = blk ? "grp_gnp_bottom" : (isStompAnim ? "grp_pride_stomp_bottom" : "grp_soccer_kick_bottom");
+        var topClip = isStompAnim ? "grp_pride_stomp_top" : "grp_soccer_kick_top";
+        drawV2PoseFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 8 * scale * dir + jolt, standAnchorY, scale, botClip, blk ? phaseFrames : kFrame, blk ? "block" : null);
+        drawV2PoseFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 8 * scale * dir, standAnchorY, scale, topClip, kFrame, null);
+      } else {
+        drawV2PoseFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 8 * scale * dir + jolt, standAnchorY, scale, "grp_gnp_bottom", phaseFrames, blk ? "block" : null);
+        if (striking) {
+          var useLeft = (sk === 1);
+          var pClip = useLeft ? "grp_gnp_punch_l" : "grp_gnp_punch_r";
+          var pTot = useLeft ? 14 : 16;
+          var pProg = Math.max(0, Math.min(1, (now - gState.topStrikeStartMs) / 230));
+          drawV2PoseFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 8 * scale * dir, standAnchorY, scale, pClip, pProg * pTot, null);
+        } else {
+          drawV2PoseFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 8 * scale * dir, standAnchorY, scale, "grp_gnp_top", phaseFrames, null);
+        }
+      }
     } else if (gState.phase === "sub_deny") {
-      // Telegraph lunge animation as top fighter reaches to lock the submission (bottom can DENY!)
-      var dp = Math.min(1, (now - gState.phaseStartMs) / gState.subDenyDurMs);
-      var lunge = Math.sin(dp * Math.PI * 0.5);
+      var dp = Math.min(1, (now - gState.phaseStartMs) / Math.max(1, gState.subDenyDurMs));
       var pulse = 0.5 + 0.5 * Math.sin(now * 0.032);
-      // Pulsing danger ring around grapple center so telegraph is unmistakable
       ctx.save();
       ctx.strokeStyle = "rgba(255, 224, 0, " + (0.45 + pulse * 0.45).toFixed(2) + ")";
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.arc(baseX + 6 * scale * dir, matY + 26 * scale, (34 + pulse * 10) * scale, 0, Math.PI * 2);
+      ctx.arc(baseX + 6 * scale * dir, matY + 24 * scale, (34 + pulse * 10) * scale, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-
-      // Bottom defender bracing to push off / deny!
-      drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 20 * scale * dir, matY + 38 * scale, scale, {
-        torsoDeg: (-88 + lunge * 6) * dir,
-        headDeg: (-16) * dir,
-        frontShinDeg: (-16 - lunge * 10) * dir,
-        backShinDeg: (-8) * dir,
-        frontUpDelta: (-48 - lunge * 16) * dir,
-        frontFoDelta: (-22) * dir,
-        backUpDelta: (-42 - lunge * 14) * dir,
-        backFoDelta: (-18) * dir,
-        tint: pulse > 0.55 ? "block" : null
-      });
-      // Top attacker lunging down/forward reaching for arm or neck!
-      drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - (26 - lunge * 18) * scale * dir, matY + (20 + lunge * 12) * scale, scale, {
-        torsoDeg: (26 + lunge * 30) * dir,
-        headDeg: (14 + lunge * 10) * dir,
-        frontShinDeg: (-42 - lunge * 12) * dir,
-        backShinDeg: (-24) * dir,
-        frontUpDelta: (20 + lunge * 54) * dir,
-        frontFoDelta: (-28 - lunge * 22) * dir,
-        backUpDelta: (16 + lunge * 46) * dir,
-        backFoDelta: (-24 - lunge * 18) * dir
-      });
+      drawV2PoseFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 10 * scale * dir, standAnchorY, scale, "grp_gnp_bottom", phaseFrames, pulse > 0.55 ? "block" : null);
+      drawV2PoseFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 14 * scale * dir, standAnchorY, scale, "grp_gnp_punch_r", Math.min(8, dp * 8), null);
     } else if (gState.phase === "sub") {
-      // Distinct, dynamic MMA submission animations per submission type!
-      var squeeze = 0.5 + 0.5 * Math.sin(now * 0.018);
-      var strain = 2.5 + (gState.subTapMeter / 100) * 6.5;
-      var sx = Math.sin(now * 0.065) * strain;
-      var sy = Math.cos(now * 0.085) * (strain * 0.45);
-      var thrash = Math.sin(now * 0.045) * 20;
-      var subType = gState.subName;
-
-      if (subType === "ARM BAR") {
-        // ARM BAR: Attacker falls BACK onto the mat throwing BOTH legs across defender's chest,
-        // hyperextending defender's arm straight back toward attacker's chest!
-        drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 32 * scale * dir + sx * 0.5, matY + 38 * scale, scale, {
-          torsoDeg: -86 * dir,
-          headDeg: (-18 - squeeze * 12) * dir,
-          frontShinDeg: (-24 + thrash) * dir,
-          backShinDeg: (-12 - thrash) * dir,
-          frontUpDelta: (-82 - squeeze * 14) * dir, // Arm trapped & hyperextended straight toward attacker!
-          frontFoDelta: (26 + squeeze * 8) * dir,
-          backUpDelta: (20 + thrash) * dir,
-          backFoDelta: (-35) * dir,
-          tint: gState.subTapMeter > 55 ? "hurt" : null
-        });
-        drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 28 * scale * dir - squeeze * 8 * scale * dir, matY + 34 * scale + sy, scale, {
-          torsoDeg: (-58 - squeeze * 14) * dir,     // Leaning far BACK cranking the armbar!
-          headDeg: (22 + squeeze * 8) * dir,
-          frontShinDeg: (-78 + squeeze * 10) * dir, // Legs clamped straight across opponent's chest!
-          backShinDeg: (-66 - squeeze * 8) * dir,
-          frontUpDelta: (46 + squeeze * 14) * dir,  // Pulling opponent's wrist tight to chest!
-          frontFoDelta: (-58) * dir,
-          backUpDelta: (40 + squeeze * 12) * dir,
-          backFoDelta: (-52) * dir
-        });
-      } else if (subType === "REAR NAKED CHOKE") {
-        // REAR NAKED CHOKE: Attacker takes the BACK with hooks in, choking arm wrapped tightly around neck!
-        drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 26 * scale * dir - sx * 0.3, matY + 26 * scale + sy, scale, {
-          torsoDeg: (38 - squeeze * 12) * dir,      // Arching back to tighten the choke!
-          headDeg: (10 + squeeze * 6) * dir,
-          frontShinDeg: (-58) * dir,                // Hooks wrapped around waist!
-          backShinDeg: (-44) * dir,
-          frontUpDelta: (24 + squeeze * 18) * dir,  // Choking forearm squeezing across neck!
-          frontFoDelta: (-68 - squeeze * 14) * dir,
-          backUpDelta: (16 + squeeze * 12) * dir,
-          backFoDelta: (-74) * dir
-        });
-        drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 12 * scale * dir + sx * 0.6, matY + 30 * scale, scale, {
-          torsoDeg: (48 - squeeze * 10) * dir,      // Pulled backward into attacker's chest!
-          headDeg: (-32 - squeeze * 14) * dir,      // Chin pulled up by the choke!
-          frontShinDeg: (-26 + thrash) * dir,
-          backShinDeg: (-14 - thrash) * dir,
-          frontUpDelta: (-52 + thrash * 0.6) * dir, // Hands clawing desperately at the choking arm!
-          frontFoDelta: (-64) * dir,
-          backUpDelta: (-46 - thrash * 0.6) * dir,
-          backFoDelta: (-58) * dir,
-          tint: gState.subTapMeter > 55 ? "hurt" : null
-        });
-      } else {
-        // GUILLOTINE / TRIANGLE / KIMURA: Attacker drops into high-guard crank pulling opponent's head/arm down!
-        drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 22 * scale * dir + sx, matY + 32 * scale + sy, scale, {
-          torsoDeg: (-62 - squeeze * 12) * dir,
-          headDeg: (26 + squeeze * 14) * dir,       // Head trapped tight in front headlock/triangle!
-          frontShinDeg: (-28 + thrash) * dir,
-          backShinDeg: (-16 - thrash) * dir,
-          frontUpDelta: (-36 + thrash) * dir,
-          frontFoDelta: (-42) * dir,
-          backUpDelta: (-28 - thrash) * dir,
-          backFoDelta: (-38) * dir,
-          tint: gState.subTapMeter > 55 ? "hurt" : null
-        });
-        drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 24 * scale * dir - sx * 0.4, matY + 34 * scale - sy * 0.4, scale, {
-          torsoDeg: (-44 - squeeze * 14) * dir,     // Arching hips & pulling guard tight!
-          headDeg: (18) * dir,
-          frontShinDeg: (-74 - squeeze * 10) * dir, // High guard legs locked around torso/neck!
-          backShinDeg: (-62 + squeeze * 8) * dir,
-          frontUpDelta: (42 + squeeze * 16) * dir,  // Squeezing arms around neck/shoulder!
-          frontFoDelta: (-64 - squeeze * 12) * dir,
-          backUpDelta: (36 + squeeze * 14) * dir,
-          backFoDelta: (-58 - squeeze * 10) * dir
-        });
-      }
-
-      // Draw the chunky 16-bit Pixel-Art Circular Submission Wheel!
+      drawV2PoseFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + 10 * scale * dir, standAnchorY, scale, "grp_sub_bottom", phaseFrames, null);
+      drawV2PoseFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - 14 * scale * dir, standAnchorY, scale, "grp_sub_top", phaseFrames, null);
       drawSubmissionWheel(ctx, vw, vh, now);
     } else if (gState.phase === "finish_hold") {
-      // Winner rises up in victory while loser STAYS flat/tapped-out on the Octagon mat!
-      var fp = Math.min(1, (now - gState.phaseStartMs) / 480);
+      var fp = Math.min(1, (now - gState.phaseStartMs) / 380);
       var loserIsP2 = (gState.finishLoser === 2);
       var winLimbs = loserIsP2 ? gState.p1Limbs : gState.p2Limbs;
       var loseLimbs = loserIsP2 ? gState.p2Limbs : gState.p1Limbs;
       var winFb = loserIsP2 ? gState.p1FallbackImg : gState.p2FallbackImg;
       var loseFb = loserIsP2 ? gState.p2FallbackImg : gState.p1FallbackImg;
       var wDir = loserIsP2 ? 1 : -1;
-
-      // Tapped/TKO'd fighter stays flat squarely ON TOP of the Octagon mat (never below the canvas!)
-      drawArticulatedFighter(ctx, loseLimbs, loseFb, !loserIsP2, baseX + 26 * scale * wDir, matY + 12 * scale, scale, {
-        torsoDeg: -90 * wDir,
-        headDeg: -14 * wDir,
-        frontShinDeg: -12 * wDir,
-        backShinDeg: -6 * wDir,
-        frontUpDelta: 34 * wDir,
-        frontFoDelta: 24 * wDir,
-        backUpDelta: 28 * wDir,
-        backFoDelta: 20 * wDir
-      });
-      // Winner steps back and raises BOTH arms in victory!
-      drawArticulatedFighter(ctx, winLimbs, winFb, loserIsP2, baseX - (24 + 48 * fp) * scale * wDir, matY + (10 * (1 - fp)) * scale, scale, {
-        torsoDeg: (24 * (1 - fp)) * wDir,
-        headDeg: (-6 * fp) * wDir,
-        frontUpDelta: (-88 * fp) * wDir,
-        frontFoDelta: (-24 * fp) * wDir,
-        backUpDelta: (-82 * fp) * wDir,
-        backFoDelta: (-22 * fp) * wDir
-      });
+      var safeLoseX = Math.max(vw * 0.22, Math.min(vw * 0.78, baseX + 26 * scale * wDir));
+      drawV2EntryLoop(ctx, loseLimbs, loseFb, !loserIsP2, safeLoseX, standAnchorY, scale, "unconscious_entry", "unconscious", phaseFrames, null);
+      drawV2EntryLoop(ctx, winLimbs, winFb, loserIsP2, baseX - (24 + 48 * fp) * scale * wDir, standAnchorY, scale, "victory_celebrate_entry", "victory_celebrate", phaseFrames, null);
     } else if (gState.phase === "recover") {
-      var rp = Math.min(1, (now - gState.phaseStartMs) / 240);
-      var sep = (30 + 42 * rp) * scale;
-      drawArticulatedFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + sep * dir, matY + 30 * (1 - rp) * scale, scale, {
-        torsoDeg: -50 * (1 - rp) * dir,
-        frontShinDeg: -20 * (1 - rp) * dir,
-        backShinDeg: 20 * (1 - rp) * dir
-      });
-      drawArticulatedFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - sep * dir, matY + 14 * (1 - rp) * scale, scale, {
-        torsoDeg: 26 * (1 - rp) * dir,
-        frontShinDeg: -14 * (1 - rp) * dir,
-        backShinDeg: 14 * (1 - rp) * dir
-      });
+      var rDur = gState.recoverDurMs || 270;
+      var rp = Math.min(1, (now - gState.phaseStartMs) / rDur);
+      var re = rp * rp * (3 - 2 * rp);
+      var rk = gState.releaseKind || "stuffed";
+      var fromGround = (rk === "kickoff" || rk === "standup");
+      var offR = fromGround ? (8 + 34 * re) : (44 - 2 * re);
+      var topClip = rk === "kickoff" ? "grp_kickoff_top" : (rk === "standup" ? "grp_standup_top" : "grp_recover_shoot");
+      var botClip = rk === "kickoff" ? "grp_kickoff_bottom" : (rk === "standup" ? "grp_standup_bottom" : "grp_recover_sprawl");
+      var E2 = window.BSMMA_ENGINE;
+      var tFrames = (E2 && E2.animations && E2.animations.clips[topClip]) ? E2.animations.clips[topClip].frames : 28;
+      var bFrames = (E2 && E2.animations && E2.animations.clips[botClip]) ? E2.animations.clips[botClip].frames : 28;
+      drawV2PoseFighter(ctx, defLimbs, defFb, !atkIsP1, baseX + offR * scale * dir, standAnchorY, scale, botClip, rp * bFrames, null);
+      drawV2PoseFighter(ctx, atkLimbs, atkFb, atkIsP1, baseX - offR * scale * dir, standAnchorY, scale, topClip, rp * tFrames, null);
     }
 
     // Impact burst rings & bold arcadey 16-bit callout sprites!
@@ -1539,6 +1371,15 @@
 
     if (gState.phase === "finish_hold") return;
 
+    if (gState.phase === "follow_mount") {
+      if (now >= gState.followMountEndsAt) {
+        var bFm = getBridge();
+        playSfx("slam");
+        if (bFm) bFm.shake(0.009, 0.28);
+        enterGroundAndPound();
+      }
+      return;
+    }
     if (gState.phase === "slam") {
       if (now >= gState.slamEndsAt) enterGroundAndPound();
       return;
@@ -1596,6 +1437,8 @@
           var p1HpNow = Number(h.P1HP || 50);
           if (now - gState.gnpStartedAt > 2600 && (p1HpNow < 32 || Math.random() < 0.24)) {
             enterSubmissionAttempt();
+          } else if (isPrideMode() && Math.random() < 0.36) {
+            doTopStrike(Math.random() < 0.5 ? 3 : 4);
           } else {
             doTopStrike(Math.random() < 0.5 ? 1 : 2);
           }
@@ -1738,7 +1581,8 @@
     ensureHud();
     if (!gState.hudEl) return;
     var amITop = (gState.attacker === mySide());
-    var key = gState.phase + ":" + (amITop ? "top" : "bot") + ":" + (isOnlineGuest() ? "g" : "h");
+    var prideMob = isPrideMode();
+    var key = gState.phase + ":" + (amITop ? "top" : "bot") + ":" + (isOnlineGuest() ? "g" : "h") + ":" + (prideMob ? "p" : "n");
     if (gState.mobLastKey === key && gState.mobOverlayEl) {
       alignMobileOverlayToCanvas();
       return;
@@ -1804,9 +1648,17 @@
       }
     } else if (gState.phase === "gnp") {
       if (amITop) {
-        addMobBtn("slot-uppercut", "gold", "SUBMIT", function () { if (isGuest) sendGuestInput("sub"); else enterSubmissionAttempt(); });
-        addMobBtn("slot-cross", "gold", "L PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 1 }); else doTopStrike(1); });
-        addMobBtn("slot-jab", "navy", "R PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 2 }); else doTopStrike(2); });
+        if (prideMob) {
+          addMobBtn("slot-td", "gold", "SUBMIT", function () { if (isGuest) sendGuestInput("sub"); else enterSubmissionAttempt(); });
+          addMobBtn("slot-block", "gold", "STOMP", function () { if (isGuest) sendGuestInput("strike", { kind: 3 }); else doTopStrike(3); });
+          addMobBtn("slot-uppercut", "gold", "SOCCER", function () { if (isGuest) sendGuestInput("strike", { kind: 4 }); else doTopStrike(4); });
+          addMobBtn("slot-cross", "navy", "L PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 1 }); else doTopStrike(1); });
+          addMobBtn("slot-jab", "navy", "R PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 2 }); else doTopStrike(2); });
+        } else {
+          addMobBtn("slot-uppercut", "gold", "SUBMIT", function () { if (isGuest) sendGuestInput("sub"); else enterSubmissionAttempt(); });
+          addMobBtn("slot-cross", "gold", "L PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 1 }); else doTopStrike(1); });
+          addMobBtn("slot-jab", "navy", "R PUNCH", function () { if (isGuest) sendGuestInput("strike", { kind: 2 }); else doTopStrike(2); });
+        }
       } else {
         addMobBtn("slot-block", "navy", "BLOCK",
           function () { if (isGuest) sendGuestInput("block", { val: true }); else gState.keys.blockHold = true; },
@@ -1873,13 +1725,18 @@
     }
 
     if (gState.phase === "gnp") {
+      var prideOl = isPrideMode();
       if (amITop) {
         if (pressed && !isRepeat) {
           if (code === 37 || code === 65 || code === 88) {
             if (isGuest) sendGuestInput("strike", { kind: 1 }); else doTopStrike(1);
           } else if (code === 39 || code === 68 || code === 67) {
             if (isGuest) sendGuestInput("strike", { kind: 2 }); else doTopStrike(2);
-          } else if (code === 71 || code === 38 || code === 83) {
+          } else if (prideOl && (code === 38 || code === 87)) {
+            if (isGuest) sendGuestInput("strike", { kind: 3 }); else doTopStrike(3);
+          } else if (prideOl && (code === 40 || code === 83)) {
+            if (isGuest) sendGuestInput("strike", { kind: 4 }); else doTopStrike(4);
+          } else if (code === 71 || (!prideOl && (code === 38 || code === 83))) {
             if (isGuest) sendGuestInput("sub"); else enterSubmissionAttempt();
           }
         }
@@ -1931,7 +1788,8 @@
     } else if (msg.act === "sprawl" && gState.phase === "sprawl" && gState.attacker === 1) {
       doSprawlStuff();
     } else if (msg.act === "strike" && gState.phase === "gnp" && gState.attacker === 2) {
-      doTopStrike(msg.kind === 2 ? 2 : 1);
+      var gKind = Number(msg.kind) || 1;
+      doTopStrike((gKind >= 1 && gKind <= 4) ? gKind : 1);
     } else if (msg.act === "sub" && gState.phase === "gnp" && gState.attacker === 2) {
       enterSubmissionAttempt();
     } else if (msg.act === "deny" && gState.attacker === 1 &&
@@ -1976,8 +1834,9 @@
     if (typeof msg.stkRem === "number" && msg.stkRem > 0) {
       // Don't reset Guest's own locally predicted punch if already mid-swing
       if (gState.attacker !== 2 || now >= gState.topStrikeAnimUntil - 40) {
+        var netAnimDur = msg.stk === 3 ? 360 : (msg.stk === 4 ? 340 : 230);
         gState.topStrikeAnimUntil = now + msg.stkRem;
-        gState.topStrikeStartMs = now - Math.max(0, 230 - msg.stkRem);
+        gState.topStrikeStartMs = now - Math.max(0, netAnimDur - msg.stkRem);
       }
     }
     if (msg.subN) gState.subName = msg.subN;
@@ -2286,6 +2145,7 @@
     onOnlineHostState: onOnlineHostState,
     onOnlineHostFinish: onOnlineHostFinish,
     attemptTakedown: attemptTakedown,
+    enterKnockdownMount: enterKnockdownMount,
     cleanup: cleanup
   };
 })();

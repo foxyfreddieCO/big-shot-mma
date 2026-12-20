@@ -1056,6 +1056,9 @@
     if (activeResizeHandler) window.removeEventListener("resize", activeResizeHandler);
     window.__TALE_OF_TAPE_OPEN__ = false;
     window.__POST_FIGHT_STATS_OPEN__ = true;
+    if (window.BSMMA_MUSIC && typeof window.BSMMA_MUSIC.resumeForMenu === "function") {
+      window.BSMMA_MUSIC.resumeForMenu();
+    }
     activePostContinue = onContinue || null;
     activePostRematch = onRematch || null;
 

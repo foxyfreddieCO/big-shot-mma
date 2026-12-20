@@ -12,9 +12,11 @@
   var SHUFFLE_STORAGE_KEY = "bsmma_menu_music_shuffle";
 
   var enabled = true;
-  var shuffle = false;
+  var shuffle = true;
   var userPaused = false;
   var trackIdx = 0;
+  var shuffleQueue = [];
+  var shufflePos = 0;
   var audioEl = null;
   var targetVol = 0.34;
   var fadeTimer = null;
@@ -25,8 +27,37 @@
     var saved = localStorage.getItem(MUSIC_STORAGE_KEY);
     if (saved === "0" || saved === "false") enabled = false;
     var savedShuf = localStorage.getItem(SHUFFLE_STORAGE_KEY);
-    if (savedShuf === "1" || savedShuf === "true") shuffle = true;
+    if (savedShuf === "0" || savedShuf === "false") shuffle = false;
+    else if (savedShuf === "1" || savedShuf === "true") shuffle = true;
   } catch (e) {}
+
+  function buildShuffleQueue(len, avoidFirstIdx) {
+    var arr = [];
+    for (var i = 0; i < len; i++) arr.push(i);
+    for (var j = arr.length - 1; j > 0; j--) {
+      var k = Math.floor(Math.random() * (j + 1));
+      var tmp = arr[j];
+      arr[j] = arr[k];
+      arr[k] = tmp;
+    }
+    if (len > 1 && typeof avoidFirstIdx === "number" && arr[0] === avoidFirstIdx) {
+      var swapIdx = 1 + Math.floor(Math.random() * (len - 1));
+      var t = arr[0];
+      arr[0] = arr[swapIdx];
+      arr[swapIdx] = t;
+    }
+    shuffleQueue = arr;
+    shufflePos = 0;
+  }
+
+  function initTrackOrder() {
+    var tracks = getTracks();
+    if (!tracks.length) return;
+    buildShuffleQueue(tracks.length);
+    if (shuffle) {
+      trackIdx = shuffleQueue[0];
+    }
+  }
 
   function getTracks() {
     return Array.isArray(window.BSMMA_SOUNDTRACK) ? window.BSMMA_SOUNDTRACK : [];
@@ -44,24 +75,44 @@
 
   function isOnMenuScreen() {
     if (document.hidden) return false;
-    if (inFightSuppressed) return false;
     var splash = document.getElementById("screen-title-splash");
     if (splash && !splash.hidden) return false;
     var poster = document.getElementById("bsmma-event-poster-overlay");
     if (poster && poster.style.display && poster.style.display !== "none") return false;
+
+    // Post-Fight Stats mounts inside #mma-tale-overlay — always allow soundtrack here!
+    if (window.__POST_FIGHT_STATS_OPEN__) {
+      inFightSuppressed = false;
+      return true;
+    }
+
+    // Pre-Fight Tale of the Tape: keep music off during fighter walkout/intros
     var tape = document.getElementById("mma-tale-overlay");
     if (tape && tape.style.display && tape.style.display !== "none") return false;
 
-    if (window.__STORY_CAREER_OPEN__ || window.__CAF_STUDIO_OPEN__) return true;
+    if (window.__STORY_CAREER_OPEN__ || window.__CAF_STUDIO_OPEN__) {
+      inFightSuppressed = false;
+      return true;
+    }
     var sm = document.getElementById("story-career-modal");
-    if (sm && sm.style.display && sm.style.display !== "none") return true;
+    if (sm && sm.style.display && sm.style.display !== "none") {
+      inFightSuppressed = false;
+      return true;
+    }
     var caf = document.getElementById("caf-studio-modal");
-    if (caf && caf.style.display && caf.style.display !== "none") return true;
-    var menuIds = ["screen-main-menu", "screen-fight-now", "screen-settings", "screen-modes", "screen-grand-prix", "screen-pride-gp", "screen-online-hub", "screen-online-room"];
+    if (caf && caf.style.display && caf.style.display !== "none") {
+      inFightSuppressed = false;
+      return true;
+    }
+    var menuIds = ["screen-main-menu", "screen-fight-now", "screen-settings", "screen-modes", "screen-grand-prix", "screen-pride-gp", "screen-online-hub", "screen-online-room", "screen-post-fight"];
     for (var i = 0; i < menuIds.length; i++) {
       var el = document.getElementById(menuIds[i]);
-      if (el && !el.hidden) return true;
+      if (el && !el.hidden) {
+        inFightSuppressed = false;
+        return true;
+      }
     }
+    if (inFightSuppressed) return false;
     return false;
   }
 
@@ -177,9 +228,16 @@
     var tracks = getTracks();
     if (!tracks.length) return;
     if (shuffle && tracks.length > 1) {
-      var next = trackIdx;
-      while (next === trackIdx) next = Math.floor(Math.random() * tracks.length);
-      trackIdx = next;
+      if (shuffleQueue.length !== tracks.length) {
+        buildShuffleQueue(tracks.length, trackIdx);
+        trackIdx = shuffleQueue[0];
+      } else {
+        shufflePos++;
+        if (shufflePos >= shuffleQueue.length) {
+          buildShuffleQueue(tracks.length, trackIdx);
+        }
+        trackIdx = shuffleQueue[shufflePos];
+      }
     } else {
       trackIdx = (trackIdx + 1) % tracks.length;
     }
@@ -196,7 +254,12 @@
       if (a.paused && !userPaused) loadAndPlayCurrent(true);
       return;
     }
-    trackIdx = (trackIdx - 1 + tracks.length) % tracks.length;
+    if (shuffle && tracks.length > 1 && shuffleQueue.length === tracks.length) {
+      shufflePos = (shufflePos - 1 + shuffleQueue.length) % shuffleQueue.length;
+      trackIdx = shuffleQueue[shufflePos];
+    } else {
+      trackIdx = (trackIdx - 1 + tracks.length) % tracks.length;
+    }
     userPaused = false;
     loadAndPlayCurrent(true);
   }
@@ -217,6 +280,14 @@
 
   function toggleShuffle() {
     shuffle = !shuffle;
+    if (shuffle) {
+      var tracks = getTracks();
+      if (tracks.length > 1) {
+        buildShuffleQueue(tracks.length);
+        var idxInQ = shuffleQueue.indexOf(trackIdx);
+        if (idxInQ >= 0) shufflePos = idxInQ;
+      }
+    }
     try { localStorage.setItem(SHUFFLE_STORAGE_KEY, shuffle ? "1" : "0"); } catch (e) {}
     updatePillUI();
   }
@@ -325,6 +396,8 @@
   });
   window.addEventListener("load", tryAutoStart);
 
+  initTrackOrder();
+
   window.BSMMA_MUSIC = {
     isEnabled: function () { return enabled; },
     setEnabled: setEnabled,
@@ -332,6 +405,7 @@
     prev: prevTrack,
     togglePlay: togglePlayPause,
     sync: syncState,
+    resumeForMenu: function () { inFightSuppressed = false; syncState(); },
     startNow: function () {
       unlocked = true;
       userPaused = false;

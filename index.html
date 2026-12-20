@@ -14,9 +14,13 @@
 	<link rel="stylesheet" href="./styles/broadcast-overlays.css">
 	<link rel="stylesheet" href="./styles/story-studio.css">
 	<link rel="stylesheet" href="./styles/event-poster.css?v=2">
+	<link rel="preload" as="image" href="./assets/backgrounds/main_menu_bg.jpg" fetchpriority="high">
+	<link rel="preload" as="image" href="./assets/UI/sprite-120-0.png" fetchpriority="high">
+	<link rel="preload" as="image" href="./assets/UI/sprite-128-0.png" fetchpriority="high">
+	<link rel="preload" as="image" href="./assets/UI/font-80.png" fetchpriority="high">
 	<link rel="preload" as="image" href="./assets/backgrounds/fight_now_bg.jpg">
 	<link rel="stylesheet" href="./styles/grappling.css?v=6">
-	<link rel="stylesheet" href="./styles/soundtrack-player.css?v=30">
+	<link rel="stylesheet" href="./styles/soundtrack-player.css?v=31">
 	<link rel="stylesheet" href="./styles/mobile-touch.css">
 	<link rel="stylesheet" href="./styles/menu-polish.css?v=25">
 	<link rel="stylesheet" href="./styles/online-mode.css?v=29">
@@ -44,28 +48,33 @@
 			document.write('<script src="./scripts/file-protocol-loader.js"><\/script>');
 		}
 	</script>
-	<script src="./config/fighter-overrides.js"></script>
-	<script src="./config/strings-overrides.js"></script>
-	<script src="./scripts/game-fonts.js"></script>
-	<script src="./scripts/poki-sdk.js"></script>
-	<script src="./scripts/BoxingPoki_customPreloader.js?v=2"></script>
-	<script src="./scripts/pixel-font.js"></script>
-	<script src="./scripts/fighter-renderer.js?v=4"></script>
-	<script src="./scripts/combat-core.js?v=57"></script>
-	<script src="./scripts/grappling-engine.js?v=23"></script>
-	<script src="./scripts/gamepad-controller.js?v=4"></script>
-	<script src="./scripts/sound-fx.js"></script>
-	<script src="./config/soundtrack.js"></script>
-	<script src="./scripts/soundtrack-player.js?v=29"></script>
-	<script src="./scripts/event-poster.js?v=2"></script>
-	<script src="./scripts/tale-of-the-tape.js?v=4"></script>
-	<script src="./scripts/pride-wheel.js"></script>
-	<script src="./assets/caf_base_bundle.js"></script>
-	<script src="./scripts/caf-engine.js?v=29"></script>
-	<script src="./scripts/story-mode.js?v=3"></script>
-	<script src="./scripts/online-net.js?v=36"></script>
-	<script src="./scripts/online-ui.js?v=37"></script>
-	<script src="./scripts/menu-controller.js?v=46"></script>
+	<script defer src="./config/fighter-overrides.js"></script>
+	<script defer src="./config/strings-overrides.js"></script>
+	<script defer src="./scripts/game-fonts.js"></script>
+	<script defer src="./scripts/poki-sdk.js"></script>
+	<script defer src="./scripts/BoxingPoki_customPreloader.js?v=2"></script>
+	<script defer src="./scripts/pixel-font.js?v=2"></script>
+	<script defer src="./scripts/fighter-renderer.js?v=5"></script>
+	<script defer src="./engine/core.js?v=2"></script>
+	<script defer src="./engine/data/rig.js?v=3"></script>
+	<script defer src="./config/animations-overrides.js?v=2"></script>
+	<script defer src="./engine/data/animations.js?v=17"></script>
+	<script defer src="./engine/render/animator.js?v=10"></script>
+	<script defer src="./scripts/combat-core.js?v=70"></script>
+	<script defer src="./scripts/grappling-engine.js?v=31"></script>
+	<script defer src="./scripts/gamepad-controller.js?v=4"></script>
+	<script defer src="./scripts/sound-fx.js"></script>
+	<script defer src="./config/soundtrack.js"></script>
+	<script defer src="./scripts/soundtrack-player.js?v=32"></script>
+	<script defer src="./scripts/event-poster.js?v=2"></script>
+	<script defer src="./scripts/tale-of-the-tape.js?v=5"></script>
+	<script defer src="./scripts/pride-wheel.js?v=2"></script>
+	<script defer src="./assets/caf_base_bundle.js"></script>
+	<script defer src="./scripts/caf-engine.js?v=29"></script>
+	<script defer src="./scripts/story-mode.js?v=3"></script>
+	<script defer src="./scripts/online-net.js?v=36"></script>
+	<script defer src="./scripts/online-ui.js?v=37"></script>
+	<script defer src="./scripts/menu-controller.js?v=50"></script>
 
 	<style>
 		* { box-sizing: border-box; }
@@ -2477,7 +2486,11 @@
 	<div id="bsmma-screen-wipe" class="bsmma-screen-wipe" aria-hidden="true"></div>
 
 	<script>
-		lime.embed("BoxingPoki_customPreloader", "noncontent", 600, 337);
+		window.addEventListener("DOMContentLoaded", function () {
+			if (window.lime && typeof window.lime.embed === "function") {
+				window.lime.embed("BoxingPoki_customPreloader", "noncontent", 600, 337);
+			}
+		});
 	</script>
 </body>
 </html>

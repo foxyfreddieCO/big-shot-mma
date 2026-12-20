@@ -321,6 +321,7 @@
   }
 
   function syncGlobalFlags() {
+    window.__TITLE_SPLASH_OPEN__ = (uiState.activeScreen === "title_splash");
     window.__FIGHT_NOW_OPEN__ = (uiState.activeScreen === "fight_now");
     window.__MODES_HUB_OPEN__ = (uiState.activeScreen === "modes");
     window.__POST_FIGHT_STATS_OPEN__ = (uiState.activeScreen === "post_fight");
@@ -353,6 +354,10 @@
       if (window.__BSMMA_VICTORY_ROAR__) {
         try { window.__BSMMA_VICTORY_ROAR__.pause(); window.__BSMMA_VICTORY_ROAR__.currentTime = 0; } catch (e) {}
         window.__BSMMA_VICTORY_ROAR__ = null;
+      }
+      if (name !== "title_splash" && name !== "tale_of_tape" && window.BSMMA_MUSIC) {
+        if (typeof window.BSMMA_MUSIC.setFightSuppressed === "function") window.BSMMA_MUSIC.setFightSuppressed(false);
+        if (typeof window.BSMMA_MUSIC.sync === "function") window.BSMMA_MUSIC.sync();
       }
     }
     if (name === "title_splash") {
@@ -388,7 +393,13 @@
     renderSettings();
       scaleSettingsStage();
     }
-    if (name === "post_fight") renderPostFight();
+    if (name === "post_fight") {
+      if (window.BSMMA_MUSIC && typeof window.BSMMA_MUSIC.setFightSuppressed === "function") {
+        window.BSMMA_MUSIC.setFightSuppressed(false);
+        if (typeof window.BSMMA_MUSIC.sync === "function") window.BSMMA_MUSIC.sync();
+      }
+      renderPostFight();
+    }
   }
 
   var gridsBuilt = false;
@@ -1762,8 +1773,8 @@
       if (Date.now() < (window.__FIGHT_LAUNCH_GRACE_UNTIL__ || 0)) return;
       if (typeof window.BSMMA_IS_IN_FIGHT_SCENE === "function" && window.BSMMA_IS_IN_FIGHT_SCENE()) return;
       var posterEl = document.getElementById("bsmma-event-poster-overlay");
-      if (window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || (posterEl && posterEl.classList.contains("visible"))) return;
-      if (visible && uiState.activeScreen === "in_fight" && !window.__STORY_CAREER_OPEN__) {
+      if (window.__TALE_OF_TAPE_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || window.__PRIDE_WHEEL_OPEN__ || window.__GRAND_PRIX_OPEN__ || (posterEl && posterEl.classList.contains("visible"))) return;
+      if (visible && uiState.activeScreen === "in_fight" && !window.__STORY_CAREER_OPEN__ && !window.__PRIDE_WHEEL_OPEN__ && !window.__GRAND_PRIX_OPEN__) {
         uiState.inFight = false;
         if (window.__ONLINE_FIGHT_ACTIVE__ && window.BSMMA_ONLINE_UI) {
           window.BSMMA_ONLINE_UI.exitOnlineFightToRoom();

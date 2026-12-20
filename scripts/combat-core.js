@@ -37,37 +37,6 @@
     }
   }, true);
 
-  var P1_PALETTES = [[152, 86, 77, 255, 12, 55], [244, 169, 114, 163, 57, 243], [152, 86, 77, 163, 57, 243], [201, 138, 87, 51, 63, 75], [108, 58, 37, 51, 63, 75], [244, 169, 114, 51, 63, 75], [108, 58, 37, 255, 12, 55], [227, 127, 96, 255, 12, 55], [69, 51, 39, 51, 63, 75], [227, 127, 96, 229, 229, 229], [226, 144, 94, 34, 227, 128], [108, 58, 37, 51, 63, 75], [152, 86, 77, 51, 63, 75], [208, 163, 139, 229, 229, 229], [108, 58, 37, 19, 136, 205], [201, 138, 87, 255, 12, 55], [208, 163, 139, 19, 136, 205], [201, 138, 87, 51, 63, 75], [152, 86, 77, 110, 23, 34], [201, 138, 87, 255, 12, 55], [108, 58, 37, 255, 12, 55], [208, 163, 139, 91, 182, 227]];
-  var P2_PALETTES = [[200, 138, 91, 31, 137, 202], [201, 138, 87, 51, 63, 75], [152, 86, 77, 163, 57, 243], [201, 138, 87, 51, 63, 75], [108, 58, 37, 51, 63, 75], [244, 169, 114, 51, 63, 75], [227, 127, 96, 229, 229, 229], [244, 169, 114, 34, 227, 128], [108, 58, 37, 255, 12, 55], [208, 163, 139, 34, 227, 128], [244, 169, 114, 163, 57, 243], [201, 138, 87, 253, 186, 49], [227, 127, 96, 255, 12, 55], [69, 51, 39, 51, 63, 75], [227, 127, 96, 229, 229, 229], [226, 144, 94, 34, 227, 128], [108, 58, 37, 51, 63, 75], [152, 86, 77, 51, 63, 75], [152, 86, 77, 255, 12, 55], [108, 58, 37, 19, 136, 205], [201, 138, 87, 229, 229, 229], [108, 58, 37, 51, 63, 75], [208, 163, 139, 229, 229, 229], [208, 163, 139, 19, 136, 205], [201, 138, 87, 255, 12, 55], [108, 58, 37, 255, 12, 55], [201, 138, 87, 51, 63, 75], [201, 138, 87, 255, 12, 55], [152, 86, 77, 110, 23, 34], [108, 58, 37, 255, 12, 55]];
-
-  // Exact sampled RGB colors for sprite-174 (ani0 = default character shorts, ani1..ani23 = custom shorts)
-  var CUSTOM_SHORTS_RGB = [
-    null,
-    [255, 12, 55],   // ani1  - Red
-    [31, 137, 202],  // ani2  - Blue
-    [51, 63, 75],    // ani3  - Dark Charcoal
-    [51, 225, 132],  // ani4  - Bright Green
-    [253, 186, 49],  // ani5  - Gold / Yellow
-    [229, 229, 229], // ani6  - White
-    [255, 12, 55],   // ani7  - Red (striped)
-    [163, 57, 243],  // ani8  - Purple
-    [253, 186, 49],  // ani9  - Gold / Yellow
-    [227, 109, 144], // ani10 - Pink
-    [69, 51, 39],    // ani11 - Brown
-    [51, 63, 75],    // ani12 - Black & Gold
-    [255, 12, 55],   // ani13 - Red & White
-    [91, 182, 227],  // ani14 - Sky Blue
-    [37, 82, 148],   // ani15 - Navy Blue
-    [229, 229, 229], // ani16 - White
-    [229, 229, 229], // ani17 - White & Blue
-    [255, 12, 55],   // ani18 - Red
-    [255, 12, 55],   // ani19 - Red & Blue
-    [19, 136, 205],  // ani20 - Royal Blue
-    [227, 109, 144], // ani21 - Pink
-    [229, 229, 229], // ani22 - White & Black
-    [51, 63, 75]     // ani23 - Charcoal
-  ];
-
   // Dynamically populated from Big Shot MMA Studio character name edits (window.__CUSTOM_FIGHTERS__.overrides)
   var DEFAULT_P1_NAMES = {
     1: ["Jesus Sanchez"], 2: ["Francois Sanders"], 3: ["Clubber Payne"], 4: ["Marcel Leonet"],
@@ -714,160 +683,122 @@
     });
   }
 
-  // ==================== PROCEDURAL 16-BIT PIXEL-ART KICK SPRITES ====================
+  // ==================== ENGINE v2 AUTHENTIC-LEG KICK RENDERER (UNDER SHORTS!) ====================
   var USE_PROCEDURAL_KICK_OVERLAY = true;
-  var kickSpriteCache = Object.create(null);
+  var v2KickLimbsCache = Object.create(null);
+  var v2KickBmpCache = Object.create(null);
+  var v2KickCanvas = null, v2KickCtx = null;
+  var V2_KICK_W = 220, V2_KICK_H = 220;
 
-  function drawThickSegment(grid, W, H, x0, y0, x1, y1, r0, r1, fillHi, fillMid, fillLo, facingRight) {
-    var dx = x1 - x0, dy = y1 - y0;
-    var len = Math.sqrt(dx * dx + dy * dy) || 1;
-    var steps = Math.ceil(len * 2.2);
-    var nx = -dy / len, ny = dx / len;
-    for (var s = 0; s <= steps; s++) {
-      var t = s / steps;
-      var cx = x0 + dx * t, cy = y0 + dy * t;
-      var rad = r0 + (r1 - r0) * t;
-      var span = Math.ceil(rad + 1.6);
-      for (var oy = -span; oy <= span; oy++) {
-        for (var ox = -span; ox <= span; ox++) {
-          var px = Math.round(cx + ox), py = Math.round(cy + oy);
-          if (px < 0 || px >= W || py < 0 || py >= H) continue;
-          var dist = Math.sqrt(ox * ox + oy * oy);
-          if (dist <= rad + 1.25) {
-            var idx = py * W + px;
-            if (dist >= rad - 0.35) {
-              if (grid[idx] === 0) grid[idx] = 0xFF0C0C10;
-            } else {
-              var side = (ox * nx + oy * ny) / Math.max(1, rad);
-              if (!facingRight) side = -side;
-              grid[idx] = side < -0.2 ? fillHi : (side < 0.38 ? fillMid : fillLo);
-            }
-          }
-        }
-      }
+  function findRegistryFighterByChar(isP1, charIdx) {
+    var list = (window.BSMMA_REGISTRY && Array.isArray(window.BSMMA_REGISTRY.fighters)) ? window.BSMMA_REGISTRY.fighters : [];
+    var num = Number(charIdx);
+    for (var i = 0; i < list.length; i++) {
+      var f = list[i];
+      if (isP1 && Number(f.p1EngineId) === num) return f;
+      if (!isP1 && Number(f.p2EngineId) === num) return f;
     }
+    return list[0] || null;
   }
 
-  function drawSlashArc(bmp, W, H, cx, cy, radius, degStart, degEnd, facingRight, isHigh) {
-    var cOuter = isHigh ? argb(200, 255, 238, 125) : argb(185, 255, 255, 255);
-    var cInner = isHigh ? argb(140, 255, 110, 45)  : argb(125, 210, 235, 255);
-    var dir = facingRight ? 1 : -1;
-    for (var i = 0; i <= 40; i++) {
-      var rad = (degStart + (degEnd - degStart) * (i / 40)) * Math.PI / 180;
-      for (var dr = -2; dr <= 1; dr++) {
-        var r = radius + dr;
-        var px = Math.round(cx + dir * Math.cos(rad) * r);
-        var py = Math.round(cy + Math.sin(rad) * r);
-        if (px >= 0 && px < W && py >= 0 && py < H) {
-          bmp.setPixel32(px, py, dr >= 0 ? cOuter : cInner);
-        }
-      }
+  function ensureV2KickLimbs(isP1, charIdx) {
+    var key = (isP1 ? "P1:" : "P2:") + charIdx;
+    var entry = v2KickLimbsCache[key];
+    if (entry) return entry.limbs;
+    entry = { loading: true, limbs: null };
+    v2KickLimbsCache[key] = entry;
+    var f = findRegistryFighterByChar(isP1, charIdx);
+    if (f && window.BSMMA_RENDERER && typeof window.BSMMA_RENDERER.loadFighterLimbs === "function") {
+      window.BSMMA_RENDERER.loadFighterLimbs(f, isP1, function (limbs) {
+        entry.loading = false;
+        entry.limbs = limbs;
+      });
     }
+    return null;
   }
 
-  function getKickFrameBitmap(BitmapData, isP1, charIdx, customShortsIdx, kind, frameIdx, fighterCfg) {
-    var sKey = isP1 ? (customShortsIdx | 0) : 0;
-    var cfgKey = fighterCfg ? ((fighterCfg.skinHex || "") + "|" + (fighterCfg.shortsHex || "") + "|" + (fighterCfg.trimHex || "")) : "";
-    var key = (isP1 ? "P1:" : "P2:") + charIdx + ":" + sKey + ":" + cfgKey + ":" + kind + ":" + frameIdx;
-    if (kickSpriteCache[key]) return kickSpriteCache[key];
+  function sampleV2KickPose(kind, kick) {
+    var E = window.BSMMA_ENGINE;
+    if (!E || !E.animator || !E.animations) return null;
+    var clipId = (kind === "high") ? "high_kick" : "low_kick";
+    var clip = E.animations.clips[clipId];
+    if (!clip) return null;
+    var dur = (kick && kick.durMs) ? kick.durMs : (kind === "high" ? 365 : 285);
+    var elapsed = (kick && kick.startMs) ? Math.max(0, Date.now() - kick.startMs) : 0;
+    var prog = Math.max(0, Math.min(1, elapsed / Math.max(1, dur)));
+    var t = prog * clip.frames;
+    return { pose: E.animator.sampleClip(clipId, t), prog: prog, step: Math.min(11, Math.floor(prog * 12)) };
+  }
 
-    var palList = isP1 ? P1_PALETTES : P2_PALETTES;
-    var pal = palList[Math.max(0, Math.min(palList.length - 1, (charIdx | 0) - 1))] || [204,142,98,26,28,34];
+  function getV2KickFrameBitmap(BitmapData, isP1, charIdx, kind, kick) {
+    var limbs = ensureV2KickLimbs(isP1, charIdx);
+    if (!limbs || !limbs.torso || !limbs.back_shin) return null;
+    var E = window.BSMMA_ENGINE;
+    if (!E || !E.rig || !E.animator) return null;
 
-    var sr = pal[0], sg = pal[1], sb = pal[2];
-    var tr = pal[3], tg = pal[4], tb = pal[5];
-    var trimRgb = null;
-    if (isP1 && sKey > 0 && CUSTOM_SHORTS_RGB[sKey % CUSTOM_SHORTS_RGB.length]) {
-      var cs = CUSTOM_SHORTS_RGB[sKey % CUSTOM_SHORTS_RGB.length];
-      tr = cs[0]; tg = cs[1]; tb = cs[2];
+    var sampled = sampleV2KickPose(kind, kick);
+    if (!sampled) return null;
+    var step = sampled.step;
+    var cacheKey = (isP1 ? "P1:" : "P2:") + charIdx + ":" + kind + ":" + step;
+    if (v2KickBmpCache[cacheKey]) return v2KickBmpCache[cacheKey];
+
+    if (!v2KickCanvas) {
+      v2KickCanvas = document.createElement("canvas");
+      v2KickCanvas.width = V2_KICK_W;
+      v2KickCanvas.height = V2_KICK_H;
+      v2KickCtx = v2KickCanvas.getContext("2d");
     }
-    if (fighterCfg) {
-      var cSkin = hexToRgb(fighterCfg.skinHex);
-      if (cSkin) { sr = cSkin[0]; sg = cSkin[1]; sb = cSkin[2]; }
-      var cShorts = hexToRgb(fighterCfg.shortsHex);
-      if (cShorts) { tr = cShorts[0]; tg = cShorts[1]; tb = cShorts[2]; }
-      var cTrim = hexToRgb(fighterCfg.trimHex);
-      if (cTrim) { trimRgb = cTrim; }
-    }
+    var ctx = v2KickCtx;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, V2_KICK_W, V2_KICK_H);
 
-    var skinHi   = argb(255, sr * 1.10, sg * 1.10, sb * 1.10);
-    var skinMid  = argb(255, sr * 0.96, sg * 0.96, sb * 0.96);
-    var skinLo   = argb(255, sr * 0.72, sg * 0.70, sb * 0.70);
-    var shortHi  = argb(255, Math.min(255, tr * 1.15 + 14), Math.min(255, tg * 1.15 + 14), Math.min(255, tb * 1.15 + 14));
-    var shortMid = argb(255, tr, tg, tb);
-    var shortLo  = argb(255, tr * 0.65, tg * 0.65, tb * 0.65);
+    var ox = isP1 ? 44 : 76;
+    var oy = 48;
+    var dir = isP1 ? 1 : -1;
+    var layout = isP1 ? E.rig.layout.right : E.rig.layout.left;
+    var L = layout.rear_leg;
+    var pose = sampled.pose;
+    var offs = limbs.offs || {};
+    var lo = offs.back_shin || {};
+    var loDx = (Number(lo.dx) || 0) * dir;
+    var loDy = Number(lo.dy) || 0;
+    var loSc = Math.max(0.5, Math.min(1.6, Number(lo.scale || 1)));
 
-    var W = 176, H = 170;
-    var bmp = new BitmapData(W, H, true, 0x00000000);
-    var grid = new Int32Array(W * H);
+    // 1. Draw the fighter's AUTHENTIC back_shin kicking leg FIRST (so it sits cleanly UNDER the shorts!)
+    var rotDeg = (pose["rear_leg.rot"] || 0) * dir;
+    var lenSc = pose["rear_leg.len"] || 1;
+    var px = ox + L.pivot[0] + loDx + (pose["rear_leg.x"] || 0) * dir;
+    var py = oy + L.pivot[1] + loDy + (pose["rear_leg.y"] || 0);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(rotDeg * Math.PI / 180);
+    ctx.scale(loSc, loSc * lenSc);
+    ctx.drawImage(limbs.back_shin, -L.anchor[0], -L.anchor[1]);
+    ctx.restore();
 
-    var facingRight = isP1;
-    var hipX = facingRight ? 48 : 128;
-    var hipY = 82;
+    // 2. Draw ONLY the lower shorts/hip portion of limbs.torso on top -> leg tucks cleanly UNDER shorts without EVER covering neck or head!
+    var to = offs.torso || {};
+    var tw = limbs.torso.naturalWidth || limbs.torso.width || 100;
+    var th = limbs.torso.naturalHeight || limbs.torso.height || 150;
+    var cutY = Math.floor(th * 0.48);
+    ctx.drawImage(limbs.torso, 0, cutY, tw, th - cutY, ox + (Number(to.dx) || 0) * dir, oy + cutY + (Number(to.dy) || 0), tw, th - cutY);
 
-    var kneeX, kneeY, footX, footY;
-    if (kind === "low") {
-      if (frameIdx === 0) {
-        kneeX = facingRight ? hipX + 16 : hipX - 16; kneeY = hipY + 12;
-        footX = facingRight ? hipX + 6  : hipX - 6;  footY = hipY + 34;
-      } else if (frameIdx === 1) {
-        kneeX = facingRight ? hipX + 34 : hipX - 34; kneeY = hipY + 15;
-        footX = facingRight ? hipX + 22 : hipX - 22; footY = hipY + 40;
-      } else if (frameIdx === 2) {
-        kneeX = facingRight ? hipX + 48 : hipX - 48; kneeY = hipY + 14;
-        footX = facingRight ? hipX + 78 : hipX - 78; footY = hipY + 36;
-      } else {
-        kneeX = facingRight ? hipX + 24 : hipX - 24; kneeY = hipY + 16;
-        footX = facingRight ? hipX + 14 : hipX - 14; footY = hipY + 42;
-      }
-    } else {
-      if (frameIdx === 0) {
-        kneeX = facingRight ? hipX + 20 : hipX - 20; kneeY = hipY - 14;
-        footX = facingRight ? hipX + 6  : hipX - 6;  footY = hipY + 14;
-      } else if (frameIdx === 1) {
-        kneeX = facingRight ? hipX + 40 : hipX - 40; kneeY = hipY - 24;
-        footX = facingRight ? hipX + 24 : hipX - 24; footY = hipY - 6;
-      } else if (frameIdx === 2) {
-        kneeX = facingRight ? hipX + 54 : hipX - 54; kneeY = hipY - 32;
-        footX = facingRight ? hipX + 88 : hipX - 88; footY = hipY - 42;
-      } else {
-        kneeX = facingRight ? hipX + 30 : hipX - 30; kneeY = hipY - 16;
-        footX = facingRight ? hipX + 18 : hipX - 18; footY = hipY + 6;
-      }
-    }
-
-    drawThickSegment(grid, W, H, hipX, hipY, kneeX, kneeY, 9.0, 7.0, shortHi, shortMid, shortLo, facingRight);
-    if (trimRgb) {
-      var trimHi  = argb(255, Math.min(255, trimRgb[0] * 1.12 + 10), Math.min(255, trimRgb[1] * 1.12 + 10), Math.min(255, trimRgb[2] * 1.12 + 10));
-      var trimMid = argb(255, trimRgb[0], trimRgb[1], trimRgb[2]);
-      var trimLo  = argb(255, trimRgb[0] * 0.72, trimRgb[1] * 0.72, trimRgb[2] * 0.72);
-      var tx0 = hipX + (kneeX - hipX) * 0.76, ty0 = hipY + (kneeY - hipY) * 0.76;
-      var tx1 = hipX + (kneeX - hipX) * 0.96, ty1 = hipY + (kneeY - hipY) * 0.96;
-      drawThickSegment(grid, W, H, tx0, ty0, tx1, ty1, 7.6, 7.1, trimHi, trimMid, trimLo, facingRight);
-    }
-    drawThickSegment(grid, W, H, kneeX, kneeY, footX, footY, 6.2, 4.4, skinHi, skinMid, skinLo, facingRight);
-
-    var tox = facingRight ? 9 : -9, toy = (kind === "high") ? -4 : 2;
-    drawThickSegment(grid, W, H, footX, footY, footX + tox, footY + toy, 4.4, 2.6, skinHi, skinMid, skinLo, facingRight);
-
-    for (var y = 0; y < H; y++) {
-      var row = y * W;
-      for (var x = 0; x < W; x++) {
-        var c = grid[row + x];
-        if (c !== 0) bmp.setPixel32(x, y, c);
+    var idata = ctx.getImageData(0, 0, V2_KICK_W, V2_KICK_H).data;
+    var u32 = new Uint32Array(idata.buffer);
+    var bmp = new BitmapData(V2_KICK_W, V2_KICK_H, true, 0x00000000);
+    for (var y = 0; y < V2_KICK_H; y++) {
+      var rOff = y * V2_KICK_W;
+      for (var x = 0; x < V2_KICK_W; x++) {
+        var pxIdx = rOff + x;
+        if (u32[pxIdx] === 0) continue;
+        var idx = pxIdx << 2;
+        var a = idata[idx + 3];
+        if (a > 0) bmp.setPixel32(x, y, argb(a, idata[idx], idata[idx + 1], idata[idx + 2]));
       }
     }
-
-    if (frameIdx === 2) {
-      if (kind === "high") {
-        drawSlashArc(bmp, W, H, kneeX, kneeY, 44, -65, -15, facingRight, true);
-      } else {
-        drawSlashArc(bmp, W, H, kneeX, kneeY, 40, 10, 55, facingRight, false);
-      }
-    }
-
-    kickSpriteCache[key] = bmp;
-    return bmp;
+    var out = { bmp: bmp, ox: ox, oy: oy };
+    v2KickBmpCache[cacheKey] = out;
+    return out;
   }
 
   // ==================== 16-BIT PIXEL-ART UFC 5 BROADCAST HUD RENDERER ====================
@@ -2120,7 +2051,10 @@
   }
 
   function triggerKoSlowMo() {
-    if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring) return;
+    var exM = window.__EXTRA_MODE_FIGHT__;
+    if (exM && exM.sparring) return;
+    // In MMA mode, knockdowns jump straight into Full Mount (no boxing white flash or slow-mo!)
+    if (!(exM && (exM.boxingMode || exM.kickboxingMode || exM.noGrappling))) return;
     var now = Date.now();
     playCrowdRoarSfx(1);
     // Grab the exact clean impact frame FIRST before the brief white flash overlays it!
@@ -2470,6 +2404,68 @@
 
   var allowHostDrop = false;
 
+  function tryMmaKnockdownJumpMount(Script, Engine, downedSide) {
+    var exM = window.__EXTRA_MODE_FIGHT__;
+    if (exM && (exM.boxingMode || exM.kickboxingMode || exM.noGrappling || exM.sparring)) return false;
+    if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest") return false;
+    if (Script && typeof Script.getCurrentSceneName === "function" && Script.getCurrentSceneName() === "Tutorial") return false;
+    if (!window.BSMMA_GRAPPLING || typeof window.BSMMA_GRAPPLING.enterKnockdownMount !== "function") return false;
+    if (window.BSMMA_GRAPPLING.isGrapplingActive()) return true;
+
+    var ga = Engine.engine;
+    if (!ga || ga.getGameAttribute("RoundOver") || ga.getGameAttribute("fightOver")) return false;
+    if (state.p1Kick) endP1Kick(Script, Engine);
+    if (state.p2Kick) endP2Kick(Script, Engine);
+    if (state.roundStats) {
+      if (downedSide === 2) state.roundStats.p2Kds++;
+      else state.roundStats.p1Kds++;
+    }
+
+    // Restore hurt-but-alive HP buffer so the dropped fighter can defend G&P or scramble out
+    if (downedSide === 2) {
+      var m2 = Math.max(75, Number(ga.getGameAttribute("P2MaxHP") || 80));
+      ga.gameAttributes.h.P2HP = Math.max(20, Math.round(m2 * 0.28));
+      ga.gameAttributes.h.p2out = false;
+      ga.gameAttributes.h.P2Stuned = false;
+    } else {
+      var m1 = Math.max(75, Number(ga.getGameAttribute("P1MaxHP") || 75));
+      ga.gameAttributes.h.P1HP = Math.max(20, Math.round(m1 * 0.28));
+      ga.gameAttributes.h.P1out = false;
+      ga.gameAttributes.h.P1Stun = false;
+    }
+    ga.gameAttributes.h.fightOver = false;
+
+    // Cancel any KO white flash / slow-mo and zero out Box2D ragdoll impulse so nobody flies in midair!
+    state.koSlowUntil = 0;
+    state.koFlashUntil = 0;
+    state.activeRefCount = null;
+    [state.p1Body, state.p2Body].forEach(function (b) {
+      if (b && actorAlive(b.actor)) {
+        try {
+          b.actor.setXVelocity(0);
+          b.actor.setYVelocity(0);
+          b.actor.setAngularVelocity(0);
+          b.actor.setAngle(0);
+        } catch (e) {}
+      }
+    });
+    try {
+      var refs = Script.getActorsOfType(Script.getActorType(175));
+      if (refs && refs.length) {
+        for (var r = 0; r < refs.length; r++) {
+          if (actorAlive(refs[r])) Script.recycleActor(refs[r]);
+        }
+      }
+    } catch (e) {}
+
+    try {
+      playCrowdRoarSfx(1.0);
+      Script.playSoundOnChannel(Script.getSound(107), 1);
+    } catch (e) {}
+
+    return !!window.BSMMA_GRAPPLING.enterKnockdownMount(downedSide === 2 ? 1 : 2);
+  }
+
   function dropFighterP2(Script, Engine, p2Head, dropKind) {
     if (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest" && !allowHostDrop) return;
     var ga = Engine.engine;
@@ -2480,12 +2476,13 @@
     if (ga.getGameAttribute("p2out")) return;
     state.lastDropKind = dropKind || "punch";
     state.lastKoWasKick = (dropKind === "high" || dropKind === "low");
+    if (p2Head) p2Head._stunCount = 0;
+    if (tryMmaKnockdownJumpMount(Script, Engine, 2)) return;
     if (state.roundStats) state.roundStats.p2Kds++;
     if (state.p2Kick) endP2Kick(Script, Engine);
     ga.gameAttributes.h.P2HP = 0;
     ga.gameAttributes.h.p2out = true;
     ga.gameAttributes.h.P2Stuned = false;
-    if (p2Head) p2Head._stunCount = 0;
     Script.createRecycledActor(Script.getActorType(175), 0, 0, 0);
     Script.startShakingScreen(0.009, 0.62);
     triggerKoSlowMo();
@@ -2506,12 +2503,13 @@
       return;
     }
     if (ga.getGameAttribute("P1out")) return;
+    if (p1Head) p1Head._stunCount = 0;
+    if (tryMmaKnockdownJumpMount(Script, Engine, 1)) return;
     if (state.roundStats) state.roundStats.p1Kds++;
     if (state.p1Kick) endP1Kick(Script, Engine);
     ga.gameAttributes.h.P1HP = 0;
     ga.gameAttributes.h.P1out = true;
     ga.gameAttributes.h.P1Stun = false;
-    if (p1Head) p1Head._stunCount = 0;
     Script.createRecycledActor(Script.getActorType(175), 0, 0, 0);
     Script.startShakingScreen(0.009, 0.62);
     triggerKoSlowMo();
@@ -2668,7 +2666,7 @@
 
     // Briefly lock punches while kicking so player commits to the kick
     ga.gameAttributes.h.canPunch = false;
-    var kick = { kind: kind, frame: 0 };
+    var kick = { kind: kind, frame: 0, startMs: now, durMs: isHigh ? 365 : 285 };
     state.p1Kick = kick;
     setLegActorsVisible(Script, true, false);
 
@@ -2954,7 +2952,7 @@
       state.p2KickCooldownTotal = cd2;
       ga.gameAttributes.h.canPunch2 = false;
     }
-    var kick2 = { kind: kind, frame: 0 };
+    var kick2 = { kind: kind, frame: 0, startMs: now, durMs: isHigh ? 365 : 285 };
     state.p2Kick = kick2;
     setLegActorsVisible(Script, false, false);
 
@@ -3545,8 +3543,19 @@
     };
 
     // Cleanly abort an active Stencyl fight scene back to the idle menu scene (stops all fight SFX & physics)
+    function stopVictoryRoarAudio() {
+      if (window.__BSMMA_VICTORY_ROAR__) {
+        try {
+          window.__BSMMA_VICTORY_ROAR__.pause();
+          window.__BSMMA_VICTORY_ROAR__.currentTime = 0;
+        } catch (e) {}
+        window.__BSMMA_VICTORY_ROAR__ = null;
+      }
+    }
+
     window.exitFightToMenuScene = function () {
       try {
+        stopVictoryRoarAudio();
         if (state.subFinishTimer) { clearTimeout(state.subFinishTimer); state.subFinishTimer = null; }
         if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.cleanup === "function") window.BSMMA_GRAPPLING.cleanup();
         if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
@@ -3595,6 +3604,9 @@
     }
 
     window.__BSMMA_GRAPPLE_BRIDGE__ = {
+      getVenue: function () {
+        try { return getActiveVenue(Engine, Script); } catch (e) { return "ufc"; }
+      },
       getP1Char: function () {
         if (state.lastFightCfg && state.lastFightCfg.p1Char != null) return Number(state.lastFightCfg.p1Char);
         var ga = Engine && Engine.engine;
@@ -3774,7 +3786,8 @@
               if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.cleanup === "function") {
                 window.BSMMA_GRAPPLING.cleanup();
               }
-              // Pause Stencyl & stop Stencyl fight audio BEFORE opening Post-Fight Stats (victory crowd roar keeps playing!)
+              // Pause Stencyl & stop ALL fight + crowd roar audio cleanly when Post-Fight Stats opens!
+              stopVictoryRoarAudio();
               if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
               if (Engine && Engine.engine && typeof Engine.engine.pause === "function") {
                 Engine.engine.pause();
@@ -3783,7 +3796,7 @@
                 state.triggerSubmissionPostFight();
               }
             } catch (e) {}
-          }, 1650);
+          }, 3000);
           return;
         }
       }
@@ -3827,55 +3840,63 @@
     if (Engine.prototype && typeof Engine.prototype.postUpdate === "function" && !Engine.prototype.__bsmmaTimePatched) {
       Engine.prototype.__bsmmaTimePatched = true;
       var origPostUpdate = Engine.prototype.postUpdate;
+      var P1_LIMB_ACTOR_MAP = [[0,"torso"],[6,"head"],[2,"front_upper_arm"],[14,"front_forearm"],[64,"back_upper_arm"],[76,"back_forearm"],[18,"front_thigh"],[20,"front_shin"],[74,"back_thigh"],[72,"back_shin"]];
+      var P2_LIMB_ACTOR_MAP = [[8,"torso"],[12,"head"],[10,"front_upper_arm"],[16,"front_forearm"],[66,"back_upper_arm"],[81,"back_forearm"],[24,"front_thigh"],[85,"front_shin"],[83,"back_thigh"],[26,"back_shin"]];
+      var _limbCacheP1Id = -1, _limbCacheP2Id = -1, _limbCacheF1 = null, _limbCacheF2 = null, _limbTick = 0;
+      function applySideLimbsCached(fReg, isP1Side, fighterKey) {
+        if (!fReg || (!fReg.limbOffsets && !fReg.bodyScale)) return;
+        var offs = fReg.limbOffsets || {};
+        var bs = fReg.bodyScale || { x: 1, y: 1 };
+        var bx = Math.max(0.65, Math.min(1.45, Number(bs.x || 1)));
+        var by = Math.max(0.75, Math.min(1.35, Number(bs.y || 1)));
+        var dir = isP1Side ? 1 : -1;
+        var map = isP1Side ? P1_LIMB_ACTOR_MAP : P2_LIMB_ACTOR_MAP;
+        for (var mi = 0; mi < map.length; mi++) {
+          var act = getFirstActor(Script, map[mi][0]);
+          if (!act || !act.currSprite) continue;
+          var sp = act.currSprite;
+          if (sp.__bsmmaLimbKey === fighterKey) continue;
+          sp.__bsmmaLimbKey = fighterKey;
+          var o = offs[map[mi][1]] || {};
+          var dx = (Number(o.dx) || 0) * dir;
+          var dy = Number(o.dy) || 0;
+          var sc = Math.max(0.5, Math.min(1.6, Number(o.scale || 1)));
+          if (typeof sp.set_scaleX === "function") sp.set_scaleX(bx * sc);
+          else sp.scaleX = bx * sc;
+          if (typeof sp.set_scaleY === "function") sp.set_scaleY(by * sc);
+          else sp.scaleY = by * sc;
+          if (typeof sp.__bsmmaBaseX !== "number") sp.__bsmmaBaseX = typeof sp.get_x === "function" ? sp.get_x() : (sp.x || 0);
+          if (typeof sp.__bsmmaBaseY !== "number") sp.__bsmmaBaseY = typeof sp.get_y === "function" ? sp.get_y() : (sp.y || 0);
+          if (typeof sp.set_x === "function") sp.set_x(sp.__bsmmaBaseX + dx);
+          else sp.x = sp.__bsmmaBaseX + dx;
+          if (typeof sp.set_y === "function") sp.set_y(sp.__bsmmaBaseY + dy);
+          else sp.y = sp.__bsmmaBaseY + dy;
+        }
+      }
       Engine.prototype.postUpdate = function (a) {
         var now = Date.now();
         var inFight = false;
         try { inFight = isFightScene(Script); } catch (e) {}
         if (inFight) {
           state._wasInFightAudio = true;
-          // Apply per-fighter custom limb offsets & body build scale (from Big Shot MMA Studio!)
-          // Pure visual sprite offset/scale (zero Box2D physics side effects!)
+          // Apply per-fighter custom limb offsets & body build scale (cached per fighter & sprite)
           try {
             var gaL = Engine && Engine.engine ? Engine.engine : null;
-            var regFs = (window.BSMMA_REGISTRY && Array.isArray(window.BSMMA_REGISTRY.fighters)) ? window.BSMMA_REGISTRY.fighters : [];
-            if (gaL && regFs.length) {
+            var regFs = (window.BSMMA_REGISTRY && Array.isArray(window.BSMMA_REGISTRY.fighters)) ? window.BSMMA_REGISTRY.fighters : null;
+            if (gaL && regFs && regFs.length) {
               var p1EId = Number(gaL.getGameAttribute("Player1Character") || 0);
               var p2EId = Number(gaL.getGameAttribute("player2Character") || 0);
-              var f1Reg = regFs.find(function (f) { return Number(f.p1EngineId) === p1EId; });
-              var f2Reg = regFs.find(function (f) { return Number(f.p2EngineId) === p2EId; });
-              var applySideLimbs = function (fReg, isP1Side) {
-                if (!fReg || (!fReg.limbOffsets && !fReg.bodyScale)) return;
-                var offs = fReg.limbOffsets || {};
-                var bs = fReg.bodyScale || { x: 1, y: 1 };
-                var bx = Math.max(0.65, Math.min(1.45, Number(bs.x || 1)));
-                var by = Math.max(0.75, Math.min(1.35, Number(bs.y || 1)));
-                var dir = isP1Side ? 1 : -1;
-                var map = isP1Side
-                  ? [[0,"torso"],[6,"head"],[2,"front_upper_arm"],[14,"front_forearm"],[64,"back_upper_arm"],[76,"back_forearm"],[18,"front_thigh"],[20,"front_shin"],[74,"back_thigh"],[72,"back_shin"]]
-                  : [[8,"torso"],[12,"head"],[10,"front_upper_arm"],[16,"front_forearm"],[66,"back_upper_arm"],[81,"back_forearm"],[24,"front_thigh"],[85,"front_shin"],[83,"back_thigh"],[26,"back_shin"]];
-                for (var mi = 0; mi < map.length; mi++) {
-                  var act = getFirstActor(Script, map[mi][0]);
-                  if (!act || !act.currSprite) continue;
-                  var o = offs[map[mi][1]] || {};
-                  var dx = (Number(o.dx) || 0) * dir;
-                  var dy = Number(o.dy) || 0;
-                  var sc = Math.max(0.5, Math.min(1.6, Number(o.scale || 1)));
-                  var sp = act.currSprite;
-                  if (typeof sp.set_scaleX === "function") sp.set_scaleX(bx * sc);
-                  else sp.scaleX = bx * sc;
-                  if (typeof sp.set_scaleY === "function") sp.set_scaleY(by * sc);
-                  else sp.scaleY = by * sc;
-                  // Store base local sprite position once so dx/dy never accumulates!
-                  if (typeof sp.__bsmmaBaseX !== "number") sp.__bsmmaBaseX = typeof sp.get_x === "function" ? sp.get_x() : (sp.x || 0);
-                  if (typeof sp.__bsmmaBaseY !== "number") sp.__bsmmaBaseY = typeof sp.get_y === "function" ? sp.get_y() : (sp.y || 0);
-                  if (typeof sp.set_x === "function") sp.set_x(sp.__bsmmaBaseX + dx);
-                  else sp.x = sp.__bsmmaBaseX + dx;
-                  if (typeof sp.set_y === "function") sp.set_y(sp.__bsmmaBaseY + dy);
-                  else sp.y = sp.__bsmmaBaseY + dy;
-                }
-              };
-              applySideLimbs(f1Reg, true);
-              applySideLimbs(f2Reg, false);
+              var changed = (p1EId !== _limbCacheP1Id || p2EId !== _limbCacheP2Id);
+              if (changed) {
+                _limbCacheP1Id = p1EId;
+                _limbCacheP2Id = p2EId;
+                _limbCacheF1 = regFs.find(function (f) { return Number(f.p1EngineId) === p1EId; }) || null;
+                _limbCacheF2 = regFs.find(function (f) { return Number(f.p2EngineId) === p2EId; }) || null;
+              }
+              if (changed || (++_limbTick & 7) === 0) {
+                if (_limbCacheF1) applySideLimbsCached(_limbCacheF1, true, "p1:" + p1EId);
+                if (_limbCacheF2) applySideLimbsCached(_limbCacheF2, false, "p2:" + p2EId);
+              }
             }
           } catch (e) {}
 
@@ -3900,7 +3921,28 @@
           state._lastKdBtnHidden = null;
           if (state._wasInFightAudio) {
             state._wasInFightAudio = false;
+            window.__FIGHT_LAUNCH_GRACE_UNTIL__ = 0;
+            stopVictoryRoarAudio();
+            if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.cleanup === "function") {
+              window.BSMMA_GRAPPLING.cleanup();
+            }
             if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
+            if (Engine && Engine.engine && typeof Engine.engine.unpause === "function") {
+              try { Engine.engine.unpause(); } catch (e) {}
+            }
+            // Leaving a fight early (e.g. Pause -> Home) must IMMEDIATELY open the modern Main Menu
+            // so the legacy Stencyl Title screen is NEVER shown or stuck!
+            var posterElEx = document.getElementById("bsmma-event-poster-overlay");
+            var anyUiOpen = !!(window.__POST_FIGHT_STATS_OPEN__ || window.__TALE_OF_TAPE_OPEN__ ||
+              window.__STORY_CAREER_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__MODES_HUB_OPEN__ ||
+              window.__ONLINE_HUB_OPEN__ || (posterElEx && posterElEx.classList.contains("visible")));
+            if (!anyUiOpen) {
+              if (window.__ONLINE_FIGHT_ACTIVE__ && window.BSMMA_ONLINE_UI) {
+                window.BSMMA_ONLINE_UI.exitOnlineFightToRoom();
+              } else if (window.BSMMA_MENU && typeof window.BSMMA_MENU.showMainMenuImmediate === "function") {
+                window.BSMMA_MENU.showMainMenuImmediate();
+              }
+            }
           }
         }
         var modalOpen = !!(window.__MODES_HUB_OPEN__ || window.__STORY_CAREER_OPEN__ ||
@@ -4217,6 +4259,12 @@
       RefCount.prototype.init = function () {
         var self = this;
         var ga = Engine.engine;
+        // Never allow RefCount to run during/after a grappling finish (G&P TKO / Submission) or Post-Fight Stats!
+        if ((window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive()) || state.subFinishTimer || window.__POST_FIGHT_STATS_OPEN__) {
+          state.activeRefCount = null;
+          try { Script.recycleActor(self.actor); } catch (e) {}
+          return;
+        }
         state.activeRefCount = this;
 
         this._Count = 1;
@@ -4229,6 +4277,13 @@
         var p2Out = !!ga.getGameAttribute("p2out");
         var diff  = Number(ga.getGameAttribute("DifficultyLevel") || 2);
         var round = Number(ga.getGameAttribute("Round") || 1);
+
+        // MMA Mode: Knockdown skips the 10-count and leaps the attacker directly into Full Mount (G&P)!
+        // Keep the classic 10-count for Boxing & Kickboxing modes!
+        if ((p1Out !== p2Out) && tryMmaKnockdownJumpMount(Script, Engine, p2Out ? 2 : 1)) {
+          try { Script.recycleActor(self.actor); } catch (e) {}
+          return;
+        }
 
         if (p1Out) {
           ga.gameAttributes.h.P1PunchAccum = Number(ga.getGameAttribute("P1PunchAccum") || 0) + 50;
@@ -4406,13 +4461,15 @@
       state.activeRefCount = null;
       var res = origP1Init.apply(this, arguments);
       var self = this;
+      try { ensureV2KickLimbs(true, Number(Engine.engine.getGameAttribute("Player1Character") || 1)); } catch (e) {}
       this.addListener(this.actor.whenDrawing, function (g) {
         if (!USE_PROCEDURAL_KICK_OVERLAY || !state.p1Kick || !actorAlive(self.actor) || Engine.engine.getGameAttribute("P1out")) return;
         var p1Char = Number(Engine.engine.getGameAttribute("Player1Character") || 1);
-        var shortsIdx = Engine.engine.getGameAttribute("Exhibition") ? 0 : Number(Engine.engine.getGameAttribute("Shorts") || 0);
-        var bmp = getKickFrameBitmap(BitmapData, true, p1Char, shortsIdx, state.p1Kick.kind, state.p1Kick.frame, getFighterConfig(true, Engine));
-        g.alpha = 1;
-        g.drawImage(bmp, 20, -12, 0);
+        var v2 = getV2KickFrameBitmap(BitmapData, true, p1Char, state.p1Kick.kind, state.p1Kick);
+        if (v2 && v2.bmp) {
+          g.alpha = 1;
+          g.drawImage(v2.bmp, -v2.ox, -v2.oy, 0);
+        }
       });
       return res;
     };
@@ -4420,9 +4477,17 @@
     var origP1Upd = AE0.prototype._event_Updated;
     AE0.prototype._event_Updated = function () {
       if (window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive()) return;
+      var gaPre = Engine.engine;
+      if (gaPre && (gaPre.getGameAttribute("P1out") || gaPre.getGameAttribute("p2out"))) {
+        if (tryMmaKnockdownJumpMount(Script, Engine, gaPre.getGameAttribute("p2out") ? 2 : 1)) return;
+      }
       var res = origP1Upd.apply(this, arguments);
       var ga = Engine.engine;
       var p1Out = !!ga.getGameAttribute("P1out");
+      var p2OutNow = !!ga.getGameAttribute("p2out");
+      if (p1Out || p2OutNow) {
+        if (tryMmaKnockdownJumpMount(Script, Engine, p2OutNow ? 2 : 1)) return;
+      }
       var isStun = !!ga.getGameAttribute("P1Stun");
       var roundOver = !!ga.getGameAttribute("RoundOver");
 
@@ -4615,13 +4680,15 @@
           var hpBefore = Number(ga.getGameAttribute("P1HP") || 0);
           var wasPowerPunch = !!(ga.getGameAttribute("Cross2") || ga.getGameAttribute("UppercutL2") || ga.getGameAttribute("UppercutR2"));
           var prevCol = this._collision;
-          // On Online Guest, pad HP by +50 during origP1HeadHit so Stencyl NEVER spawns a fake local
-          // Referee (type 175) or schedules a fake fightOver ("NEXT" button) — Host's {t:"drop"} is sole authority!
+          // On Online Guest OR MMA Mode (where knockdowns jump to mount instead of boxing 10-count),
+          // pad HP by +50 during origP1HeadHit so Stencyl NEVER runs its native ragdoll/slow-mo/broken-leg-joint KO!
           var guestPad1 = (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest" && !allowHostDrop && !ga.getGameAttribute("P1out"));
-          if (guestPad1) ga.gameAttributes.h.P1HP = Number(ga.getGameAttribute("P1HP") || 1) + 50;
+          var mmaPad1 = !(emF && (emF.boxingMode || emF.kickboxingMode || emF.noGrappling || emF.sparring)) && !ga.getGameAttribute("P1out") && Script.getCurrentSceneName() !== "Tutorial";
+          var doPad1 = guestPad1 || mmaPad1;
+          if (doPad1) ga.gameAttributes.h.P1HP = Number(ga.getGameAttribute("P1HP") || 1) + 50;
           var res = origP1HeadHit.apply(this, arguments);
-          if (guestPad1) {
-            ga.gameAttributes.h.P1HP = Math.max(1, Number(ga.getGameAttribute("P1HP") || 51) - 50);
+          if (doPad1) {
+            ga.gameAttributes.h.P1HP = Math.max(guestPad1 ? 1 : 0, Number(ga.getGameAttribute("P1HP") || 51) - 50);
             this._RandomShockKO = 999;
           }
           if (!prevCol && this._collision && !ga.getGameAttribute("P1out") &&
@@ -4677,7 +4744,7 @@
                 return res;
               }
             }
-            if (wasStun && !p1Blocking) {
+            if ((Number(ga.getGameAttribute("P1HP") || 0) <= 0 && !guestPad1) || (wasStun && !p1Blocking)) {
               dropFighterP1(Script, Engine, this);
             }
           }
@@ -4786,13 +4853,15 @@
       }
 
       var self = this;
+      try { ensureV2KickLimbs(false, Number(Engine.engine.getGameAttribute("player2Character") || 1)); } catch (e) {}
       this.addListener(this.actor.whenDrawing, function (g) {
         if (!USE_PROCEDURAL_KICK_OVERLAY || !state.p2Kick || !actorAlive(self.actor) || Engine.engine.getGameAttribute("p2out")) return;
         var p2Char = Number(Engine.engine.getGameAttribute("player2Character") || 1);
-        var bmp = getKickFrameBitmap(BitmapData, false, p2Char, 0, state.p2Kick.kind, state.p2Kick.frame, getFighterConfig(false, Engine));
-        g.alpha = 1;
-        // Exact horizontal mirror of P1's (20, -12): torsoW(100) - kickW(176) - 20 = -96
-        g.drawImage(bmp, -96, -12, 0);
+        var v2 = getV2KickFrameBitmap(BitmapData, false, p2Char, state.p2Kick.kind, state.p2Kick);
+        if (v2 && v2.bmp) {
+          g.alpha = 1;
+          g.drawImage(v2.bmp, -v2.ox, -v2.oy, 0);
+        }
       });
       return res;
     };
@@ -4813,9 +4882,17 @@
     var p2UpdKey = AE8.prototype._event_Updating ? "_event_Updating" : "_event_Updated";
     AE8.prototype[p2UpdKey] = function () {
       if (window.BSMMA_GRAPPLING && window.BSMMA_GRAPPLING.isGrapplingActive()) return;
+      var gaPre2 = Engine.engine;
+      if (gaPre2 && (gaPre2.getGameAttribute("p2out") || gaPre2.getGameAttribute("P1out"))) {
+        if (tryMmaKnockdownJumpMount(Script, Engine, gaPre2.getGameAttribute("p2out") ? 2 : 1)) return;
+      }
       var res = origP2Upd ? origP2Upd.apply(this, arguments) : undefined;
       var ga = Engine.engine;
       var p2Out = !!ga.getGameAttribute("p2out");
+      var p1OutNow2 = !!ga.getGameAttribute("P1out");
+      if (p2Out || p1OutNow2) {
+        if (tryMmaKnockdownJumpMount(Script, Engine, p2Out ? 2 : 1)) return;
+      }
       var isStun = !!ga.getGameAttribute("P2Stuned");
       var roundOver = !!ga.getGameAttribute("RoundOver");
 
@@ -5154,13 +5231,15 @@
           var hpBefore = Number(ga.getGameAttribute("P2HP") || 0);
           var wasPowerPunch = !!(ga.getGameAttribute("Cross") || ga.getGameAttribute("UpperCutL") || ga.getGameAttribute("UppercutR"));
           var prevCol = this._collision;
-          // On Online Guest, pad HP by +50 during origP2HeadHit so Stencyl NEVER spawns a fake local
-          // Referee (type 175) or schedules a fake fightOver ("NEXT" button) — Host's {t:"drop"} is sole authority!
+          // On Online Guest OR MMA Mode (where knockdowns jump to mount instead of boxing 10-count),
+          // pad HP by +50 during origP2HeadHit so Stencyl NEVER runs its native ragdoll/slow-mo/broken-leg-joint KO!
           var guestPad2 = (window.__ONLINE_FIGHT_ACTIVE__ && window.__ONLINE_ROLE__ === "guest" && !allowHostDrop && !ga.getGameAttribute("p2out"));
-          if (guestPad2) ga.gameAttributes.h.P2HP = Number(ga.getGameAttribute("P2HP") || 1) + 50;
+          var mmaPad2 = !(emF && (emF.boxingMode || emF.kickboxingMode || emF.noGrappling || emF.sparring)) && !ga.getGameAttribute("p2out") && Script.getCurrentSceneName() !== "Tutorial";
+          var doPad2 = guestPad2 || mmaPad2;
+          if (doPad2) ga.gameAttributes.h.P2HP = Number(ga.getGameAttribute("P2HP") || 1) + 50;
           var res = origP2HeadHit.apply(this, arguments);
-          if (guestPad2) {
-            ga.gameAttributes.h.P2HP = Math.max(1, Number(ga.getGameAttribute("P2HP") || 51) - 50);
+          if (doPad2) {
+            ga.gameAttributes.h.P2HP = Math.max(guestPad2 ? 1 : 0, Number(ga.getGameAttribute("P2HP") || 51) - 50);
             this._RandomShockKO = 999;
           }
           if (!prevCol && this._collision && !ga.getGameAttribute("p2out") &&
@@ -5277,14 +5356,23 @@
     }
 
     function layoutMainMenu() {
-      // Hide legacy Stencyl main menu buttons so stripped-down menu-controller handles menu UI cleanly
+      // Legacy Stencyl Title scene should NEVER be visible — hide its actors & immediately show the modern Main Menu!
       [1, 7, 8].forEach(function (aid) {
         try {
           var a = Script.getActor(aid);
           if (a && actorAlive(a)) { a.setX(-9999); a.setY(-9999); }
         } catch (e) {}
       });
-      if (window.BSMMA_MENU && typeof window.BSMMA_MENU.setMainMenuVisible === "function") {
+      var posterElM = document.getElementById("bsmma-event-poster-overlay");
+      var busyOverlay = !!(window.__TITLE_SPLASH_OPEN__ || window.__POST_FIGHT_STATS_OPEN__ || window.__TALE_OF_TAPE_OPEN__ ||
+        window.__STORY_CAREER_OPEN__ || window.__GRAND_PRIX_OPEN__ || window.__PRIDE_WHEEL_OPEN__ || window.__MODES_HUB_OPEN__ ||
+        window.__ONLINE_HUB_OPEN__ || (Date.now() < (state.gpSuppressAbortUntil || 0)) ||
+        (posterElM && posterElM.classList.contains("visible")));
+      if (!busyOverlay && Date.now() >= (window.__FIGHT_LAUNCH_GRACE_UNTIL__ || 0)) {
+        if (window.BSMMA_MENU && typeof window.BSMMA_MENU.showMainMenuImmediate === "function") {
+          window.BSMMA_MENU.showMainMenuImmediate();
+        }
+      } else if (!busyOverlay && !window.__TITLE_SPLASH_OPEN__ && window.BSMMA_MENU && typeof window.BSMMA_MENU.setMainMenuVisible === "function") {
         window.BSMMA_MENU.setMainMenuVisible(true);
       }
     }
@@ -5366,7 +5454,7 @@
         if (!state.storyFinishQueued) {
           window.__STORY_FIGHT_ACTIVE__ = null;
         }
-        if (!state.gpFinishQueued) {
+        if (!state.gpFinishQueued && Date.now() >= (state.gpSuppressAbortUntil || 0) && !window.__GRAND_PRIX_OPEN__ && !window.__PRIDE_WHEEL_OPEN__) {
           window.__GRAND_PRIX_FIGHT__ = null;
           // Anti-cheat: quitting a Grand Prix fight via Pause -> Home forfeits & resets the run!
           if (typeof window.abortGrandPrixRun === "function") {
@@ -5736,6 +5824,10 @@
           state.gpFinishQueued = true;
           var gpResult = buildPostFightResult(se11Beh);
           launchPostFightStatsThen(se11Beh, gpResult, function () {
+            // Suppress SE3's Pause->Home anti-cheat abort while returning to the PRIDE Grand Prix wheel!
+            state.gpSuppressAbortUntil = Date.now() + 2500;
+            window.__PRIDE_WHEEL_OPEN__ = true;
+            window.__GRAND_PRIX_OPEN__ = true;
             state.gpFinishQueued = false;
             window.__GRAND_PRIX_FIGHT__ = null;
             if (typeof window.exitFightToMenuScene === "function") window.exitFightToMenuScene();
@@ -7457,6 +7549,13 @@
   // ==================== FIGHT NOW & STORY CAREER RUNNER (1P VS CPU & 2P VERSUS) ====================
   window.startCustomFight = function (p1Char, p2Char, difficulty, venue, twoPlayer, opts) {
     opts = opts || {};
+    if (window.__BSMMA_VICTORY_ROAR__) {
+      try {
+        window.__BSMMA_VICTORY_ROAR__.pause();
+        window.__BSMMA_VICTORY_ROAR__.currentTime = 0;
+      } catch (e) {}
+      window.__BSMMA_VICTORY_ROAR__ = null;
+    }
     if (!opts._skipTape && typeof window.showTaleOfTheTape === "function") {
       var runTape = function () {
         if (window.BSMMA_MENU && typeof window.BSMMA_MENU.hideAllMenusForFight === "function") {
@@ -7492,6 +7591,21 @@
           if (opts.extraMode && opts.extraMode.boxingMode) extraBoutTitle = "CLASSIC BOXING MAIN EVENT";
           else if (opts.extraMode && opts.extraMode.kickboxingMode) extraBoutTitle = "KICKBOXING MAIN EVENT";
           else if (opts.extraMode && opts.extraMode.sparring) extraBoutTitle = "SPARRING SESSION";
+          var posterItsTime = opts.itsTimeAudio || null;
+          if ((!posterItsTime || posterItsTime.ended) && !window.__BSMMA_MUTED__) {
+            try {
+              if (window.BSMMA_MUSIC && typeof window.BSMMA_MUSIC.setFightSuppressed === "function") {
+                window.BSMMA_MUSIC.setFightSuppressed(true);
+              }
+              var itSrc = (window.__FILE_ASSETS__ && window.__FILE_ASSETS__["assets/audio/its_time.mp3"])
+                ? window.__FILE_ASSETS__["assets/audio/its_time.mp3"]
+                : "./assets/audio/its_time.mp3";
+              posterItsTime = new Audio(itSrc);
+              posterItsTime.volume = 0.92;
+              var itp = posterItsTime.play();
+              if (itp && typeof itp.catch === "function") itp.catch(function () {});
+            } catch (e) { posterItsTime = null; }
+          }
           window.showFightEventPoster({
             p1Char: p1Char,
             p2Char: p2Char,
@@ -7503,7 +7617,7 @@
             isTitle: !!sb.isTitle,
             isGoat: !!sb.isGoat,
             isRival: !!sb.isRival,
-            itsTimeAudio: opts.itsTimeAudio || null
+            itsTimeAudio: posterItsTime
           }, function () {
             // Mounted right behind solid full-screen white -> white fades away smoothly to reveal Tale of the Tape!
             runTape();

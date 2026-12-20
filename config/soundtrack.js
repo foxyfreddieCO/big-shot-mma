@@ -33,8 +33,8 @@ window.BSMMA_SOUNDTRACK = [
     "file": "assets/audio/soundtrack/50_cent_many_men_1_.mp3"
   },
   {
-    "title": "6",
-    "artist": "CUSTOM TRACK",
+    "title": "It\u2019s Been So Long",
+    "artist": "The Living Tombstone",
     "file": "assets/audio/soundtrack/6.mp3"
   }
 ];

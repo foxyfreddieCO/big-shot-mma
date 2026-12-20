@@ -4,7 +4,8 @@
 
 #bsmma-music-pill {
   position: fixed;
-  top: 12px;
+  top: auto;
+  bottom: max(12px, env(safe-area-inset-bottom, 12px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 820;
@@ -122,12 +123,13 @@
 /* Compact mobile & phone-landscape music pill so it never crowds top bars */
 @media (max-width: 960px), (max-height: 520px), (pointer: coarse) {
   #bsmma-music-pill {
-    top: 6px;
+    top: auto;
+    bottom: max(6px, env(safe-area-inset-bottom, 6px));
     gap: 7px;
     padding: 3px 8px 3px 7px;
     border-width: 1.5px;
     transform: translateX(-50%) scale(0.82);
-    transform-origin: top center;
+    transform-origin: bottom center;
   }
   .mp-eq {
     width: 11px;

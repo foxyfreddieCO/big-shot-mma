@@ -433,6 +433,8 @@
   };
 
   window.onGrandPrixFightComplete = function (result) {
+    window.__PRIDE_WHEEL_OPEN__ = true;
+    window.__GRAND_PRIX_OPEN__ = true;
     var won = !!(result && result.won);
     if (!won) {
       gpState.phase = "eliminated";

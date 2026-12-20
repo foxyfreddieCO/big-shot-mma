@@ -72,7 +72,9 @@ window.BSMMA_REGISTRY = {
       "bodyScale": {
         "x": 1,
         "y": 1
-      }
+      },
+      "heightScale": 1,
+      "stance": "orthodox"
     },
     {
       "id": "fighter_02",
@@ -145,7 +147,9 @@ window.BSMMA_REGISTRY = {
       "bodyScale": {
         "x": 1,
         "y": 1
-      }
+      },
+      "heightScale": 1,
+      "stance": "orthodox"
     },
     {
       "id": "fighter_03",
@@ -216,7 +220,9 @@ window.BSMMA_REGISTRY = {
       "bodyScale": {
         "x": 1,
         "y": 1
-      }
+      },
+      "heightScale": 1,
+      "stance": "orthodox"
     },
     {
       "id": "fighter_04",
@@ -288,7 +294,9 @@ window.BSMMA_REGISTRY = {
         "x": 1,
         "y": 1
       },
-      "rating": 4.5
+      "rating": 4.5,
+      "heightScale": 1,
+      "stance": "orthodox"
     },
     {
       "id": "fighter_05",
@@ -361,7 +369,9 @@ window.BSMMA_REGISTRY = {
       "bodyScale": {
         "x": 1,
         "y": 1
-      }
+      },
+      "heightScale": 1,
+      "stance": "orthodox"
     },
     {
       "id": "fighter_06",

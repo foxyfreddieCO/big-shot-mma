@@ -14,18 +14,33 @@
   var waitQueue = [];
   var dataUrlCache = {};
 
+  function loadGlyphsFromGameFonts() {
+    var gf = (typeof window !== "undefined" && window.GAME_FONTS && window.GAME_FONTS["80"]) ? window.GAME_FONTS["80"] : null;
+    if (!gf || !gf.glyphs) return false;
+    lineHeight = gf.lineHeight || 23;
+    Object.keys(gf.glyphs).forEach(function (k) {
+      var arr = gf.glyphs[k];
+      if (!arr || arr.length < 7) return;
+      glyphMap[parseInt(k, 10)] = {
+        x: arr[0], y: arr[1], w: arr[2], h: arr[3], xo: arr[4], yo: arr[5], xa: arr[6]
+      };
+    });
+    return true;
+  }
+
   function loadFont(cb) {
-    if (fontReady) { cb(); return; }
-    waitQueue.push(cb);
+    if (fontReady) { if (cb) cb(); return; }
+    if (cb) waitQueue.push(cb);
     if (fontLoading) return;
     fontLoading = true;
 
-    var loadedXml = null;
+    var glyphsReady = loadGlyphsFromGameFonts();
+    var loadedXml = glyphsReady ? "__SYNC__" : null;
     var loadedImg = null;
 
     function maybeDone() {
       if (!loadedXml || !loadedImg) return;
-      parseFntXml(loadedXml);
+      if (loadedXml !== "__SYNC__") parseFntXml(loadedXml);
       fontImg = loadedImg;
       fontReady = true;
       var q = waitQueue.slice();
@@ -33,16 +48,28 @@
       q.forEach(function (fn) { try { fn(); } catch (e) {} });
     }
 
-    fetch("./assets/UI/font-80.fnt")
-      .then(function (r) { return r.text(); })
-      .then(function (txt) { loadedXml = txt; maybeDone(); })
-      .catch(function () { fontLoading = false; });
+    if (!glyphsReady) {
+      fetch("./assets/UI/font-80.fnt")
+        .then(function (r) { return r.text(); })
+        .then(function (txt) { loadedXml = txt; maybeDone(); })
+        .catch(function () { fontLoading = false; });
+    }
 
     var im = new Image();
     im.onload = function () { loadedImg = im; maybeDone(); };
     im.onerror = function () { fontLoading = false; };
-    im.src = "./assets/UI/font-80.png";
+    var offlineSrc = (typeof window !== "undefined" && window.__FILE_ASSETS__ && window.__FILE_ASSETS__["assets/UI/font-80.png"])
+      ? window.__FILE_ASSETS__["assets/UI/font-80.png"]
+      : null;
+    im.src = offlineSrc || "./assets/UI/font-80.png";
+    if (im.complete && im.naturalWidth > 0) {
+      loadedImg = im;
+      maybeDone();
+    }
   }
+
+  // Eagerly preload font-80 right at script boot so Title Splash & Main Menu text appear INSTANTLY!
+  loadFont(null);
 
   function parseFntXml(xmlText) {
     var lhMatch = xmlText.match(/lineHeight="(\d+)"/);
