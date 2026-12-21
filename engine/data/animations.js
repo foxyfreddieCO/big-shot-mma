@@ -585,6 +585,91 @@
         "rear_arm.up": [[0, -132], [8, -144, "out"], [16, -132], [24, -142, "out"], [32, -132]],
         "rear_arm.fo": [[0, 68], [8, 80, "out"], [16, 68], [24, 78, "out"], [32, 68]]
       }
+    },
+    // ---- Story Mode Press Conference, Face-Off & Post-Fight Interview ----
+    story_press_sit: {
+      id: "story_press_sit", frames: 30, loop: true,
+      tracks: {
+        "root.y": [[0, 22], [15, 24, "inOut"], [30, 22]],
+        "torso": [[0, 6], [15, 9, "inOut"], [30, 6]],
+        "head": [[0, -4], [15, -1, "inOut"], [30, -4]],
+        "lead_arm.up": [[0, -18], [15, -14, "inOut"], [30, -18]],
+        "lead_arm.fo": [[0, 42], [15, 38, "inOut"], [30, 42]],
+        "rear_arm.up": [[0, -12], [15, -16, "inOut"], [30, -12]],
+        "rear_arm.fo": [[0, 36], [15, 40, "inOut"], [30, 36]],
+        "lead_leg.rot": [[0, -78], [30, -78]],
+        "rear_leg.rot": [[0, -70], [30, -70]]
+      }
+    },
+    story_press_talk: {
+      id: "story_press_talk", frames: 24, loop: true,
+      tracks: {
+        "root.y": [[0, 22], [8, 19, "out"], [16, 23, "inOut"], [24, 22]],
+        "torso": [[0, 10], [8, 18, "out"], [16, 8, "inOut"], [24, 10]],
+        "head": [[0, -2], [6, 10, "out"], [14, -8, "inOut"], [24, -2]],
+        "lead_arm.up": [[0, -24], [8, -56, "out"], [16, -28, "inOut"], [24, -24]],
+        "lead_arm.fo": [[0, 34], [8, 12, "out"], [16, 40, "inOut"], [24, 34]],
+        "rear_arm.up": [[0, -14], [12, -26, "inOut"], [24, -14]],
+        "rear_arm.fo": [[0, 38], [12, 26, "inOut"], [24, 38]],
+        "lead_leg.rot": [[0, -78], [24, -78]],
+        "rear_leg.rot": [[0, -70], [24, -70]]
+      }
+    },
+    story_press_stand: {
+      id: "story_press_stand", frames: 18, loop: false,
+      tracks: {
+        "root.y": [[0, 22], [10, 6, "out"], [18, 0, "out"]],
+        "torso": [[0, 8], [8, 14, "out"], [18, 0, "out"]],
+        "head": [[0, -4], [18, -2, "out"]],
+        "lead_arm.up": [[0, -18], [9, 6, "out"], [18, 12, "out"]],
+        "lead_arm.fo": [[0, 42], [18, 16, "out"]],
+        "rear_arm.up": [[0, -12], [18, 16, "out"]],
+        "rear_arm.fo": [[0, 36], [18, 14, "out"]],
+        "lead_leg.rot": [[0, -78], [12, -20, "out"], [18, 0, "out"]],
+        "rear_leg.rot": [[0, -70], [12, -16, "out"], [18, 0, "out"]]
+      }
+    },
+    story_faceoff_idle: {
+      id: "story_faceoff_idle", frames: 30, loop: true,
+      tracks: {
+        "root.y": [[0, 0], [15, -2, "inOut"], [30, 0]],
+        "torso": [[0, -4], [15, -1, "inOut"], [30, -4]],
+        "head": [[0, -6], [15, -10, "inOut"], [30, -6]],
+        "lead_arm.up": [[0, 14], [15, 10, "inOut"], [30, 14]],
+        "lead_arm.fo": [[0, 18], [15, 14, "inOut"], [30, 18]],
+        "rear_arm.up": [[0, 18], [15, 14, "inOut"], [30, 18]],
+        "rear_arm.fo": [[0, 16], [15, 12, "inOut"], [30, 16]],
+        "lead_leg.rot": [[0, -5], [30, -5]],
+        "rear_leg.rot": [[0, 5], [30, 5]]
+      }
+    },
+    story_faceoff_shove: {
+      id: "story_faceoff_shove", frames: 20, loop: false,
+      tracks: {
+        "root.x": [[0, 0], [6, 22, "snap"], [12, 16, "out"], [20, 0, "out"]],
+        "torso": [[0, -4], [6, 18, "snap"], [12, 8, "out"], [20, -4, "out"]],
+        "head": [[0, -6], [6, 8, "snap"], [20, -6]],
+        "lead_arm.up": [[0, 14], [6, -72, "snap"], [12, -48, "out"], [20, 14, "out"]],
+        "lead_arm.fo": [[0, 18], [6, 6, "snap"], [20, 18]],
+        "rear_arm.up": [[0, 18], [6, -64, "snap"], [12, -40, "out"], [20, 18, "out"]],
+        "rear_arm.fo": [[0, 16], [6, 8, "snap"], [20, 16]],
+        "lead_leg.rot": [[0, -5], [6, -18, "snap"], [20, -5]],
+        "rear_leg.rot": [[0, 5], [6, 20, "snap"], [20, 5]]
+      }
+    },
+    story_interview_mic: {
+      id: "story_interview_mic", frames: 28, loop: true,
+      tracks: {
+        "root.y": [[0, 0], [14, -3, "inOut"], [28, 0]],
+        "torso": [[0, -2], [14, 4, "inOut"], [28, -2]],
+        "head": [[0, -4], [14, 6, "inOut"], [28, -4]],
+        "lead_arm.up": [[0, -42], [14, -54, "inOut"], [28, -42]],
+        "lead_arm.fo": [[0, -34], [14, -44, "inOut"], [28, -34]],
+        "rear_arm.up": [[0, -118], [14, -138, "inOut"], [28, -118]],
+        "rear_arm.fo": [[0, 14], [14, 4, "inOut"], [28, 14]],
+        "lead_leg.rot": [[0, -4], [28, -4]],
+        "rear_leg.rot": [[0, 6], [28, 6]]
+      }
     }
   };
 

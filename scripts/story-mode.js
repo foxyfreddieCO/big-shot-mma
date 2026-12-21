@@ -9,8 +9,30 @@
 (function () {
   "use strict";
 
-  var SAVE_KEY = "bsmma_story_career_v2";
-  var LEGACY_SAVE_KEY = "bsmma_career_v2";
+  var SAVE_KEY_PREFIX = "bsmma_story_career_slot_";
+  var LEGACY_SAVE_KEY = "bsmma_story_career_v2";
+  var ACTIVE_SLOT_KEY = "bsmma_story_active_slot";
+  var activeSlot = 1;
+  try {
+    var svSlot = Number(localStorage.getItem(ACTIVE_SLOT_KEY) || 1);
+    if (svSlot >= 1 && svSlot <= 3) activeSlot = svSlot;
+  } catch (e) {}
+  function getSlotKey(slotNum) { return SAVE_KEY_PREFIX + (slotNum || activeSlot); }
+
+  var GYMS = [
+    { id: "none",      name: "INDEPENDENT",      bonus: "Standard drill costs",                    discountStats: [] },
+    { id: "striking",  name: "STRIKING LAB",     bonus: "-25% Power & Kick drills",                discountStats: ["power", "kick"] },
+    { id: "wrestling", name: "WRESTLING ACAD.",  bonus: "-25% Wrestling & Chin drills",            discountStats: ["wrestling", "chin"] },
+    { id: "bjj",       name: "GRACIE BJJ DOJO",  bonus: "-25% BJJ & Guard drills",                 discountStats: ["jiujitsu", "guard"] }
+  ];
+
+  var PERKS = [
+    { id: "none",            name: "NONE",            unlockText: "Always unlocked",    check: function () { return true; } },
+    { id: "ko_artist",       name: "KO ARTIST",       unlockText: "Unlock: 3 KOs",      check: function (s) { return (s.kos || 0) >= 3; } },
+    { id: "iron_chin",       name: "IRON CHIN",       unlockText: "Unlock: 3 Wins",     check: function (s) { return (s.wins || 0) >= 3; } },
+    { id: "counter_striker", name: "COUNTER STRIKER", unlockText: "Unlock: 5 Wins",     check: function (s) { return (s.wins || 0) >= 5; } },
+    { id: "sub_ace",         name: "SUBMISSION ACE",  unlockText: "Unlock: 6 Wins",     check: function (s) { return (s.wins || 0) >= 6; } }
+  ];
 
   var BACKGROUNDS = [
     {
@@ -52,42 +74,49 @@
     { id: 6, name: "ACT VI: CHAMP ERA",         color: "#facc15", bg: "./assets/story/story_belt.png",   intro: "Heavy lies the crown. Defend the belt against legends in PRIDE, the Colosseum, and the biggest superfights on earth." }
   ];
 
-  // 18-Bout Campaign mapped 100% to our 20 parity fighters (by slug) and 8 valid venues
+  // 18-Bout Campaign: Procedural CAF fighters for early regional/TUF bouts + curated Big-Name placement!
   var STORY_BOUTS = [
-    // Act I: Streetbeefs Backyard
-    { num: 1,  act: 1, oppSlug: "death_sentence",       venue: "streetbeefs", diff: 1, hpBonus: -6, title: "BACKYARD DEBUT",         purse: 1200,  rankAfter: null },
-    { num: 2,  act: 1, oppSlug: "jesus_sanchez",        venue: "streetbeefs", diff: 1, hpBonus: -2, title: "SATAN'S BACKYARD BRAWL", purse: 1800,  rankAfter: null },
-    { num: 3,  act: 1, oppSlug: "clubber_payne",        venue: "streetbeefs", diff: 1, hpBonus: 2,  title: "YARD KING SHOWDOWN",     purse: 2600,  rankAfter: null },
-    // Act II: Regional & Global Pro Circuit
-    { num: 4,  act: 2, oppSlug: "marcel_leonet",        venue: "vegas",       diff: 1, hpBonus: 4,  title: "VEGAS ROOFTOP PRO DEBUT", purse: 4000,  rankAfter: 15 },
-    { num: 5,  act: 2, oppSlug: "carl_lewison",         venue: "tokyo",       diff: 2, hpBonus: 4,  title: "TOKYO UNDERCARD CLASH",   purse: 5200,  rankAfter: 14 },
-    { num: 6,  act: 2, oppSlug: "joseph_kotey",         venue: "vegas",       diff: 2, hpBonus: 6,  title: "ROOFTOP CO-MAIN",         purse: 6800,  rankAfter: 13 },
-    // Act III: TUF APEX
-    { num: 7,  act: 3, oppSlug: "frankie_herring",      venue: "tuf",         diff: 2, hpBonus: 6,  title: "TUF QUARTERFINAL",        purse: 8500,  rankAfter: 12 },
-    { num: 8,  act: 3, oppSlug: "roddy_savage",         venue: "tuf",         diff: 2, hpBonus: 8,  title: "TUF SEMIFINAL",           purse: 10500, rankAfter: 11 },
-    { num: 9,  act: 3, oppSlug: "ray_roberts_jr",       venue: "ufc",         diff: 2, hpBonus: 10, title: "TUF FINALE CONTRACT",     purse: 15000, rankAfter: 10 },
-    // Act IV: UFC Contender
-    { num: 10, act: 4, oppSlug: "akira_harada",         venue: "tokyo",       diff: 2, hpBonus: 10, title: "UFC TOKYO FEATURE",       purse: 20000, rankAfter: 8 },
-    { num: 11, act: 4, oppSlug: "earnie_young",         venue: "ufc",         diff: 2, hpBonus: 12, title: "TOP 10 GATEKEEPER",       purse: 26000, rankAfter: 6 },
-    { num: 12, act: 4, oppSlug: "sean_o_malley",        venue: "ufc",         diff: 2, hpBonus: 14, title: "SUGA SHOWDOWN",           purse: 35000, rankAfter: 4 },
-    // Act V: Title Run
-    { num: 13, act: 5, oppSlug: "dustin_poirier",       venue: "ufc",         diff: 3, hpBonus: 14, title: "DIAMOND WAR",             purse: 50000, rankAfter: 3 },
-    { num: 14, act: 5, oppSlug: "max_holloway",         venue: "ufc",         diff: 3, hpBonus: 16, title: "BMF TITLE ELIMINATOR",    purse: 68000, rankAfter: 2 },
-    { num: 15, act: 5, oppSlug: "alexander_volkanovski",venue: "ufc",         diff: 3, hpBonus: 18, title: "UNDISPUTED TITLE FIGHT",  purse: 110000,rankAfter: 1, isTitle: true },
-    // Act VI: Champion Era & Superfights
-    { num: 16, act: 6, oppSlug: "conor_mcgregor",       venue: "whitehouse",  diff: 3, hpBonus: 20, title: "WHITE HOUSE SUPERFIGHT",  purse: 180000,rankAfter: 0, isTitle: true },
-    { num: 17, act: 6, oppSlug: "alex_pereira",         venue: "pride",       diff: 3, hpBonus: 22, title: "PRIDE CHAMP VS CHAMP",    purse: 250000,rankAfter: 0, isTitle: true },
-    { num: 18, act: 6, oppSlug: "ilia_topuria",         venue: "colosseum",   diff: 3, hpBonus: 26, title: "COLOSSEUM GOAT FINALE",   purse: 400000,rankAfter: 0, isTitle: true, isGoat: true }
+    // Act I: Streetbeefs Backyard (2 procedural Backyard CAFs -> Death Sentence Final Boss!)
+    { num: 1,  act: 1, useProcCaf: true, cafSeed: 101, oppSlug: "jesus_sanchez",  venue: "streetbeefs", diff: 1, hpBonus: -8, title: "BACKYARD DEBUT",         purse: 1200,  rankAfter: null },
+    { num: 2,  act: 1, useProcCaf: true, cafSeed: 102, oppSlug: "clubber_payne",  venue: "streetbeefs", diff: 1, hpBonus: -4, title: "SATAN'S BACKYARD BRAWL", purse: 1800,  rankAfter: null },
+    { num: 3,  act: 1, oppSlug: "death_sentence",      venue: "streetbeefs",      diff: 1, hpBonus: 2,  title: "STREETBEEFS FINAL BOSS", purse: 3200,  rankAfter: null, hasPresser: true },
+    // Act II: Regional & Global Pro Circuit (2 procedural Pro CAFs -> Joshua Van Finale!)
+    { num: 4,  act: 2, useProcCaf: true, cafSeed: 201, oppSlug: "joseph_kotey",   venue: "vegas",       diff: 1, hpBonus: 4,  title: "VEGAS ROOFTOP PRO DEBUT", purse: 4500,  rankAfter: 15 },
+    { num: 5,  act: 2, useProcCaf: true, cafSeed: 202, oppSlug: "akira_harada",   venue: "tokyo",       diff: 2, hpBonus: 5,  title: "TOKYO UNDERCARD CLASH",   purse: 5800,  rankAfter: 14 },
+    { num: 6,  act: 2, oppSlug: "marcel_leonet",       venue: "vegas",            diff: 2, hpBonus: 7,  title: "PRO CIRCUIT FINALE",      purse: 8000,  rankAfter: 13, hasPresser: true },
+    // Act III: TUF APEX (2 procedural TUF House CAFs -> Sean O'Malley TUF Finale!)
+    { num: 7,  act: 3, useProcCaf: true, cafSeed: 301, oppSlug: "frankie_herring",venue: "tuf",         diff: 2, hpBonus: 7,  title: "TUF QUARTERFINAL",        purse: 9500,  rankAfter: 12 },
+    { num: 8,  act: 3, useProcCaf: true, cafSeed: 302, oppSlug: "roddy_savage",   venue: "tuf",         diff: 2, hpBonus: 9,  title: "TUF SEMIFINAL",           purse: 12000, rankAfter: 11 },
+    { num: 9,  act: 3, oppSlug: "sean_o_malley",       venue: "ufc",              diff: 2, hpBonus: 11, title: "TUF FINALE CONTRACT",     purse: 18000, rankAfter: 10, hasPresser: true },
+    // Act IV: UFC Contender (Big-Name UFC Stars -> Max Holloway Top 5!)
+    { num: 10, act: 4, oppSlug: "conor_mcgregor",      venue: "ufc",              diff: 2, hpBonus: 12, title: "UFC MAIN CARD DEBUT",     purse: 28000, rankAfter: 8,  hasPresser: true },
+    { num: 11, act: 4, oppSlug: "dustin_poirier",      venue: "ufc",              diff: 2, hpBonus: 14, title: "DIAMOND WAR",             purse: 40000, rankAfter: 6,  hasPresser: true },
+    { num: 12, act: 4, oppSlug: "max_holloway",        venue: "ufc",              diff: 3, hpBonus: 15, title: "TOP 5 SHOWDOWN",          purse: 55000, rankAfter: 4,  hasPresser: true },
+    // Act V: Title Run (Volkanovski -> Topuria -> Islam Makhachev for the UFC Belt!)
+    { num: 13, act: 5, oppSlug: "alexander_volkanovski",venue: "ufc",             diff: 3, hpBonus: 16, title: "#1 CONTENDER ELIMINATOR", purse: 72000, rankAfter: 2,  hasPresser: true },
+    { num: 14, act: 5, oppSlug: "ilia_topuria",        venue: "ufc",              diff: 3, hpBonus: 18, title: "INTERIM TITLE WAR",       purse: 95000, rankAfter: 1,  hasPresser: true },
+    { num: 15, act: 5, oppSlug: "islam_makhachev",     venue: "ufc",              diff: 3, hpBonus: 20, title: "UFC CHAMPIONSHIP BELT",   purse: 140000,rankAfter: 0,  isTitle: true, hasPresser: true },
+    // Act VI: Champion Era & Superfights (Adesanya -> Pereira PRIDE Rules -> Jon Jones Colosseum GOAT!)
+    { num: 16, act: 6, oppSlug: "carl_lewison",        venue: "whitehouse",       diff: 3, hpBonus: 22, title: "WHITE HOUSE TITLE DEFENSE",purse: 200000,rankAfter: 0, isTitle: true, hasPresser: true },
+    { num: 17, act: 6, oppSlug: "alex_pereira",        venue: "pride",            diff: 3, hpBonus: 24, title: "PRIDE JAPAN SUPERFIGHT",  purse: 280000,rankAfter: 0,  isTitle: true, hasPresser: true },
+    { num: 18, act: 6, oppSlug: "earnie_young",        venue: "colosseum",        diff: 3, hpBonus: 28, title: "COLOSSEUM GOAT FINALE",   purse: 450000,rankAfter: 0,  isTitle: true, isGoat: true, hasPresser: true }
   ];
 
   // Exact steep escalating upgrade cost table from the original build (Lv 1 -> 10)
   var UPGRADE_COSTS = [0, 2000, 4500, 9500, 18000, 34000, 62000, 110000, 195000, 340000];
   function getDrillCost(drill, curVal) {
+    var base;
     if (drill.stat === "hype") {
-      return 1500 + Math.floor((curVal || 0) / 10) * 1000;
+      base = 1500 + Math.floor((curVal || 0) / 10) * 1000;
+    } else {
+      var idx = Math.max(1, Math.min(9, Number(curVal) || 1));
+      base = UPGRADE_COSTS[idx] || 340000;
     }
-    var idx = Math.max(1, Math.min(9, Number(curVal) || 1));
-    return UPGRADE_COSTS[idx] || 340000;
+    var gymObj = state && GYMS.find(function (g) { return g.id === state.gym; });
+    if (gymObj && gymObj.discountStats.indexOf(drill.stat) !== -1) {
+      base = Math.round(base * 0.75);
+    }
+    return base;
   }
 
   // Native Stencyl Shorts (0 = Default, 1, 3..23 — blank #2 removed!) & Gloves (0 = Default, 1, 3..18)
@@ -267,14 +296,20 @@
     }
   }
 
-  // ---- Save / Load ----
-  function loadSave() {
+  // ---- 3-Slot Save / Load (auto-migrates legacy save into Slot 1) ----
+  function loadSave(slotNum) {
+    var sl = slotNum || activeSlot;
     try {
-      var raw = localStorage.getItem(SAVE_KEY);
+      var raw = localStorage.getItem(getSlotKey(sl));
+      if (!raw && sl === 1) {
+        raw = localStorage.getItem(LEGACY_SAVE_KEY);
+        if (raw) {
+          try { localStorage.setItem(getSlotKey(1), raw); } catch (e2) {}
+        }
+      }
       if (raw) {
         var parsed = JSON.parse(raw);
         if (parsed && parsed.fighterName) {
-          // Auto-repair previously 18-char truncated roster names (e.g. "ALEXANDER VOLKANOV" -> "ALEXANDER VOLKANOVSKI")
           var reg = getRegistryFighters();
           for (var i = 0; i < reg.length; i++) {
             var fullUp = String(reg[i].name || "").toUpperCase();
@@ -283,7 +318,10 @@
               break;
             }
           }
-          // Prune any stale CageGram posts from previous bouts so only current-bout posts appear
+          if (!parsed.gym) parsed.gym = "none";
+          if (!parsed.perk) parsed.perk = "none";
+          if (!parsed.campIntensity) parsed.campIntensity = "normal";
+          if (typeof parsed.titleDefenses !== "number") parsed.titleDefenses = 0;
           var curNum = parsed.boutIndex < STORY_BOUTS.length ? STORY_BOUTS[parsed.boutIndex].num : (parsed.wins + parsed.losses + 1);
           if (Array.isArray(parsed.pendingFeed)) {
             parsed.pendingFeed = parsed.pendingFeed.filter(function (p) {
@@ -307,12 +345,23 @@
 
   function saveState() {
     if (!state) return;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+    try {
+      localStorage.setItem(getSlotKey(activeSlot), JSON.stringify(state));
+      localStorage.setItem(ACTIVE_SLOT_KEY, String(activeSlot));
+    } catch (e) {}
   }
 
   function clearSave() {
     state = null;
-    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    try { localStorage.removeItem(getSlotKey(activeSlot)); } catch (e) {}
+  }
+
+  function switchSaveSlot(slotNum) {
+    activeSlot = Math.max(1, Math.min(3, Number(slotNum) || 1));
+    try { localStorage.setItem(ACTIVE_SLOT_KEY, String(activeSlot)); } catch (e) {}
+    state = loadSave(activeSlot);
+    activeTab = "fight";
+    renderCurrentView();
   }
 
   function createNewCareer(fighterEntry, customName, bg) {
@@ -333,6 +382,12 @@
       isGoat: false,
       freeCamps: 2,
       rivalryArmed: false,
+      gym: "none",
+      perk: "none",
+      campIntensity: "normal",
+      titleDefenses: 0,
+      presserDoneForBout: -1,
+      presserPurseMult: 1.0,
       seenActs: { "1": true },
       stats: {
         hp: 76 + (b.hp || 0),
@@ -472,7 +527,12 @@
             '<span id="sm-setup-title" class="sm-title-px"></span>' +
             '<span class="sm-title-line"></span>' +
           '</div>' +
-          '<div style="display:flex;gap:10px;align-items:center;">' +
+          '<div style="display:flex;gap:8px;align-items:center;">' +
+            [1, 2, 3].map(function (sl) {
+              var sv = loadSave(sl);
+              var lbl = sv ? ("SLOT " + sl + ": " + sv.fighterName.slice(0, 9)) : ("SLOT " + sl + " (NEW)");
+              return '<button type="button" data-story-slot="' + sl + '" style="appearance:none;background:' + (sl === activeSlot ? '#e10e2d' : 'rgba(15,18,28,0.85)') + ';color:#fff;border:1px solid ' + (sl === activeSlot ? '#ffee00' : 'rgba(255,255,255,0.25)') + ';padding:5px 10px;font-size:12px;font-weight:800;letter-spacing:0.05em;cursor:pointer;border-radius:3px;">' + esc(lbl) + '</button>';
+            }).join("") +
             makePillBtnHtml("sm-btn-tutorial", "") +
             makePillBtnHtml("sm-btn-back", "fn-back-btn") +
           '</div>' +
@@ -539,6 +599,9 @@
     applyFaceOffSprite(modal.querySelector("#sm-setup-hero"), pick, true);
 
     // Bind events
+    modal.querySelectorAll("[data-story-slot]").forEach(function (sb) {
+      sb.onclick = function () { switchSaveSlot(sb.getAttribute("data-story-slot")); };
+    });
     modal.querySelector("#sm-btn-back").onclick = function () { closeCareerMode(); };
     modal.querySelector("#sm-btn-tutorial").onclick = function () {
       launchTutorial(pick.p1EngineId);
@@ -699,10 +762,39 @@
     };
   }
 
+  var cachedProcOppKey = "";
+  var cachedProcOppEntry = null;
+
   function renderHubFight(modal) {
     var p1Entry = findPlayerEntry(state.fighterId);
     var bout = getCurrentBout();
     var oppReg = findFighterBySlug(bout.oppSlug);
+    // Procedural CAF opponent for early Backyard / Pro Circuit / TUF bouts!
+    if (bout.useProcCaf && !bout.isSandbox && window.BSMMA_STORY_SCENES && typeof window.BSMMA_STORY_SCENES.ensureProceduralOpp === "function") {
+      var pKey = bout.num + ":" + (bout.cafSeed || 0);
+      if (cachedProcOppKey === pKey && cachedProcOppEntry) {
+        oppReg = cachedProcOppEntry;
+      } else {
+        var previewCfg = window.BSMMA_STORY_SCENES.buildProceduralCafConfig(bout);
+        oppReg = Object.assign({}, oppReg, {
+          name: previewCfg.name,
+          nickname: previewCfg.nickname,
+          record: previewCfg.record,
+          p2EngineId: 960,
+          isProcCaf: true
+        });
+        window.BSMMA_STORY_SCENES.ensureProceduralOpp(bout).then(function (res) {
+          if (res && res.entry) {
+            cachedProcOppKey = pKey;
+            cachedProcOppEntry = res.entry;
+            if (window.__STORY_CAREER_OPEN__ && activeTab === "fight") {
+              var p2Img = document.getElementById("sm-p2-faceoff");
+              if (p2Img) applyFaceOffSprite(p2Img, { isCaf: true, raw: res.entry, faceOffP2: res.entry.faceOffP2 }, false);
+            }
+          }
+        });
+      }
+    }
     var venue = findVenueById(bout.venue);
     var actObj = ACTS[Math.max(0, Math.min(ACTS.length - 1, (bout.act || 1) - 1))];
 
@@ -710,7 +802,7 @@
     var p2Split = splitName(oppReg.name);
     var p1Rating = Math.min(5, 3.0 + ((state.stats.power + state.stats.kick + state.stats.chin + state.stats.guard + state.stats.heart) / 24));
     var p2Rating = Number(oppReg.rating || 4.0);
-    var totalPurse = Math.round(bout.purse * (state.rivalryArmed ? 2.0 : 1.0) * ((state.twist && state.twist.purseMult) || 1.0));
+    var totalPurse = Math.round(bout.purse * (state.rivalryArmed ? 2.0 : 1.0) * ((state.twist && state.twist.purseMult) || 1.0) * (state.presserPurseMult || 1.0));
     var pendingCount = (state.pendingFeed || []).length;
     var freeCamps = Number(state.freeCamps || 0);
 
@@ -748,7 +840,9 @@
           '<div class="sm-event-title">' + esc(bout.title) + '</div>' +
           '<div class="sm-event-alerts">' +
             makePillBtnHtml("sm-btn-rivalry", state.rivalryArmed ? "active" : "") +
+            makePillBtnHtml("sm-btn-presser", state.presserDoneForBout === bout.num ? "" : "active") +
             (state.twist ? '<span style="padding:4px 10px;background:rgba(10,6,14,0.86);border:1px solid #ffee00;font-size:13px;font-weight:700;color:#ffee00;">★ ' + esc(state.twist.title) + '</span>' : '') +
+            (state.isChampion && state.titleDefenses > 0 ? '<span style="padding:4px 10px;background:rgba(250,204,21,0.18);border:1px solid #facc15;font-size:13px;font-weight:900;color:#ffee00;">🏆 ' + state.titleDefenses + ' DEFENSES</span>' : '') +
           '</div>' +
         '</div>' +
 
@@ -818,6 +912,7 @@
 
     // Hydrate 16-bit Pixel Texts
     hydratePillBtn(modal, "sm-btn-rivalry", state.rivalryArmed ? "RIVALRY ACTIVE (2X)" : "CALL OUT RIVAL", state.rivalryArmed ? "#ffee00" : "#ff4b64", 0.85);
+    hydratePillBtn(modal, "sm-btn-presser", state.presserDoneForBout === bout.num ? "PRESSER DONE" : "PRESS CONFERENCE", "#38bdf8", 0.85);
     renderPx(modal.querySelector("#sm-venue-title"), venue.name, { color: "#ffffff", scale: 0.72, outline: false, shadow: true, letterSpacing: 1 });
     renderPx(modal.querySelector("#sm-btn-launch-fight"), "FIGHT", { color: "#ffffff", scale: 2, outline: false, shadow: true, letterSpacing: 2 });
 
@@ -834,7 +929,36 @@
 
     // Render BOTH fighters HUGE & FULL-SIZE!
     applyFaceOffSprite(modal.querySelector("#sm-p1-faceoff"), p1Entry, true);
-    applyFaceOffSprite(modal.querySelector("#sm-p2-faceoff"), { isCaf: false, raw: oppReg, portrait: "./" + oppReg.portrait }, false);
+    if (oppReg && oppReg.isProcCaf && oppReg.faceOffP2) {
+      applyFaceOffSprite(modal.querySelector("#sm-p2-faceoff"), { isCaf: true, raw: oppReg, faceOffP2: oppReg.faceOffP2 }, false);
+    } else {
+      applyFaceOffSprite(modal.querySelector("#sm-p2-faceoff"), { isCaf: false, raw: oppReg, portrait: "./" + (oppReg.portrait || "") }, false);
+    }
+
+    function runPresserThen(afterFn) {
+      if (!window.BSMMA_STORY_SCENES || typeof window.BSMMA_STORY_SCENES.openPressConference !== "function") {
+        if (typeof afterFn === "function") afterFn();
+        return;
+      }
+      window.BSMMA_STORY_SCENES.openPressConference({
+        p1Fighter: p1Entry.raw || p1Entry,
+        p2Fighter: oppReg,
+        p1Name: state.fighterName,
+        p2Name: oppReg.name,
+        boutTitle: bout.title
+      }, function (res) {
+        state.presserDoneForBout = bout.num;
+        if (res) {
+          state.hype = Math.min(100, (state.hype || 0) + (res.hypeBonus || 0));
+          state.presserPurseMult = Math.max(state.presserPurseMult || 1.0, res.purseMult || 1.0);
+          if (res.freeCampBonus) state.freeCamps = (state.freeCamps || 0) + res.freeCampBonus;
+          if (res.armRivalry) state.rivalryArmed = true;
+        }
+        saveState();
+        if (typeof afterFn === "function") afterFn();
+        else renderCurrentView();
+      });
+    }
 
     // Bind Fight Tab Actions
     modal.querySelector("#sm-btn-rivalry").onclick = function () {
@@ -842,8 +966,25 @@
       saveState();
       renderCurrentView();
     };
+    var presserBtn = modal.querySelector("#sm-btn-presser");
+    if (presserBtn) {
+      presserBtn.onclick = function () { runPresserThen(); };
+    }
     modal.querySelector("#sm-btn-launch-fight").onclick = function () {
-      launchStoryBout(p1Entry, oppReg, bout, venue);
+      var startNow = function () {
+        if (bout.useProcCaf && !bout.isSandbox && window.BSMMA_STORY_SCENES) {
+          window.BSMMA_STORY_SCENES.ensureProceduralOpp(bout).then(function (r) {
+            launchStoryBout(p1Entry, (r && r.entry) ? r.entry : oppReg, bout, venue);
+          });
+        } else {
+          launchStoryBout(p1Entry, oppReg, bout, venue);
+        }
+      };
+      if (bout.hasPresser && state.presserDoneForBout !== bout.num && window.BSMMA_STORY_SCENES) {
+        runPresserThen(startNow);
+      } else {
+        startNow();
+      }
     };
     modal.querySelectorAll("[data-tab]").forEach(function (b) {
       b.onclick = function () {
@@ -1001,12 +1142,32 @@
       );
     }).join("");
 
+    var gymHtml = GYMS.map(function (g) {
+      var act = (state.gym || "none") === g.id;
+      return '<button type="button" data-story-gym="' + g.id + '" style="appearance:none;background:' + (act ? '#e10e2d' : '#121624') + ';color:#fff;border:1px solid ' + (act ? '#ffee00' : 'rgba(255,255,255,0.2)') + ';border-radius:4px;padding:4px 9px;font-size:12px;font-weight:800;cursor:pointer;" title="' + esc(g.bonus) + '">' + esc(g.name) + '</button>';
+    }).join("");
+    var perkHtml = PERKS.map(function (p) {
+      var unlocked = p.check(state);
+      var act = (state.perk || "none") === p.id;
+      return '<button type="button" data-story-perk="' + p.id + '" ' + (unlocked ? '' : 'disabled') + ' style="appearance:none;background:' + (act ? '#facc15' : '#121624') + ';color:' + (act ? '#000' : '#fff') + ';opacity:' + (unlocked ? '1' : '0.4') + ';border:1px solid ' + (act ? '#ffee00' : 'rgba(255,255,255,0.2)') + ';border-radius:4px;padding:4px 9px;font-size:12px;font-weight:800;cursor:' + (unlocked ? 'pointer' : 'not-allowed') + ';" title="' + esc(p.unlockText) + '">' + esc(p.name) + (unlocked ? '' : ' 🔒') + '</button>';
+    }).join("");
+    var intHtml = ["light", "normal", "hard"].map(function (lvl) {
+      var act = (state.campIntensity || "normal") === lvl;
+      var lbl = lvl === "hard" ? "HARD (+1 CAMP, -10% HP)" : (lvl === "light" ? "LIGHT (FRESH)" : "NORMAL");
+      return '<button type="button" data-story-int="' + lvl + '" style="appearance:none;background:' + (act ? '#38bdf8' : '#121624') + ';color:' + (act ? '#000' : '#fff') + ';border:1px solid ' + (act ? '#7dd3fc' : 'rgba(255,255,255,0.2)') + ';border-radius:4px;padding:4px 9px;font-size:12px;font-weight:800;cursor:pointer;">' + lbl + '</button>';
+    }).join("");
+
     return (
       '<div class="sm-section-head">' +
         '<span id="sm-sub-title"></span>' +
         '<span style="font-size:17px;font-weight:800;color:' + (freeCamps > 0 ? '#86efac' : '#cbd5e1') + ';">' +
           (freeCamps > 0 ? ('★ ' + freeCamps + ' FREE SESSION' + (freeCamps > 1 ? 'S' : '') + ' AVAILABLE') : 'PAID CAMP SESSIONS') +
         '</span>' +
+      '</div>' +
+      '<div style="display:flex;gap:14px;flex-wrap:wrap;padding:8px 14px;background:rgba(10,6,14,0.82);border-left:4px solid #38bdf8;font-size:13px;font-weight:800;align-items:center;">' +
+        '<span style="color:#94a3b8;">GYM:</span>' + gymHtml +
+        '<span style="color:#94a3b8;margin-left:8px;">PERK:</span>' + perkHtml +
+        '<span style="color:#94a3b8;margin-left:8px;">CAMP:</span>' + intHtml +
       '</div>' +
       '<div style="display:flex;gap:14px;flex-wrap:wrap;padding:10px 14px;background:rgba(10,6,14,0.78);border-left:4px solid #ffee00;font-size:16px;font-weight:800;">' +
         '<span>MAX HP <strong style="color:#4ade80;">' + st.hp + '</strong></span>' +
@@ -1024,6 +1185,22 @@
 
   function bindCampHandlers(modal, freeCamps) {
     renderPx(modal.querySelector("#sm-sub-title"), "TRAINING CAMP", { color: "#ffffff", scale: 1.5, outline: false, shadow: true, letterSpacing: 1 });
+    modal.querySelectorAll("[data-story-gym]").forEach(function (b) {
+      b.onclick = function () { state.gym = b.getAttribute("data-story-gym"); saveState(); renderCurrentView(); };
+    });
+    modal.querySelectorAll("[data-story-perk]").forEach(function (b) {
+      b.onclick = function () { state.perk = b.getAttribute("data-story-perk"); saveState(); renderCurrentView(); };
+    });
+    modal.querySelectorAll("[data-story-int]").forEach(function (b) {
+      b.onclick = function () {
+        var nextI = b.getAttribute("data-story-int");
+        if (nextI === "hard" && state.campIntensity !== "hard") state.freeCamps = (state.freeCamps || 0) + 1;
+        else if (nextI !== "hard" && state.campIntensity === "hard") state.freeCamps = Math.max(0, (state.freeCamps || 0) - 1);
+        state.campIntensity = nextI;
+        saveState();
+        renderCurrentView();
+      };
+    });
     modal.querySelectorAll("[data-drill-px]").forEach(function (el) {
       renderPx(el, el.getAttribute("data-drill-lbl"), { color: "#ffffff", scale: 0.9, outline: false, shadow: true, letterSpacing: 1 });
     });
@@ -1358,9 +1535,16 @@
     var p2Hp = Math.round((78 + (bout.hpBonus || 0)) * rivalBoost);
     var actObj = ACTS[Math.max(0, Math.min(ACTS.length - 1, (bout.act || 1) - 1))];
 
+    var hpMult = (state.campIntensity === "hard") ? 0.90 : 1.0;
+    var startP1Hp = Math.max(50, Math.round(st.hp * hpMult));
+    var perkPowerBonus = (state.perk === "ko_artist") ? 1.08 : 1.0;
+    var perkChinBonus = (state.perk === "iron_chin") ? 2 : 0;
+    var perkBjjBonus = (state.perk === "sub_ace") ? 2 : 0;
+
     window.__STORY_FIGHT_ACTIVE__ = {
       shortsStyle: Number(state.shortsStyle || 0),
       glovesStyle: Number(state.glovesStyle || 0),
+      perk: state.perk || "none",
       bout: {
         num: bout.num,
         act: bout.act,
@@ -1376,16 +1560,16 @@
         isSandbox: !!bout.isSandbox
       },
       p1Stats: {
-        maxHp: st.hp,
-        powerMult: 1.0 + (st.power - 2) * 0.055,
+        maxHp: startP1Hp,
+        powerMult: (1.0 + (st.power - 2) * 0.055) * perkPowerBonus,
         kickMult: 1.0 + (st.kick - 2) * 0.06,
         kickCdBonus: Math.max(0, (st.kick - 2) * 0.04),
-        chin: st.chin,
+        chin: st.chin + perkChinBonus,
         guard: st.guard,
         guardReduce: Math.min(0.28, (st.guard - 1) * 0.03),
         heart: st.heart,
         wrestling: st.wrestling || 2,
-        jiujitsu: st.jiujitsu || 2,
+        jiujitsu: (st.jiujitsu || 2) + perkBjjBonus,
         clutchBonus: Math.max(0, (st.heart - 2) * 0.05),
         record: state.wins + "-" + state.losses,
         rank: state.isChampion ? "C" : (state.rank ? ("#" + state.rank) : "NR"),
@@ -1406,7 +1590,7 @@
         false,
         {
           storyMode: true,
-          p1MaxHp: st.hp,
+          p1MaxHp: startP1Hp,
           p2MaxHp: p2Hp,
           p1NameOverride: state.fighterName,
           p2NameOverride: oppReg.name
@@ -1445,16 +1629,26 @@
       if (state.streak >= 3) unlockTrophy("streak_3");
       if (wasRival) unlockTrophy("rival_slayer");
 
-      var earned = Math.round(bout.purse * purseMult * (1 + (state.hype || 0) * 0.004));
-      state.cash += earned;
-      state.hype = Math.min(100, (state.hype || 0) + (wasRival ? 16 : 8) + (byKo ? 5 : 0));
+      var purseMultFull = purseMult * (state.presserPurseMult || 1.0);
+      var earned = Math.round(bout.purse * purseMultFull * (1 + (state.hype || 0) * 0.004));
+      var bySub = !!(result && (result.method === "SUBMISSION" || result.submission));
+      var potnBonus = (byKo || bySub) ? 50000 : 0;
+      state.cash += earned + potnBonus;
+      state.hype = Math.min(100, (state.hype || 0) + (wasRival ? 16 : 8) + ((byKo || bySub) ? 7 : 0));
 
+      if (bout.isSandbox && state.isChampion) {
+        state.titleDefenses = (state.titleDefenses || 0) + 1;
+      }
       if (!bout.isSandbox) {
         if (bout.rankAfter === 0) state.isChampion = true;
         else if (typeof bout.rankAfter === "number") state.rank = bout.rankAfter;
         if (bout.num === 9) unlockTrophy("tuf_grad");
         if (state.rank && state.rank <= 5) unlockTrophy("top_5");
-        if (bout.isTitle) { state.isChampion = true; unlockTrophy("ufc_champ"); }
+        if (bout.isTitle) {
+          if (state.isChampion) state.titleDefenses = (state.titleDefenses || 0) + 1;
+          state.isChampion = true;
+          unlockTrophy("ufc_champ");
+        }
         if (bout.isGoat) { state.isGoat = true; unlockTrophy("goat_crown"); }
 
         state.boutIndex = Math.min(STORY_BOUTS.length, state.boutIndex + 1);
@@ -1469,6 +1663,9 @@
 
     // Reset per-fight-week state & generate fresh feed
     state.rivalryArmed = false;
+    state.presserPurseMult = 1.0;
+    state.presserDoneForBout = -1;
+    state.campIntensity = "normal";
     state.freeCamps = 2;
     state.recentFeed = [];
     state.twist = FIGHT_WEEK_TWISTS[(state.wins + state.losses) % FIGHT_WEEK_TWISTS.length];
@@ -1501,9 +1698,32 @@
 
     saveState();
     activeTab = "fight";
-    fadeSwap(function () {
-      openCareerMode(true);
-    });
+    var doFinishReturn = function () {
+      fadeSwap(function () { openCareerMode(true); });
+    };
+    if (won && (bout.hasPresser || bout.isTitle || wasRival) && window.BSMMA_STORY_SCENES && typeof window.BSMMA_STORY_SCENES.openOctagonInterview === "function") {
+      var p1Int = findPlayerEntry(state.fighterId);
+      var callTargets = [
+        findFighterBySlug("max_holloway"),
+        findFighterBySlug("islam_makhachev"),
+        findFighterBySlug("alex_pereira")
+      ].filter(Boolean);
+      window.BSMMA_STORY_SCENES.openOctagonInterview({
+        p1Fighter: p1Int ? (p1Int.raw || p1Int) : null,
+        p1Name: state.fighterName,
+        calloutTargets: callTargets
+      }, function (pick) {
+        if (pick) {
+          state.hype = Math.min(100, (state.hype || 0) + (pick.hypeBonus || 0));
+          if (pick.freeCampBonus) state.freeCamps = (state.freeCamps || 0) + pick.freeCampBonus;
+          if (pick.armRivalry) state.rivalryArmed = true;
+          saveState();
+        }
+        doFinishReturn();
+      });
+    } else {
+      doFinishReturn();
+    }
   }
 
   function syncActiveStoryGear() {
