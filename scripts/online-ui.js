@@ -312,10 +312,17 @@
     var OL = window.BSMMA_ONLINE;
     if (!OL || typeof OL.getOnlineRecord !== "function") return;
     var rec = OL.getOnlineRecord();
-    if (el("ol-hub-rank-tier")) el("ol-hub-rank-tier").textContent = rec.rank;
+    var tierEl = el("ol-hub-rank-tier");
+    if (tierEl) {
+      tierEl.textContent = rec.rank + " • " + (rec.rating || 1000) + " RP";
+      tierEl.style.color = (rec.rank.indexOf("CHAMP") !== -1) ? "#ffee00" : (rec.rank === "TOP 5" ? "#fb923c" : "#ffffff");
+    }
     if (el("ol-hub-rank-rec")) el("ol-hub-rank-rec").textContent = rec.text;
     if (el("ol-hub-rank-streak")) {
-      el("ol-hub-rank-streak").textContent = rec.streak >= 2 ? ("• " + rec.streak + " STREAK") : "";
+      var stParts = [];
+      if (rec.streak >= 2) stParts.push("🔥 " + rec.streak + " STREAK");
+      if (rec.bestStreak >= 2) stParts.push("BEST: " + rec.bestStreak);
+      el("ol-hub-rank-streak").textContent = stParts.length ? ("• " + stParts.join(" • ")) : "";
     }
   }
 
@@ -825,7 +832,8 @@
     matchResultRecordedForSeq = lastStartedMatchSeq;
 
     var iWon = (st.role === winnerRole);
-    var rec = OL.recordOnlineResult(iWon);
+    var isFinish = !!(window.BSMMA_REPLAY && typeof window.BSMMA_REPLAY.hasClip === "function" && window.BSMMA_REPLAY.hasClip());
+    var rec = OL.recordOnlineResult(iWon, isFinish);
     renderHubRankBadge();
     if (st.role === "host" && st.room) {
       OL.updateRoom({ winner: winnerRole, hostRank: rec.rank, hostRecord: rec.text });

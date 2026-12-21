@@ -1446,8 +1446,10 @@
     }
 
     var rematchLbl = window.__ONLINE_FIGHT_ACTIVE__ ? "REMATCH (0/2)" : "REMATCH";
+    var hasVideoReplay = !!(isPost && window.BSMMA_REPLAY && typeof window.BSMMA_REPLAY.hasClip === "function" && window.BSMMA_REPLAY.hasClip());
     var actionControlsHtml = isPost
       ? ('<div class="tot-post-actions">' +
+           (hasVideoReplay ? '<button id="tot-replay-btn" class="bsb-btn red-btn tot-post-btn" type="button" style="background:linear-gradient(180deg,#e10e2d,#991b1b);border-color:#ff5570;">' + pxBtnSpan("WATCH REPLAY", 0.80) + '</button>' : '') +
            (d.canRematch ? '<button id="tot-rematch-btn" class="bsb-btn blue-btn tot-post-btn" type="button">' + pxBtnSpan(rematchLbl, 0.84) + '</button>' : '') +
            '<button id="tot-continue-btn" class="bsb-btn gold-btn tot-post-btn" type="button">' + pxBtnSpan("CONTINUE >", 0.88) + '</button>' +
          '</div>')
@@ -1572,6 +1574,14 @@
 
     if (isPost) {
       try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+      var repBtn = document.getElementById("tot-replay-btn");
+      if (repBtn && window.BSMMA_REPLAY) {
+        repBtn.onclick = function (e) {
+          e.preventDefault(); e.stopPropagation();
+          playSubtleTick(520, 0.05, 0.05);
+          window.BSMMA_REPLAY.openModal();
+        };
+      }
       var finBtn = document.getElementById("tot-finish-btn");
       var koModal = document.getElementById("tot-ko-modal");
       var koClose = document.getElementById("tot-ko-modal-close");

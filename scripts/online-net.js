@@ -20,17 +20,18 @@
     { urls: "stun:stun2.l.google.com:19302" }
   ];
 
-  function computeOnlineRank(wins) {
+  function computeOnlineRank(rp, wins) {
+    var r = Number(rp || 1000);
     var w = Number(wins || 0);
-    if (w >= 20) return "CHAMPION";
-    if (w >= 10) return "ELITE";
-    if (w >= 5) return "PRO";
-    if (w >= 2) return "CONTENDER";
-    return "ROOKIE";
+    if (r >= 1500 || w >= 20) return "UNDISPUTED CHAMP";
+    if (r >= 1300 || w >= 12) return "INTERIM CHAMP";
+    if (r >= 1150 || w >= 6)  return "TOP 5";
+    if (r >= 1050 || w >= 2)  return "TOP 15";
+    return "CONTENDER";
   }
 
   function getOnlineRecord() {
-    var def = { wins: 0, losses: 0, streak: 0, bestStreak: 0 };
+    var def = { wins: 0, losses: 0, streak: 0, bestStreak: 0, rating: 1000, finishes: 0 };
     try {
       var raw = localStorage.getItem(RECORD_KEY);
       if (raw) {
@@ -40,29 +41,37 @@
           def.losses = Math.max(0, Number(parsed.losses || 0));
           def.streak = Math.max(0, Number(parsed.streak || 0));
           def.bestStreak = Math.max(0, Number(parsed.bestStreak || 0));
+          def.finishes = Math.max(0, Number(parsed.finishes || 0));
+          def.rating = (typeof parsed.rating === "number" && parsed.rating >= 800)
+            ? Math.round(parsed.rating)
+            : Math.max(800, 1000 + def.wins * 25 - def.losses * 18);
         }
       }
     } catch (e) {}
-    def.rank = computeOnlineRank(def.wins);
+    def.rank = computeOnlineRank(def.rating, def.wins);
     def.text = def.wins + "-" + def.losses;
     return def;
   }
 
-  function recordOnlineResult(won) {
+  function recordOnlineResult(won, isFinish) {
     var rec = getOnlineRecord();
     if (won) {
       rec.wins += 1;
       rec.streak += 1;
       if (rec.streak > rec.bestStreak) rec.bestStreak = rec.streak;
+      if (isFinish) rec.finishes += 1;
+      rec.rating = Math.min(2500, rec.rating + 25 + (isFinish ? 5 : 0) + Math.min(10, Math.max(0, rec.streak - 1) * 2));
     } else {
       rec.losses += 1;
       rec.streak = 0;
+      rec.rating = Math.max(800, rec.rating - 18);
     }
-    rec.rank = computeOnlineRank(rec.wins);
+    rec.rank = computeOnlineRank(rec.rating, rec.wins);
     rec.text = rec.wins + "-" + rec.losses;
     try {
       localStorage.setItem(RECORD_KEY, JSON.stringify({
-        wins: rec.wins, losses: rec.losses, streak: rec.streak, bestStreak: rec.bestStreak
+        wins: rec.wins, losses: rec.losses, streak: rec.streak,
+        bestStreak: rec.bestStreak, rating: rec.rating, finishes: rec.finishes
       }));
     } catch (e) {}
     emit("record_update", rec);

@@ -2134,13 +2134,15 @@
     var b = getBridge();
     var dist = b ? b.getDistance() : 140;
     if (!h["2player"] && !isOnline()) {
+      var pracSp = !!(window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring);
+      var pracCpu = pracSp ? (window.__PRACTICE_CPU_MODE__ || "free") : null;
+      if (pracCpu === "idle" || pracCpu === "block" || pracCpu === "counter") return;
       var p2Gs = getFighterGrappleStats(2);
-      // High wrestlers (Islam 10, Jones 9) shoot every ~10-15s; pure strikers (Tyson 3, Pereira 4) rarely shoot (~24-34s)
-      var aiFreqMs = Math.max(9500, 28000 - p2Gs.takedown * 1900);
+      var aiFreqMs = (pracCpu === "grappler") ? 3600 : Math.max(9500, 28000 - p2Gs.takedown * 1900);
       if (!gState.aiNextShootAt) {
-        gState.aiNextShootAt = now + aiFreqMs * (0.75 + Math.random() * 0.5);
-      } else if (now >= gState.aiNextShootAt && now >= gState.p2CooldownUntil && dist <= 185) {
-        gState.aiNextShootAt = now + aiFreqMs * (0.85 + Math.random() * 0.55);
+        gState.aiNextShootAt = now + aiFreqMs * (pracCpu === "grappler" ? 0.5 : (0.75 + Math.random() * 0.5));
+      } else if (now >= gState.aiNextShootAt && now >= gState.p2CooldownUntil && dist <= (pracCpu === "grappler" ? 240 : 185)) {
+        gState.aiNextShootAt = now + aiFreqMs * (pracCpu === "grappler" ? 0.9 : (0.85 + Math.random() * 0.55));
         attemptTakedown(2);
       }
     }

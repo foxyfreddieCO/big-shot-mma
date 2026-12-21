@@ -2098,6 +2098,9 @@
 
   function triggerKoSlowMo() {
     var exM = window.__EXTRA_MODE_FIGHT__;
+    if (window.BSMMA_REPLAY && typeof window.BSMMA_REPLAY.freezeFinish === "function") {
+      window.BSMMA_REPLAY.freezeFinish("KNOCKOUT REPLAY", 420);
+    }
     if (exM && exM.sparring) return;
     // In MMA mode, knockdowns jump straight into Full Mount (no boxing white flash or slow-mo!)
     if (!(exM && (exM.boxingMode || exM.kickboxingMode || exM.noGrappling))) return;
@@ -3613,6 +3616,7 @@
     window.exitFightToMenuScene = function () {
       try {
         stopVictoryRoarAudio();
+        if (window.BSMMA_REPLAY && typeof window.BSMMA_REPLAY.stopRecording === "function") window.BSMMA_REPLAY.stopRecording();
         if (state.subFinishTimer) { clearTimeout(state.subFinishTimer); state.subFinishTimer = null; }
         if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.cleanup === "function") window.BSMMA_GRAPPLING.cleanup();
         if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
@@ -3821,6 +3825,9 @@
             ga.gameAttributes.h.P1out = false;
           }
           Script.startShakingScreen(0.009, 0.48);
+          if (window.BSMMA_REPLAY && typeof window.BSMMA_REPLAY.freezeFinish === "function") {
+            window.BSMMA_REPLAY.freezeFinish(methodLabel || (isSubmission ? "SUBMISSION REPLAY" : "TKO REPLAY"), 420);
+          }
           triggerKoSlowMo();
           this.playFinishSfx();
           if (state.subFinishTimer) { clearTimeout(state.subFinishTimer); state.subFinishTimer = null; }
@@ -3845,6 +3852,7 @@
               }
               // Pause Stencyl & stop ALL fight + crowd roar audio cleanly when Post-Fight Stats opens!
               stopVictoryRoarAudio();
+        if (window.BSMMA_REPLAY && typeof window.BSMMA_REPLAY.stopRecording === "function") window.BSMMA_REPLAY.stopRecording();
               if (typeof window.stopAllFightAudio === "function") window.stopAllFightAudio();
               if (Engine && Engine.engine && typeof Engine.engine.pause === "function") {
                 Engine.engine.pause();
@@ -3980,6 +3988,7 @@
             state._wasInFightAudio = false;
             window.__FIGHT_LAUNCH_GRACE_UNTIL__ = 0;
             stopVictoryRoarAudio();
+        if (window.BSMMA_REPLAY && typeof window.BSMMA_REPLAY.stopRecording === "function") window.BSMMA_REPLAY.stopRecording();
             if (window.BSMMA_GRAPPLING && typeof window.BSMMA_GRAPPLING.cleanup === "function") {
               window.BSMMA_GRAPPLING.cleanup();
             }
@@ -4930,6 +4939,10 @@
         var origAiFn = AE8.prototype[aiMethod];
         AE8.prototype[aiMethod] = function () {
           if (Engine.engine && Engine.engine.getGameAttribute("2player")) return;
+          if (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring) {
+            var pm = window.__PRACTICE_CPU_MODE__ || "free";
+            if (pm === "idle" || pm === "block") return;
+          }
           return origAiFn.apply(this, arguments);
         };
       }
@@ -5036,6 +5049,31 @@
           var dxAI = this.actor.getXCenter() - state.p1Body.actor.getXCenter();
           var diffAI = Number(ga.getGameAttribute("DifficultyLevel") || 2);
           var urgent = !!state.finalTenUrgency;
+
+          // Training Lab Practice CPU Behavior Overrides
+          var pracMode = (window.__EXTRA_MODE_FIGHT__ && window.__EXTRA_MODE_FIGHT__.sparring)
+            ? (window.__PRACTICE_CPU_MODE__ || "free") : null;
+          if (pracMode === "idle") {
+            this._Agressive = false;
+            if (this._Block) releaseP2Guard(this, Engine);
+            state.p2AiBlockUntil = 0;
+            state.p2CounterDueAt = 0;
+            return res;
+          }
+          if (pracMode === "block") {
+            this._Agressive = false;
+            if (!isGuardBroken(false)) {
+              state.p2AiBlockUntil = now + 400;
+              holdP2GuardUp(this, Script, Engine);
+            }
+            return res;
+          }
+          if (pracMode === "counter") {
+            if (!isGuardBroken(false) && !state.p2CounterDueAt) {
+              state.p2AiBlockUntil = now + 300;
+              holdP2GuardUp(this, Script, Engine);
+            }
+          }
 
           // Final-10 Clapper Urgency: push forward & hunt the round-steal / finish!
           if (urgent) {
@@ -5324,10 +5362,17 @@
               var brokeP2P = applyGuardDrain(false, drainP2, Script, Engine);
               if (!brokeP2P && !is2P) {
                 var p2ArchBlkP = getActiveArchetype(false, Engine);
-                if (p2ArchBlkP && p2ArchBlkP.id === "counter_striker") {
+                var isPracCounter = !!(emF && emF.sparring && window.__PRACTICE_CPU_MODE__ === "counter");
+                if (isPracCounter || (p2ArchBlkP && p2ArchBlkP.id === "counter_striker")) {
                   state.p2CounterDueAt = Date.now() + 155;
                 }
               }
+            }
+            if (window.BSMMA_PRACTICE && typeof window.BSMMA_PRACTICE.recordHit === "function") {
+              var dealtP = Math.max(0, hpBefore - Number(ga.getGameAttribute("P2HP") || 0));
+              var mvP = (ga.getGameAttribute("UpperCutL") || ga.getGameAttribute("UppercutR")) ? "UPPERCUT"
+                      : (ga.getGameAttribute("Cross") ? "CROSS" : "JAB");
+              window.BSMMA_PRACTICE.recordHit(p2Blocking ? (mvP + " (BLK)") : mvP, dealtP);
             }
             // Kicks Only Mode: punches deal ZERO damage!
             if (emF && emF.kicksOnly) {
@@ -7722,6 +7767,9 @@
     window.__FIGHT_LAUNCH_GRACE_UNTIL__ = Date.now() + 6000;
     state.osbActors = [];
     if (state.subFinishTimer) { clearTimeout(state.subFinishTimer); state.subFinishTimer = null; }
+    if (window.BSMMA_REPLAY && typeof window.BSMMA_REPLAY.startRecording === "function") {
+      window.BSMMA_REPLAY.startRecording();
+    }
 
     // Sync full-bleed ambient arena backdrop behind the 16:9 fight canvas (eliminates black sidebars!)
     try {
@@ -7893,6 +7941,9 @@
     window.__FIGHT_LAUNCH_GRACE_UNTIL__ = Date.now() + 6000;
     state.osbActors = [];
     if (state.subFinishTimer) { clearTimeout(state.subFinishTimer); state.subFinishTimer = null; }
+    if (window.BSMMA_REPLAY && typeof window.BSMMA_REPLAY.startRecording === "function") {
+      window.BSMMA_REPLAY.startRecording();
+    }
 
     var ga = Engine.engine;
     var rawP1 = Number(fighterId) || 1;
